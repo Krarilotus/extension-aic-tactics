@@ -62,6 +62,18 @@ unsigned int unitAddress(int unit) { return nativeBindings.unitRecords + unit * 
 unsigned int tribeAddress(int tribe) { return nativeBindings.tribes + tribe * nativeBindings.tribeStride; }
 unsigned int buildingAddress(int building) { return nativeBindings.buildings + 0x14 + building * 0x32C; }
 
+// Marks the tribes of the player's army slots as the player's, from the game's records.
+void markOwners(int player)
+{
+    const unsigned int address = playerAddress(player);
+    for (int slot = 0; slot < 200; ++slot) {
+        const int tribe = at<short>(address + 0x310C + slot * 2);
+        if (tribe > 0 && tribe < TribeCapacity
+            && at<unsigned int>(tribeAddress(tribe) + 0x34) == at<unsigned int>(address + 0x329C + slot * 4))
+            slotOwner[tribe] = static_cast<short>(player);
+    }
+}
+
 // AIC character 1..16 of an AI player; 0 for a human player.
 int character(int player)
 {
@@ -289,6 +301,8 @@ void openSplit(int player, LordHuntState& state, const LordHuntCensus& census, i
         const int entry = census.candidates[index];
         if (entry >> 16 != MainArmySource) continue;
         const unsigned int address = unitAddress(entry & 0xFFFF);
+        const int tribe = at<short>(address + 0x2D8);
+        if (tribe <= 0 || tribe >= TribeCapacity || slotOwner[tribe] != player) continue;
         const Candidate candidate = {distance(at<short>(address + 0xC4), at<short>(address + 0xC6), kx, ky), 0,
             entry & 0xFFFF};
         insert(list, count, candidate);
@@ -298,8 +312,6 @@ void openSplit(int player, LordHuntState& state, const LordHuntCensus& census, i
     for (int index = 0; index < chosen; ++index) {
         const int unit = list[index].unit;
         const unsigned int address = unitAddress(unit);
-        const int tribe = at<short>(address + 0x2D8);
-        if (tribe <= 0 || tribe >= TribeCapacity || slotOwner[tribe] != player) continue;
         int& group = ranged(at<short>(address + 0x8E)) ? shooters : melee;
         if (group < 0) group = openDetachedGroup(player, SplitDuty);
         if (group < 0) continue;
@@ -317,9 +329,14 @@ void openSplit(int player, LordHuntState& state, const LordHuntCensus& census, i
     state.splitSize = 0;
 }
 
-void checkHiding(int player, int ch, int phase, LordHuntState& state, const LordHuntCensus& census,
+// `launch`: this is the first counted census of an attack followed from its
+// launch, which is judged as before the march.
+void checkHiding(int player, int ch, int phase, bool launch, LordHuntState& state, const LordHuntCensus& census,
     const Lord& lord, Reach& memo, SiegeRetarget& change)
 {
+    // The native update starts an attack in state 0 and plans it to state 2 in
+    // one call, so the census before that call holds no attack troops.
+    if (!census.attackTroops) return;
     const int origin = state.origin;
     const int lordArea = area(lord.tile);
     if (!lordArea || keepArea(origin) == lordArea) return;
@@ -334,7 +351,7 @@ void checkHiding(int player, int ch, int phase, LordHuntState& state, const Lord
         if (entry >> 16 == MainArmySource && reaches(memo, unitArea(entry & 0xFFFF), lordArea)) return;
     }
     const __int64 required = static_cast<__int64>(state.peak) * setting(lordHuntSwitch, ch, lordHuntSwitchFallback);
-    if (phase >= 3 && static_cast<__int64>(census.attackTroops) * 100 < required) return;
+    if (phase >= 3 && !launch && static_cast<__int64>(census.attackTroops) * 100 < required) return;
     // His own castle still holds people and buildings: part of the army attacks it.
     const int share = lordHuntUnits[origin] > 0 && field(origin, 0x3684) > 0
         ? setting(lordHuntSplit, ch, lordHuntSplitFallback) : 0;
@@ -633,13 +650,7 @@ void resetLordHuntCensus()
         // A running attack record keeps its census while it unwinds switched-off settings.
         if (!ch || (!enabled(ch) && !state.origin) || phase < 1 || phase > 6) continue;
         collecting[player] = 1;
-        const unsigned int address = playerAddress(player);
-        for (int slot = 0; slot < 200; ++slot) {
-            const int tribe = at<short>(address + 0x310C + slot * 2);
-            if (tribe > 0 && tribe < TribeCapacity
-                && at<unsigned int>(tribeAddress(tribe) + 0x34) == at<unsigned int>(address + 0x329C + slot * 4))
-                slotOwner[tribe] = static_cast<short>(player);
-        }
+        markOwners(player);
         if (state.splitGroup) splitTribes[player][0] = detachedGroups[player][state.splitGroup - 1].tribe;
         if (state.shooterGroup) splitTribes[player][1] = detachedGroups[player][state.shooterGroup - 1].tribe;
     }
@@ -675,31 +686,34 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     const int target = field(player, 0x2BD8);
     Lord lord = {0, 0, 0, 0, 0};
     if (!state.origin) {
-        // An attack on a human player is followed once the native plan exists
-        // and the census has counted its army. The native update starts an
-        // attack in state 0 and plans it to state 2 in one call, so the census
-        // before that call holds no attack troops.
-        if (!ch || !enabled(ch) || phase < 2 || phase > 6 || !human(target) || !liveLord(target, lord)
-            || !combatCensusFresh(at<unsigned int>(nativeBindings.gameTick)) || !lordHuntCensus[player].attackTroops)
-            return change;
+        // An attack on a human player is followed once the native plan exists.
+        if (!ch || !enabled(ch) || phase < 2 || phase > 6 || !human(target) || !liveLord(target, lord)) return change;
         state.origin = target;
         state.originLordUID = static_cast<int>(lord.uid);
+        if (phase == 2) state.phase |= LordHuntLaunched;
     }
     // The attack ended, its opponent changed, or the lord is gone.
     if (!ch || phase < 1 || phase > 6 || (target != state.origin && target != state.host)
         || !liveLord(state.origin, lord) || static_cast<int>(lord.uid) != state.originLordUID)
         return finish(aic, player, state);
     if (!combatCensusFresh(at<unsigned int>(nativeBindings.gameTick))) return change;
+    // The owners follow the game's records here too: a census restored from a
+    // save comes without them.
+    for (int tribe = 1; tribe < TribeCapacity; ++tribe)
+        if (slotOwner[tribe] == player) slotOwner[tribe] = 0;
+    markOwners(player);
     const LordHuntCensus& census = lordHuntCensus[player];
     const int force = at<int>(nativeBindings.aicRecords + (ch - 1) * 676 + 0x1F4);
     if (census.attackTroops > state.peak) state.peak = census.attackTroops;
     if (force > state.peak) state.peak = force;
+    const bool launch = census.attackTroops && (state.phase & LordHuntLaunched);
+    if (census.attackTroops) state.phase &= ~LordHuntLaunched;
     if (state.host && target == state.origin) change.castle = state.host;
     Reach memo;
     memo.player = player;
     memo.count = 0;
     if (setting(lordHuntRetarget, ch, lordHuntRetargetFallback) == 1) {
-        if (!(state.phase & LordHuntHidingDecided)) checkHiding(player, ch, phase, state, census, lord, memo, change);
+        if (!(state.phase & LordHuntHidingDecided)) checkHiding(player, ch, phase, launch, state, census, lord, memo, change);
         else checkShelter(aic, player, ch, phase, state, census, lord, change);
     } else {
         // Switched off during the attack, e.g. before a reload.

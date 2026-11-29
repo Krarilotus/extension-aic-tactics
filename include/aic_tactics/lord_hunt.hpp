@@ -22,7 +22,8 @@ extern int lordHuntSplitFallback;
 enum LordHuntPhase {
     LordHuntHidingDecided = 1,  // the hiding check has acted for this attack
     LordHuntSwitchedBack = 2,   // the attack left the hiding castle again
-    LordHuntOver = 4            // both hunt waves are spent
+    LordHuntOver = 4,           // both hunt waves are spent
+    LordHuntLaunched = 8        // followed from its launch (state 2), not yet judged
 };
 
 enum LordHuntSplitOrder { NoSplitOrder, SplitAttacksBuilding, SplitAttacksWall, SplitMoves };
