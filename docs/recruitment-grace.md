@@ -1,7 +1,7 @@
 # Initial defense recruitment
 
 `RecruitInitialDefenseMonths` requires `RecruitPolicy: WeightedRoles`. It accepts
-whole months from 0 to 30. Unset, it follows the game's initial timer: 6 months,
+whole months from 0 to 30, or `Native`. Unset or `Native`, it follows the game's initial timer: 6 months,
 or the value of Legacy `ai_recruitstate_initialtimer`. Zero disables the grace
 period. While the match is younger than this duration and defense is below its
 existing quota, raid and main-army recruitment are ineligible. Defense and

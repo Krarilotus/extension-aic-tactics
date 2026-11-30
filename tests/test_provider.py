@@ -85,7 +85,7 @@ def test_sortie_share_opts_in_without_policy_switch(lua):
       assert(backendStates[1].mode==1 and backendStates[1].baseRows[1][4]==10)
       assert(loader:getAICValue(2,'RecruitPolicy')=='Native')
       assert(loader:overwriteAIC(2,{RecruitProbSortieDefault=0}))
-      assert(backendStates[2].mode==1)
+      assert(backendStates[2].mode==0)
       assert(loader:overwriteAIC(3,{RecruitProbSortieDefault=10})==false)
       assert(loader:getAICValue(3,'RecruitPolicy')=='Native')
       assert(loader:overwriteAIC(4,{RecruitInitialDefenseMonths=0})==false)
@@ -156,8 +156,7 @@ def test_engineer_role_fix_is_not_exposed_as_an_aic_setting(lua):
     "{RecruitPolicy='WeightedRoles',RecruitProbSortieDefault='0'}",
     "{RecruitPolicy='WeightedRoles',RecruitProbDefDefault=20}",
     "{RecruitPolicy='WeightedRoles',RecruitProbSortieDefault=0/0}",
-    "{RecruitPolicy='Native',RecruitProbSortieDefault=0}",
-    "{RecruitConditions={}}", "{RecruitPolicy='WeightedRole'}",
+    "{RecruitPolicy='WeightedRole'}",
 ])
 def test_invalid_update_changes_neither_owner(lua,spec):
     lua.execute(f'''

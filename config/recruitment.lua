@@ -81,13 +81,14 @@ function M.prepare(previous, spec, readNative, resetting, check)
   local mode = candidate.RecruitPolicy
   assert(type(mode) == 'string', 'RecruitPolicy must be a string')
   check(mode == 'Native' or mode == 'WeightedRoles', 'RecruitPolicy must be Native or WeightedRoles')
-  -- A sortie share is an explicit request for four-role recruitment. The
-  -- original AIC's three-role rows are still read as authored and must total
-  -- 100 with that share; never scale them silently. Other extension settings
-  -- cannot implicitly replace the native role chooser.
+  -- A non-zero sortie share is an explicit request for four-role recruitment.
+  -- The original AIC's three-role rows are still read as authored and must
+  -- total 100 with that share; never scale them silently. Other extension
+  -- settings cannot implicitly replace the native role chooser.
+  local function share(value) return value ~= nil and value ~= 0 end
   if not resetting and spec.RecruitPolicy == nil
-      and (spec.RecruitProbSortieDefault ~= nil or spec.RecruitProbSortieWeak ~= nil
-        or spec.RecruitProbSortieStrong ~= nil) then
+      and (share(spec.RecruitProbSortieDefault) or share(spec.RecruitProbSortieWeak)
+        or share(spec.RecruitProbSortieStrong)) then
     mode = 'WeightedRoles'
     candidate.RecruitPolicy = mode
   end
@@ -95,16 +96,24 @@ function M.prepare(previous, spec, readNative, resetting, check)
     local field = 'RecruitProbSortie' .. strength
     integer(candidate[field], 0, 100, field, check)
   end
+  -- Native, like unset, follows the game's initial timer.
   local months = candidate.RecruitInitialDefenseMonths
+  if months == 'Native' then months = nil end
   if months ~= nil then integer(months, 0, 30, 'RecruitInitialDefenseMonths', check) end
   local rows
   assert(type(candidate.DefRecruitComposition) == 'string', 'DefRecruitComposition must be a string')
   check(candidate.DefRecruitComposition == 'Native' or candidate.DefRecruitComposition == 'PreserveSlots',
     'DefRecruitComposition must be Native or PreserveSlots')
   candidate.RecruitConditions, rows = conditions(candidate.RecruitConditions, check)
+  -- The native recruiter reads none of these fields; each may still carry its default.
   if mode == 'Native' and not resetting then
+    local defaults = M.defaults()
     for index = 2, #M.fields do
-      check(spec[M.fields[index]] == nil, M.fields[index] .. ' requires RecruitPolicy=WeightedRoles')
+      local field, value = M.fields[index], spec[M.fields[index]]
+      local default = value == nil or value == defaults[field]
+        or field == 'RecruitConditions' and type(value) == 'table' and next(value) == nil
+        or field == 'RecruitInitialDefenseMonths' and value == 'Native'
+      check(default, field .. ' requires RecruitPolicy=WeightedRoles or its default value')
     end
   end
   local compiled = {schemaVersion = M.version, mode = mode == 'Native' and 0 or 1,

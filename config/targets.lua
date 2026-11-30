@@ -16,6 +16,15 @@ function M.defaults()
     ProvocationRules = {ThreatPower = 100, CombatTicks = 200, LossPower = 100, WindowTicks = 800}}
 end
 
+-- Whether a ProvocationRules record holds exactly the defaults.
+function M.defaultRules(value)
+  if type(value) ~= 'table' then return false end
+  local defaults = M.defaults().ProvocationRules
+  for key in pairs(value) do if defaults[key] == nil then return false end end
+  for key, number in pairs(defaults) do if value[key] ~= number then return false end end
+  return true
+end
+
 local function rules(value, check)
   check = check or assert
   assert(type(value) == 'table' and getmetatable(value) == nil, 'ProvocationRules must be a plain record')
@@ -65,7 +74,7 @@ function M.prepare(previous, spec, resetting, check)
   end
   local choice, nested, untilDefeated = targetChoice(candidate.AttackTargetPolicy, check)
   if not resetting and spec.AttackTargetPolicy ~= nil and nested ~= nil then
-    check(spec.ProvocationRules == nil,
+    check(spec.ProvocationRules == nil or M.defaultRules(spec.ProvocationRules),
       'Set provocation rules inside AttackTargetPolicy or in ProvocationRules, not both')
     local merged = rules(previous and previous.ProvocationRules or M.defaults().ProvocationRules)
     for key, value in pairs(nested) do
@@ -88,7 +97,10 @@ function M.prepare(previous, spec, resetting, check)
   local policy, embeddedCommitment, base = decodePolicy(choice)
   if untilDefeated then embeddedCommitment = 2 end
   check(policy ~= nil, 'AttackTargetPolicy must be Inherit, InheritPerAttack or a supported selection policy')
-  if not resetting and spec.AttackTargetCommitment ~= nil and embeddedCommitment ~= nil then
+  -- Default beside a combined policy is the same as leaving it out.
+  local defaultBeside = spec.AttackTargetPolicy ~= nil and spec.AttackTargetCommitment == 'Default'
+  if not resetting and spec.AttackTargetCommitment ~= nil and embeddedCommitment ~= nil
+      and not defaultBeside then
     if spec.AttackTargetPolicy ~= nil then
       check(false, 'Set commitment in AttackTargetPolicy or AttackTargetCommitment, not both')
     end

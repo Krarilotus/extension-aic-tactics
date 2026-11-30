@@ -77,12 +77,8 @@ function M.prepare(previous, spec, readNative, resetting, check)
         used = used or row.requiredFacts % 2 == 1 or row.forbiddenFacts % 2 == 1
       end
     end
-    local default = true
-    for key, value in pairs(targets.defaults().ProvocationRules) do
-      default = default and targetAuthored.ProvocationRules[key] == value
-    end
-    check(used or default, 'ProvocationRules requires AfterProvocation, LastAggressor'
-      .. ' or a HomeUnderThreat condition, or its default values')
+    check(used or targets.defaultRules(targetAuthored.ProvocationRules),
+      'ProvocationRules requires AfterProvocation, LastAggressor or a HomeUnderThreat condition, or its default values')
   end
   return combine(authored, targetAuthored),
     {schemaVersion = 10, recruitment = compiled, targeting = targetCompiled, preparation = armyCompiled,

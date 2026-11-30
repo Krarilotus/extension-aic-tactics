@@ -30,7 +30,9 @@ The defaults are the game's own behaviour. With `RaidTargetPolicy: Native` the
 other raid fields have no effect and accept only their defaults (`RaidGroupCount` 1,
 `RaidMinGroupSize` 4, `RaidFocus` `Any`, `RaidRiskTolerance` `Medium`,
 `RaidEnemyScope` `PrimeTarget`). Unused `ProvocationRules` accept only their
-defaults (`ThreatPower` 100, `CombatTicks` 200, `LossPower` 100, `WindowTicks` 800).
+defaults (`ThreatPower` 100, `CombatTicks` 200, `LossPower` 100, `WindowTicks` 800),
+also beside `AttackTargetPolicy.Provocation`. `AttackTargetCommitment: Default` is
+accepted beside a combined `AttackTargetPolicy`.
 
 `Default` remains the authored commitment when preparation resolves it to
 `PerAttack`. Switching preparation back to `Native` therefore restores the old

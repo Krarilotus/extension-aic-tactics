@@ -306,7 +306,7 @@ def test_last_aggressor_policy_carries_shared_provocation_rules():
       assert(authored.AttackTargetPolicy.Provocation.LossPower==250)
       assert(authored.AttackTargetPolicy.UntilDefeated==true)
       assert(not pcall(schema.prepare,nil,{AttackTargetPolicy={Choice='LastAggressor',
-        Provocation={LossPower=250}},ProvocationRules={ThreatPower=100,
+        Provocation={LossPower=250}},ProvocationRules={ThreatPower=300,
         CombatTicks=200,LossPower=100,WindowTicks=800}},function()return 0 end,false))
       assert(not pcall(schema.prepare,nil,{AttackTargetPolicy={Choice='Random',
         Provocation={LossPower=250}}},function()return 0 end,false))

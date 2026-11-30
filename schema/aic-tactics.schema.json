@@ -108,7 +108,7 @@
         "Native",
         "WeightedRoles"
       ],
-      "description": "Optional compatibility switch. Native uses the game's recruiter; WeightedRoles uses four shares. Authoring a sortie share activates WeightedRoles without this field."
+      "description": "Optional compatibility switch. Native uses the game's recruiter; WeightedRoles uses four shares. A non-zero sortie share activates WeightedRoles without this field. With Native the other Recruit fields accept only their defaults."
     },
     "RecruitProbSortieDefault": {
       "$ref": "#/$defs/share",
@@ -128,20 +128,27 @@
       "items": {
         "$ref": "#/$defs/recruitRow"
       },
-      "description": "Optional situation-specific shares; first matching row wins. Requires WeightedRoles."
+      "description": "Optional situation-specific shares; first matching row wins. Requires WeightedRoles; with Native only an empty list is accepted."
     },
     "DefRecruitComposition": {
       "enum": [
         "Native",
         "PreserveSlots"
       ],
-      "description": "Preserve the proportions of DefUnit1..8 while recruiting defenders. Requires WeightedRoles."
+      "description": "Preserve the proportions of DefUnit1..8 while recruiting defenders. Requires WeightedRoles; with Native only Native is accepted."
     },
     "RecruitInitialDefenseMonths": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 30,
-      "description": "Months to prefer filling defense before raids and the main army; 0 removes the wait. Requires WeightedRoles. Unset follows the game's initial timer (6 months, or Legacy ai_recruitstate_initialtimer)."
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
+        },
+        {
+          "const": "Native"
+        }
+      ],
+      "description": "Months to prefer filling defense before raids and the main army; 0 removes the wait. Requires WeightedRoles; with Native only Native is accepted. Native or unset follows the game's initial timer (6 months, or Legacy ai_recruitstate_initialtimer)."
     },
     "AttackTargetPolicy": {
       "oneOf": [
@@ -192,7 +199,7 @@
         "PerAttack",
         "UntilDefeated"
       ],
-      "description": "Older AIC field retained for compatibility. New AICs set target duration inside AttackTargetPolicy."
+      "description": "Older AIC field retained for compatibility. New AICs set target duration inside AttackTargetPolicy; Default is accepted beside it."
     },
     "AttackActivation": {
       "enum": [
@@ -203,7 +210,7 @@
     },
     "ProvocationRules": {
       "$ref": "#/$defs/provocation",
-      "description": "Shared retaliation thresholds for older AICs, threat-based recruitment or AfterProvocation. Direct use requires all four values. Unused rules accept only the defaults (100, 200, 100, 800), which change nothing."
+      "description": "Shared retaliation thresholds for older AICs, threat-based recruitment or AfterProvocation. Direct use requires all four values. Unused rules, or rules beside AttackTargetPolicy.Provocation, accept only the defaults (100, 200, 100, 800), which change nothing."
     },
     "AttackPreparation": {
       "enum": [
