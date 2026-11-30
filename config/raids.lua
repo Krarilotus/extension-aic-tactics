@@ -57,8 +57,14 @@ function M.prepare(previous, spec, resetting, check)
   check(scopes[result.RaidEnemyScope] ~= nil, 'RaidEnemyScope must be PrimeTarget or AnyEnemy')
   integer(result.RaidGroupCount, 4, 'RaidGroupCount')
   integer(result.RaidMinGroupSize, 256, 'RaidMinGroupSize')
+  -- Native raids read none of these fields; each may still carry its default.
   if result.RaidTargetPolicy == 'Native' and not resetting then
-    for index = 2, #M.fields do check(spec[M.fields[index]] == nil, M.fields[index] .. ' requires a new RaidTargetPolicy') end
+    local defaults = M.defaults()
+    for index = 2, #M.fields do
+      local field = M.fields[index]
+      check(spec[field] == nil or spec[field] == defaults[field],
+        field .. ' requires a new RaidTargetPolicy or its default value')
+    end
   end
   check(result.RaidTargetPolicy ~= 'NearestReachable' or result.RaidFocus == 'Any',
     'RaidFocus requires Opportunistic or RandomNearby')

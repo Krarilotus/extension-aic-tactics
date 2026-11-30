@@ -26,6 +26,12 @@ meaning or disabling an opted-in policy.
 | `AttackActivation` | `Immediate` | `AfterProvocation` blocks offensive armies and raids until a qualifying incident; awakening lasts for the match. Defense and protective sorties continue. |
 | `RaidTargetPolicy` | `Native` | New policies use the existing total raid budget, roster and retarget interval. `RandomNearby` draws a reachable building, then clears nearby buildings. `RaidFocus` works with `Opportunistic` or `RandomNearby`. |
 
+The defaults are the game's own behaviour. With `RaidTargetPolicy: Native` the
+other raid fields have no effect and accept only their defaults (`RaidGroupCount` 1,
+`RaidMinGroupSize` 4, `RaidFocus` `Any`, `RaidRiskTolerance` `Medium`,
+`RaidEnemyScope` `PrimeTarget`). Unused `ProvocationRules` accept only their
+defaults (`ThreatPower` 100, `CombatTicks` 200, `LossPower` 100, `WindowTicks` 800).
+
 `Default` remains the authored commitment when preparation resolves it to
 `PerAttack`. Switching preparation back to `Native` therefore restores the old
 commitment unless another new target policy or explicit commitment is present.

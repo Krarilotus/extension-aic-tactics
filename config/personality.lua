@@ -69,6 +69,7 @@ function M.prepare(previous, spec, readNative, resetting, check)
   authored.LargerSiegeForces = siegeAuthored.LargerSiegeForces
   authored.SiegeForceMax = siegeAuthored.SiegeForceMax
   if spec.ProvocationRules ~= nil and not resetting then
+    -- Unused rules may still carry their defaults, the same as omitting them.
     local used = targetAuthored.AttackActivation == 'AfterProvocation'
       or targetCompiled.policy == 5
     if compiled.mode == 1 then
@@ -76,7 +77,12 @@ function M.prepare(previous, spec, readNative, resetting, check)
         used = used or row.requiredFacts % 2 == 1 or row.forbiddenFacts % 2 == 1
       end
     end
-    check(used, 'ProvocationRules requires AfterProvocation, LastAggressor or a HomeUnderThreat condition')
+    local default = true
+    for key, value in pairs(targets.defaults().ProvocationRules) do
+      default = default and targetAuthored.ProvocationRules[key] == value
+    end
+    check(used or default, 'ProvocationRules requires AfterProvocation, LastAggressor'
+      .. ' or a HomeUnderThreat condition, or its default values')
   end
   return combine(authored, targetAuthored),
     {schemaVersion = 10, recruitment = compiled, targeting = targetCompiled, preparation = armyCompiled,

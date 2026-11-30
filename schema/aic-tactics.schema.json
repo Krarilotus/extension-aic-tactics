@@ -199,18 +199,18 @@
         "Immediate",
         "AfterProvocation"
       ],
-      "description": "Optionally wait for a qualifying attack before starting offensive armies or raids."
+      "description": "Immediate attacks and raids as the game does; AfterProvocation waits for a qualifying attack before starting offensive armies or raids."
     },
     "ProvocationRules": {
       "$ref": "#/$defs/provocation",
-      "description": "Shared retaliation thresholds for older AICs, threat-based recruitment or AfterProvocation. Direct use requires all four values."
+      "description": "Shared retaliation thresholds for older AICs, threat-based recruitment or AfterProvocation. Direct use requires all four values. Unused rules accept only the defaults (100, 200, 100, 800), which change nothing."
     },
     "AttackPreparation": {
       "enum": [
         "Native",
         "DuringAttack"
       ],
-      "description": "Optionally prepare one next wave at home while the current army attacks."
+      "description": "Native attacks as the game does; DuringAttack prepares one next wave at home while the current army attacks."
     },
     "RaidTargetPolicy": {
       "enum": [
@@ -219,19 +219,19 @@
         "Opportunistic",
         "RandomNearby"
       ],
-      "description": "Building choice for raids. RandomNearby draws a reachable building, then clears nearby buildings before drawing again."
+      "description": "Building choice for raids. Native keeps the game's raids and ignores the other Raid fields. RandomNearby draws a reachable building, then clears nearby buildings before drawing again."
     },
     "RaidGroupCount": {
       "type": "integer",
       "minimum": 1,
       "maximum": 4,
-      "description": "Split the existing total raid force into up to four groups; does not recruit extra troops."
+      "description": "Split the existing total raid force into up to four groups; does not recruit extra troops. With Native raids only the default 1 is accepted."
     },
     "RaidMinGroupSize": {
       "type": "integer",
       "minimum": 1,
       "maximum": 256,
-      "description": "Minimum troops before a raid group leaves."
+      "description": "Minimum troops before a raid group leaves. With Native raids only the default 4 is accepted."
     },
     "RaidFocus": {
       "oneOf": [
@@ -259,7 +259,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "Building category or category percentages. Percentages may total at most 100; the remainder targets any building. Requires Opportunistic or RandomNearby."
+      "description": "Building category or category percentages. Percentages may total at most 100; the remainder targets any building. Requires Opportunistic or RandomNearby; with Native raids only the default Any is accepted."
     },
     "RaidRiskTolerance": {
       "enum": [
@@ -267,14 +267,14 @@
         "Medium",
         "High"
       ],
-      "description": "How much nearby defense a raid accepts."
+      "description": "How much nearby defense a raid accepts. With Native raids only the default Medium is accepted."
     },
     "RaidEnemyScope": {
       "enum": [
         "PrimeTarget",
         "AnyEnemy"
       ],
-      "description": "Raid the main opponent or any enemy; does not change the main army's target."
+      "description": "Raid the main opponent or any enemy; does not change the main army's target. With Native raids only the default PrimeTarget is accepted."
     },
     "SafeSiegePlacement": {
       "type": "boolean",
