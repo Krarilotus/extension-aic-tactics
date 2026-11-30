@@ -104,7 +104,8 @@ void relief()
     assert(allyReliefSize(40, 75) == 30 && allyReliefSize(41, 75) == 31);
     assert(allyReliefSize(1, 1) == 1 && allyReliefSize(40, 0) == 0);
     assert(allyReliefSize(40, 100) == 40 && allyReliefSize(0, 75) == 0);
-    AllyReliefStatus status = {1, 0, 0, 0, 100, 100, 0};
+    AllyReliefStatus status = {1, 0, 0, 0, 100, 100, 0,
+        ReliefEndsThreatened | ReliefEndsWaveReady | ReliefEndsAllyCalm, 12 * AllyTicksPerMonth};
     assert(allyReliefEnd(status) == ReliefContinues);
     status.calm = ReliefCalmTicks;
     assert(allyReliefEnd(status) == ReliefThreatOver);
@@ -124,7 +125,7 @@ void relief()
     status.requested = -1;
     assert(allyReliefEnd(status) == ReliefCancelled);
     status.requested = 1;
-    status.age = ReliefMaximumTicks;
+    status.age = status.maximum;
     assert(allyReliefEnd(status) == ReliefExpired);
     status.attackDue = 1;
     assert(allyReliefEnd(status) == ReliefAttack);

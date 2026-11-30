@@ -245,6 +245,34 @@ options:
     type: boolean
     value: false
 - hidden: true
+  name: allyReliefTopUp
+  url: aic-tactics.allyReliefTopUp
+  contents:
+    type: boolean
+    value: true
+- hidden: true
+  name: allyReliefEnds
+  url: aic-tactics.allyReliefEnds
+  contents:
+    type: string
+    value: Threatened,WaveReady,AllyCalm
+- hidden: true
+  name: allyReliefMaxMonths
+  url: aic-tactics.allyReliefMaxMonths
+  contents:
+    type: integer
+    value: 12
+    min: 1
+    max: 12
+- hidden: true
+  name: allyReliefPauseMonths
+  url: aic-tactics.allyReliefPauseMonths
+  contents:
+    type: integer
+    value: 3
+    min: 0
+    max: 12
+- hidden: true
   name: allyGoldKeep
   url: aic-tactics.allyGoldKeep
   contents:

@@ -445,7 +445,7 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 12,
-      "description": "Months this AI's relief stays at least before a calm ally home sends it back. Its own attack, its own danger, a lost ally or a withdrawn request still end it. Absent uses the module setting (default 0: home after one calm month)."
+      "description": "Months this AI's relief stays at least before a calm ally home sends it back (AllyCalm). The other AllyReliefEnds triggers, a lost ally or a withdrawn request still end it. Absent uses the module setting (default 0: home after one calm month)."
     },
     "AICTactics_AllyReliefGates": {
       "type": "boolean",
@@ -454,6 +454,27 @@
     "AICTactics_AllyReliefKeep": {
       "type": "boolean",
       "description": "This AI's relief troops stand on the helped ally's keep, as the native help sends them, instead of at its entrance. Absent uses the module setting (default false)."
+    },
+    "AICTactics_AllyReliefTopUp": {
+      "type": "boolean",
+      "description": "true: recruits that join while the relief is out keep it at its share. false: only the share of the idle attack army at departure goes. Absent uses the module setting (default true)."
+    },
+    "AICTactics_AllyReliefEnds": {
+      "type": "array",
+      "items": {"enum": ["Threatened", "WaveReady", "AllyCalm"]},
+      "description": "What brings this AI's relief home: Threatened (its own home), WaveReady (its own attack starts or its next wave is ready), AllyCalm (the ally's home calm for one month and AllyReliefMinMonths reached). A lost ally, no route, AllyReliefMaxMonths and a withdrawn request always do. Without WaveReady it recruits and attacks with the troops at home. Absent uses the module setting (default all three)."
+    },
+    "AICTactics_AllyReliefMaxMonths": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12,
+      "description": "Months this AI's relief stays at most. Absent uses the module setting (default 12)."
+    },
+    "AICTactics_AllyReliefPauseMonths": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 12,
+      "description": "Months after a relief before this AI helps unasked again; none after its own attack. Absent uses the module setting (default 3)."
     }
   }
 }

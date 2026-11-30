@@ -69,12 +69,18 @@ enum AllyReliefEnd {
     ReliefNoRoute = 7
 };
 
+// What brings a relief home besides a lost ally, no route, its time limit
+// and a withdrawn request (AllyReliefEnds bits).
+enum AllyReliefTrigger {
+    ReliefEndsThreatened = 1, // the helper's own home is threatened
+    ReliefEndsWaveReady = 2,  // the helper's attack starts or its next wave is ready
+    ReliefEndsAllyCalm = 4    // the ally's home is calm and the minimum stay is over
+};
+
 // Hostile combat value at an ally's home that calls for relief; the same
 // scale and default as the provocation rules' ThreatPower.
 const int ReliefThreatPower = 100;
-const unsigned int ReliefMaximumTicks = 12 * AllyTicksPerMonth;
 const unsigned int ReliefCalmTicks = AllyTicksPerMonth;
-const unsigned int ReliefPauseTicks = 3 * AllyTicksPerMonth;
 
 struct AllyReliefStatus {
     int allyValid;         // still allied, the same lord alive, a keep standing
@@ -84,6 +90,8 @@ struct AllyReliefStatus {
     unsigned int age;      // ticks since the relief began
     unsigned int calm;     // ticks since a threat was last seen at the ally's home
     unsigned int minimum;  // ticks the relief stays at least while the home is calm
+    int ends;              // AllyReliefTrigger bits
+    unsigned int maximum;  // ticks after which the relief goes home
 };
 
 int allyReliefEnd(const AllyReliefStatus& status);

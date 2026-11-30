@@ -1,10 +1,10 @@
 local M = {}
 
--- Ally help state (src/allies.cpp AllyState): 9 players x 65 words.
+-- Ally help state (src/allies.cpp AllyState): 9 players x 66 words.
 -- month, given[25], receivedMonth[25], keySeen[5], keyNow[5], nextAskTick,
--- reliefPauseUntil, reliefCalmSince, reliefRequested.
-local players, words = 9, 65
-local given, received, keySeen, keyNow, requested = 2, 27, 52, 57, 65
+-- reliefPauseUntil, reliefCalmSince, reliefRequested, reliefSize.
+local players, words = 9, 66
+local given, received, keySeen, keyNow, requested, size = 2, 27, 52, 57, 65, 66
 
 function M.new(native)
   assert(native.allyStateSize == words * 4, 'AIC Tactics: incompatible ally state ABI')
@@ -27,6 +27,7 @@ function M.new(native)
         range(values[start + keyNow + index], 0, values[start + keySeen + index])
       end
       range(values[start + requested], 0, 1)
+      range(values[start + size], 0, native.game.unitCapacity)
       if player == 0 then
         for index = 1, words do range(values[start + index], 0, 0) end
       end

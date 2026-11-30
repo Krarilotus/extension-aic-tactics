@@ -1,4 +1,5 @@
 #include "aic_tactics/army.hpp"
+#include "aic_tactics/allies.hpp"
 #include "aic_tactics/runtime.hpp"
 #include "aic_tactics/shc141_groups.hpp"
 #include <cstring>
@@ -236,9 +237,11 @@ void resetReserveCensus()
     for (int player = 1; player <= 8; ++player) if (enabled(player)) indexGroups(player);
 }
 
+// Reserve troops and relief troops away from their helper's attacks leave
+// the native attack army census.
 void countReserveUnit(int unit)
 {
-    if (!isReserveUnit(unit)) return;
+    if (!isReserveUnit(unit) && !allyReliefAway(unit)) return;
     const unsigned int address = Units + unit * 0x490;
     // Match the original AI role census's admission; its normal loop can still
     // visit dying records before their native military flag is cleared.
@@ -252,7 +255,6 @@ void countReserveUnit(int unit)
 void completeReserveCensus()
 {
     for (int player = 1; player <= 8; ++player) {
-        if (!enabled(player)) continue;
         int total = 0;
         for (int role = 0; role < 11; ++role) {
             const int count = excludedCounts[player][role];

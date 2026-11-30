@@ -11,14 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 FIELDS = ['AICTactics_AllyRelief', 'AICTactics_AllyGoods', 'AICTactics_AllyGoldKeep',
           'AICTactics_AllyRecruitGoldBuffer', 'AICTactics_AllyGoldSharePercent',
           'AICTactics_AllyMonthlyGivePercent', 'AICTactics_AllyArmySharePercent',
-          'AICTactics_AllyReliefGates', 'AICTactics_AllyReliefKeep', 'AICTactics_AllyReliefMinMonths']
+          'AICTactics_AllyReliefGates', 'AICTactics_AllyReliefKeep', 'AICTactics_AllyReliefMinMonths',
+          'AICTactics_AllyReliefTopUp', 'AICTactics_AllyReliefEnds', 'AICTactics_AllyReliefMaxMonths',
+          'AICTactics_AllyReliefPauseMonths']
 
 
 def test_fields_store_inherit_or_explicit_values_per_ai():
     backend().execute('''
       local function words(ai)
         local result={}
-        for word=0,9 do result[#result+1]=memory[native.allySettings+(ai*10+word)*4] or 0 end
+        for word=0,13 do result[#result+1]=memory[native.allySettings+(ai*14+word)*4] or 0 end
         return result
       end
       prepare(4,{}).commit()
@@ -80,7 +82,7 @@ def test_module_settings_default_off_and_validate():
     backend().execute('''
       local fallbacks=require('config.allies').fallbacks
       local words=fallbacks(nil)
-      assert(#words==10 and words[1]==0 and words[2]==0 and words[3]==1000 and words[4]==300
+      assert(#words==14 and words[1]==0 and words[2]==0 and words[3]==1000 and words[4]==300
         and words[5]==25 and words[6]==30 and words[7]==75 and words[8]==0 and words[9]==0
         and words[10]==0)
       words=fallbacks({allyRelief=false,allyGoods=false,allyGoldKeep=0,allyArmySharePercent=100})
@@ -117,7 +119,7 @@ def test_module_switches_make_the_policy_active():
 
 def test_recorded_gifts_and_relief_timers_survive_a_cold_load():
     state().execute('''
-      local function record(player,word) return native.allyStates+(player*65+word)*4 end
+      local function record(player,word) return native.allyStates+(player*66+word)*4 end
       memory[record(2,0)]=7               -- month 7
       memory[record(2,1+4)]=40            -- 40 stone given this month
       memory[record(2,1+15)]=500          -- 500 gold given this month
@@ -128,7 +130,7 @@ def test_recorded_gifts_and_relief_timers_survive_a_cold_load():
       memory[record(2,63)]=5600           -- last threat seen
       memory[record(2,64)]=1              -- serves a help request
       local bytes=state.capture()
-      core.setMemory(native.allyStates,0,9*65*4)
+      core.setMemory(native.allyStates,0,9*66*4)
       state.restore(bytes)
       assert(memory[record(2,0)]==7 and memory[record(2,5)]==40 and memory[record(2,16)]==500)
       assert(memory[record(3,30)]==8 and memory[record(3,52)]==2 and memory[record(3,57)]==1)
@@ -142,13 +144,13 @@ def test_recorded_gifts_and_relief_timers_survive_a_cold_load():
 
 def test_invalid_ally_state_is_rejected_before_any_write():
     state().execute('''
-      local function record(player,word) return native.allyStates+(player*65+word)*4 end
+      local function record(player,word) return native.allyStates+(player*66+word)*4 end
       local good=state.capture()
       for _,case in ipairs({{2,1+4,-5},{3,56+1,3},{2,64,2},{0,5,1}}) do
         memory[record(case[1],case[2])]=case[3]
         if case[2]==57 then memory[record(case[1],52)]=2 end
         local bad=state.capture()
-        core.setMemory(native.allyStates,0,9*65*4)
+        core.setMemory(native.allyStates,0,9*66*4)
         assert(not pcall(state.restore,bad))
         memory[record(case[1],case[2])]=0
         memory[record(case[1],52)]=0
@@ -161,7 +163,7 @@ def test_settings_enter_match_identity_but_not_save_admission():
     state().execute('''
       local saveIdentity,matchIdentity=state.identity(),state.matchIdentity()
       local bytes=state.capture()
-      memory[native.allySettings+(4*10+2)*4]=2501
+      memory[native.allySettings+(4*14+2)*4]=2501
       memory[native.allyFallback+6*4]=75
       assert(state.identity()==saveIdentity and state.matchIdentity()~=matchIdentity)
       state.restore(bytes)
@@ -176,7 +178,7 @@ def test_ally_settings_require_the_saved_section():
       memory[native.allyFallback]=1
       assert(state.callbacks.isRequired())
       memory[native.allyFallback]=0
-      memory[native.allySettings+(5*10+6)*4]=1
+      memory[native.allySettings+(5*14+6)*4]=1
       assert(state.callbacks.isRequired())
     ''')
 

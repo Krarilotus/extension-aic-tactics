@@ -1,6 +1,6 @@
 local M = {}
 local path = 'recruitment-state.bin'
-local header = 'AICTACT\014'
+local header = 'AICTACT\015'
 local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntSwitch', 'lordHuntShare', 'lordHuntSplit'}
 local huntFallbacks = {'lordHuntRetargetFallback', 'lordHuntSiegeFallback', 'lordHuntSwitchFallback',
   'lordHuntShareFallback', 'lordHuntSplitFallback'}

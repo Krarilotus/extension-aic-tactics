@@ -10,7 +10,8 @@ namespace SHC141 {
 
 AllyBindings allyBindings;
 int allySettings[17][AllySettingCount];
-int allyFallback[AllySettingCount] = {1, 1, 1000, 300, 25, 30, 75, 0, 0, 0};
+int allyFallback[AllySettingCount] = {1, 1, 1000, 300, 25, 30, 75, 0, 0, 0, 1,
+    ReliefEndsThreatened | ReliefEndsWaveReady | ReliefEndsAllyCalm, 12, 3};
 AllyState allyStates[9];
 
 namespace {
@@ -387,6 +388,11 @@ bool reliefOn(int player)
     return isAI(player) && setting(player, AllyRelief) && setting(player, AllyArmyShare) > 0;
 }
 
+unsigned int months(int player, int which)
+{
+    return static_cast<unsigned int>(setting(player, which)) * AllyTicksPerMonth;
+}
+
 bool ownDanger(int player)
 {
     return nervous(player) || homeThreat(player) >= ReliefThreatPower;
@@ -648,7 +654,8 @@ void endRelief(void* aic, int helper, int index, int reason)
         reason > 0 && reason <= ReliefNoRoute ? reasons[reason] : "");
     if (state.reliefRequested && requestStands(helper, group.target)) field(helper, HelpRequest) = 0;
     state.reliefRequested = 0;
-    state.reliefPauseUntil = reason == ReliefAttack ? 0 : now() + ReliefPauseTicks;
+    state.reliefSize = 0;
+    state.reliefPauseUntil = reason == ReliefAttack ? 0 : now() + months(helper, AllyReliefPauseMonths);
     if (setting(helper, AllyReliefGates) && allied(helper, group.target)
         && memberAt(helper, group, true, 0, 0, -1)) {
         group.leaving = now() ? now() : 1;
@@ -704,6 +711,7 @@ void openRelief(void* aic, int helper)
     AllyState& state = allyStates[helper];
     state.reliefRequested = requested;
     state.reliefCalmSince = now();
+    state.reliefSize = setting(helper, AllyReliefTopUp) ? 0 : size;
     diagnostic("player %d helps player %d with %d troops%s", helper, ally, detachedGroupSize(helper, index),
         requested ? " on request" : "");
     if (!orderRelief(aic, helper, group, true)) endRelief(aic, helper, index, ReliefNoRoute);
@@ -724,7 +732,8 @@ void updateRelief(void* aic, int helper)
     DetachedGroup& group = detachedGroups[helper][index];
     if (!detachedGroupValid(helper, index)) {
         allyStates[helper].reliefRequested = 0;
-        allyStates[helper].reliefPauseUntil = now() + ReliefPauseTicks;
+        allyStates[helper].reliefSize = 0;
+        allyStates[helper].reliefPauseUntil = now() + months(helper, AllyReliefPauseMonths);
         returnDetachedGroup(aic, helper, index, TransferBudget);
         return;
     }
@@ -762,11 +771,16 @@ void updateRelief(void* aic, int helper)
     status.requested = state.reliefRequested ? (requestStands(helper, group.target) ? 1 : -1) : 0;
     status.age = now() - group.startTick;
     status.calm = now() - state.reliefCalmSince;
-    status.minimum = static_cast<unsigned int>(setting(helper, AllyReliefMinMonths)) * AllyTicksPerMonth;
+    status.minimum = months(helper, AllyReliefMinMonths);
+    status.ends = setting(helper, AllyReliefEnds);
+    status.maximum = months(helper, AllyReliefMaxMonths);
     int reason = reliefOn(helper) ? allyReliefEnd(status) : ReliefCancelled;
     if (reason == ReliefContinues) {
+        // Troops attacking are not idle. Without top-up the relief takes only
+        // the troops counted when it left.
         const int size = detachedGroupSize(helper, index);
-        const int wanted = allyReliefSize(idleArmy(helper) + size, setting(helper, AllyArmyShare)) - size;
+        const int wanted = status.attackDue ? 0 : state.reliefSize ? state.reliefSize - group.launchSize
+            : allyReliefSize(idleArmy(helper) + size, setting(helper, AllyArmyShare)) - size;
         const bool joined = wanted > 0 && fillRelief(helper, index, wanted) > 0;
         if (!orderRelief(aic, helper, group, joined)) reason = ReliefNoRoute;
     }
@@ -792,6 +806,17 @@ bool allyReliefWatched(int player)
     for (int other = 1; other <= 8; ++other)
         if (allied(player, other) && reliefOn(other)) return true;
     return false;
+}
+
+bool allyReliefAway(int unit)
+{
+    const unsigned int address = unitAddress(unit);
+    const int player = at<short>(address + 0x96);
+    if (player < 1 || player > 8 || (setting(player, AllyReliefEnds) & ReliefEndsWaveReady)) return false;
+    const int index = reliefGroup(player);
+    if (index < 0) return false;
+    const DetachedGroup& group = detachedGroups[player][index];
+    return at<short>(address + 0x2D8) == group.tribe && at<unsigned int>(address + 0x2E4) == group.uid;
 }
 
 void resetAllyBuildingCensus()

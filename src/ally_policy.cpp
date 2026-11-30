@@ -81,12 +81,12 @@ int allyReliefSize(int army, int sharePercent)
 int allyReliefEnd(const AllyReliefStatus& status)
 {
     if (!status.allyValid) return ReliefAllyGone;
-    if (status.ownDanger) return ReliefOwnDanger;
-    if (status.attackDue) return ReliefAttack;
-    if (status.age >= ReliefMaximumTicks) return ReliefExpired;
+    if (status.ownDanger && (status.ends & ReliefEndsThreatened)) return ReliefOwnDanger;
+    if (status.attackDue && (status.ends & ReliefEndsWaveReady)) return ReliefAttack;
+    if (status.age >= status.maximum) return ReliefExpired;
     if (status.requested < 0) return ReliefCancelled;
-    if (status.requested == 0 && status.calm >= ReliefCalmTicks && status.age >= status.minimum)
-        return ReliefThreatOver;
+    if ((status.ends & ReliefEndsAllyCalm) && status.requested == 0 && status.calm >= ReliefCalmTicks
+        && status.age >= status.minimum) return ReliefThreatOver;
     return ReliefContinues;
 }
 

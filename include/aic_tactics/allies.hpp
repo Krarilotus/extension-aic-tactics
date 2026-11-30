@@ -40,7 +40,11 @@ enum AllySetting {
     AllyReliefGates = 7,       // boolean: gates open for the relief
     AllyReliefKeep = 8,        // boolean: the relief stands on the ally's keep
     AllyReliefMinMonths = 9,   // 0..12 months the relief stays at least
-    AllySettingCount = 10
+    AllyReliefTopUp = 10,      // boolean: recruits keep the relief at its share
+    AllyReliefEnds = 11,       // AllyReliefTrigger bits
+    AllyReliefMaxMonths = 12,  // 1..12 months the relief stays at most
+    AllyReliefPauseMonths = 13, // 0..12 months after a relief without unasked help
+    AllySettingCount = 14
 };
 // Indexed by installed AIC character 1..16: 0 uses the module setting,
 // otherwise the character's value + 1 (booleans: 1 off, 2 on).
@@ -61,12 +65,17 @@ struct AllyState {
     unsigned int reliefPauseUntil;           // no unasked relief before this tick
     unsigned int reliefCalmSince;            // tick the helped home was last threatened
     int reliefRequested;                     // the relief serves a native help request
+    int reliefSize;                          // troops a relief without top-up takes; 0 it tops up
 };
 extern AllyState allyStates[9];
 
 // Combat census: a player whose home threat relief needs (an AI with relief
 // on, or an ally of one) joins the census' home observers.
 bool allyReliefWatched(int player);
+// A unit in a relief that does not end for its helper's attack: the native
+// attack army census leaves it out, so the helper recruits and attacks with
+// the troops at home.
+bool allyReliefAway(int unit);
 // Building census (shared with raids): key buildings per player.
 void resetAllyBuildingCensus();
 void countAllyBuilding(int building);

@@ -31,7 +31,7 @@ def state():
         patrolRadiusFallback=192308,siegeScreenFallback=192312,siegeScreenForwardFallback=192316,
         siegeScreenExtraGroups=192400,siegeScreenExtraGroupsFallback=192320,
         patrolRoutes=210000,patrolRouteSize=36,
-        allySettings=220000,allyFallback=220800,allyStates=221000,allyStateSize=260,
+        allySettings=220000,allyFallback=221000,allyStates=221100,allyStateSize=264,
         game={gameTick=0x1FE7DA8,initialDefenseTicks=0x4D34B1,aicRecords=0x23FC8E8+676,unitCapacity=2500,buildingCapacity=2000,tribeMemberWords=157,players=0x115BDF8,tribes=0x1667F78,tribeStride=0x334},
         defenseCensusTick=23000,defenseCensusValid=23004, legacyTargetPolicy=23008,
         incidentSize=2632,combatCensusTick=24000,combatCensusValid=24004,

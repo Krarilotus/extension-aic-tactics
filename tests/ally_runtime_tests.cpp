@@ -463,12 +463,12 @@ void relief(unsigned int stride)
     update(2);
     assert(relieved(2) == -1 && moveTribe == group && moveX == 110 && moveY == 110);
     assert(at<short>(unit(2), 0x2D8) == 10 && at<short>(unit(9), 0x2D8) == 11);
-    assert(allyStates[2].reliefPauseUntil == tick + ReliefPauseTicks);
+    assert(allyStates[2].reliefPauseUntil == tick + 3 * AllyTicksPerMonth);
     // Paused: a new threat is not answered until the pause ends.
     combatCensus[1].homePower[4] = 150;
     update(2);
     assert(relieved(2) == -1);
-    tick += ReliefPauseTicks;
+    tick += 3 * AllyTicksPerMonth;
     combatCensusTick = tick;
     update(2);
     assert(relieved(2) == 9);
@@ -485,17 +485,17 @@ void relief(unsigned int stride)
     assert(relieved(2) == -1);
     field(2, 0x3820) = 0;
     // Expiry.
-    tick += ReliefPauseTicks;
+    tick += 3 * AllyTicksPerMonth;
     combatCensusTick = tick;
     update(2);
     assert(relieved(2) == 9);
-    tick += ReliefMaximumTicks;
+    tick += 12 * AllyTicksPerMonth;
     combatCensusTick = tick;
     update(2);
     assert(relieved(2) == -1);
     // An unreachable ally is not helped.
     for (int id = 1; id <= 12; ++id) { at<short>(unit(id), 0xC4) = 110; at<short>(unit(id), 0xC6) = 110; }
-    tick += ReliefPauseTicks;
+    tick += 3 * AllyTicksPerMonth;
     combatCensusTick = tick;
     pathOK = 0;
     update(2);
@@ -542,12 +542,12 @@ void request(unsigned int stride)
     field(2, 0x384C) = 2;
     update(2);
     assert(relieved(2) == 9);
-    tick += ReliefMaximumTicks;
+    tick += 12 * AllyTicksPerMonth;
     combatCensusTick = tick;
     update(2);
     assert(relieved(2) == -1 && field(2, 0x384C) == 0);
     // A request from the ally already relieved keeps that relief past a calm month.
-    tick += ReliefPauseTicks;
+    tick += 3 * AllyTicksPerMonth;
     combatCensusTick = tick;
     combatCensus[1].homePower[4] = 150;
     update(2);
@@ -601,10 +601,10 @@ void keep(unsigned int stride)
     assert(detachedGroups[2][0].x == 51 && detachedGroups[2][0].y == 50);
     // Shut out without gate opening: the camp, as before.
     allySettings[2][AllyReliefKeep] = 0;
-    tick += ReliefMaximumTicks;
+    tick += 12 * AllyTicksPerMonth;
     combatCensusTick = tick;
     update(2);
-    tick += ReliefPauseTicks;
+    tick += 3 * AllyTicksPerMonth;
     combatCensusTick = tick;
     pathOK = 0;
     pathOnly = 60 * 400 + 60;
