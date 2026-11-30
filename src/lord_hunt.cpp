@@ -1,4 +1,5 @@
 #include "aic_tactics/lord_hunt.hpp"
+#include "aic_tactics/allies.hpp"
 #include "aic_tactics/diagnostics.hpp"
 #include "aic_tactics/groups.hpp"
 #include "aic_tactics/runtime.hpp"
@@ -664,7 +665,7 @@ void countLordHuntUnit(int unit, int player, int type)
     const int role = at<short>(address + 0x42A);
     if (role < 10 || role > 20) return;
     LordHuntCensus& census = lordHuntCensus[player];
-    ++census.attackTroops;
+    if (!allyReliefAway(unit)) ++census.attackTroops;
     if (!huntRank(role) || leftAlone(type) || census.candidateCount == LordHuntCandidateCapacity) return;
     const int tribe = at<short>(address + 0x2D8);
     if (tribe <= 0 || tribe >= TribeCapacity) return;

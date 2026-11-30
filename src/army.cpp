@@ -195,6 +195,7 @@ bool reserveRecruitmentActive(int player) { return reservePlayer == player && pl
 int __cdecl isReserveUnit(int unit)
 {
     if (unit <= 0 || unit >= static_cast<int>(nativeBindings.unitCapacity)) return 0;
+    if (allyReliefAway(unit)) return 1;
     const unsigned int address = Units + unit * 0x490;
     const int group = at<short>(address + 0x2D8);
     if (group <= 0 || group >= 1250) return 0;
@@ -237,11 +238,9 @@ void resetReserveCensus()
     for (int player = 1; player <= 8; ++player) if (enabled(player)) indexGroups(player);
 }
 
-// Reserve troops and relief troops away from their helper's attacks leave
-// the native attack army census.
 void countReserveUnit(int unit)
 {
-    if (!isReserveUnit(unit) && !allyReliefAway(unit)) return;
+    if (!isReserveUnit(unit)) return;
     const unsigned int address = Units + unit * 0x490;
     // Match the original AI role census's admission; its normal loop can still
     // visit dying records before their native military flag is cleared.

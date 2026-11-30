@@ -7,7 +7,7 @@ In the native game an AI helps only a human ally: it sends its whole attack army
 | `AICTactics_AllyRelief` | `allyRelief` | `true`, `false` | `false` | `true`: relief troops for an ally whose castle is under attack, and when you ask. `false`: the native help (every attack troop when you ask, nothing for AI allies). |
 | `AICTactics_AllyArmySharePercent` | `allyArmySharePercent` | 0–100 | 75 | Share of the idle attack army sent, rounded up. `0` sends no troops, also when you ask: an accepted request is dropped. `100` sends the whole idle attack army. |
 | `AICTactics_AllyReliefMinMonths` | `allyReliefMinMonths` | 0–12 | 0 | Months the relief stays at least while the ally's home is calm again. `0`: home after one calm month. |
-| `AICTactics_AllyReliefTopUp` | `allyReliefTopUp` | `true`, `false` | `true` | `true`: recruits that join while the relief is out keep it at its share. `false`: one group; the share of the idle attack army at departure goes, later recruits stay home. |
+| `AICTactics_AllyReliefTopUp` | `allyReliefTopUp` | `true`, `false` | `true` | `true`: recruits that join while the relief is out keep it at its share. `false`: the relief size is fixed at departure; later recruits fill it only while it is still leaving. |
 | `AICTactics_AllyReliefEnds` | `allyReliefEnds` | list of `Threatened`, `WaveReady`, `AllyCalm` | all three | What brings the relief home; see Relief. The module setting lists the names separated by commas. |
 | `AICTactics_AllyReliefMaxMonths` | `allyReliefMaxMonths` | 1–12 | 12 | Months the relief stays at most. |
 | `AICTactics_AllyReliefPauseMonths` | `allyReliefPauseMonths` | 0–12 | 3 | Months after a relief before this AI helps unasked again. |
@@ -32,7 +32,7 @@ Booleans, numbers and trigger lists are validated when the AIC is loaded; an inv
   - `WaveReady`: its own attack begins or its next wave is ready.
   - `AllyCalm`: no threat at the ally's home for one month and the relief has stayed `AllyReliefMinMonths`.
 
-  A served request ends when you withdraw it or the relief ends; then it is cleared. The troops are ordered home and rejoin their native groups. After a relief the AI waits `AllyReliefPauseMonths` before it helps unasked again (not after its own attack).
+  A served request ends when you withdraw it or the relief ends; then it is cleared. The troops are ordered home and rejoin their native groups. After a relief the AI waits `AllyReliefPauseMonths` before it helps unasked again; with `WaveReady`, not after its own attack.
 - **Own attacks while helping.** Without `WaveReady` the relief stays out while the AI attacks: its troops leave the native attack army count, so the AI recruits and launches its attacks with the troops at home.
 - **The native help.** While relief is on, the game's own help (every attack troop, every update, with the rest of the AI's update skipped) never runs for that AI.
 

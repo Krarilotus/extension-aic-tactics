@@ -474,7 +474,7 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 12,
-      "description": "Months after a relief before this AI helps unasked again; none after its own attack. Absent uses the module setting (default 3)."
+      "description": "Months after a relief before this AI helps unasked again; with WaveReady, none after its own attack. Absent uses the module setting (default 3)."
     }
   }
 }

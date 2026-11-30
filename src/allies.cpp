@@ -723,7 +723,10 @@ void updateRelief(void* aic, int helper)
     // when asked; its accepted request is dropped.
     if (setting(helper, AllyRelief) && setting(helper, AllyArmyShare) == 0
         && field(helper, HelpRequest) == RequestHelp) field(helper, HelpRequest) = 0;
-    if (field(helper, Phase) != 0) allyStates[helper].reliefPauseUntil = 0;
+    // A relief that ends for the AI's own attack leaves no pause; one that
+    // stays out keeps its pause through the attack.
+    if (field(helper, Phase) != 0 && (setting(helper, AllyReliefEnds) & ReliefEndsWaveReady))
+        allyStates[helper].reliefPauseUntil = 0;
     const int index = reliefGroup(helper);
     if (index < 0) {
         if (reliefOn(helper)) openRelief(aic, helper);

@@ -19,6 +19,8 @@ extern int reserveGroupOwner[1250];
 extern unsigned int reserveGroupUID[1250];
 bool reserveRecruitmentActive(int player);
 bool reserveRoleAvailable(void* aic, int player, int role);
+// A reserve member, or a relief member away through its helper's attacks:
+// the native attack army census and tunneller cleanup leave it alone.
 int __cdecl isReserveUnit(int unit);
 void resetReserveCensus();
 void countReserveUnit(int unit);

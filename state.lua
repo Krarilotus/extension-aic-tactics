@@ -1,6 +1,8 @@
 local M = {}
 local path = 'recruitment-state.bin'
 local header = 'AICTACT\015'
+-- Format 14 has no reliefSize word at the end of each player's ally record.
+local header14, allyWords14 = 'AICTACT\014', 65
 local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntSwitch', 'lordHuntShare', 'lordHuntSplit'}
 local huntFallbacks = {'lordHuntRetargetFallback', 'lordHuntSiegeFallback', 'lordHuntSwitchFallback',
   'lordHuntShareFallback', 'lordHuntSplitFallback'}
@@ -158,12 +160,25 @@ function M.new(native, legacyInterval, version)
     for _, value in ipairs(allies.capture()) do result[#result + 1] = word(value) end
     return table.concat(result)
   end
+  -- A format-14 payload as format 15: each ally record gains reliefSize 0.
+  local function upgrade(bytes)
+    local players = 9
+    local records = #bytes - players * allyWords14 * 4
+    if bytes:sub(1, #header14) ~= header14 then return bytes end
+    local result = {header, bytes:sub(#header14 + 1, records)}
+    for player = 0, players - 1 do
+      local start = records + player * allyWords14 * 4
+      result[#result + 1] = bytes:sub(start + 1, start + allyWords14 * 4) .. word(0)
+    end
+    return table.concat(result)
+  end
   local function validate(bytes)
     assert(type(bytes) == 'string', 'AIC Tactics: missing saved recruitment state')
     local expected = identity()
     local size = #expected + 8 + (censusWords + combat.wordCount + army.wordCount + raids.wordCount + harassWords + groups.wordCount + hunts.wordCount + routes.wordCount + allies.wordCount) * 4
     -- Earlier saves carry a 64-character package fingerprint after the header.
     if #bytes == size + 64 and bytes:sub(#header + 1, #header + 64):match('^%x+$') then bytes = bytes:sub(1, #header) .. bytes:sub(#header + 65) end
+    bytes = upgrade(bytes)
     assert(#bytes == size and bytes:sub(1, #expected) == expected,
       'AIC Tactics: this save requires its original AIC configuration')
     local offset = #expected + 1
