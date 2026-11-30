@@ -176,9 +176,9 @@ function M.new(native, legacyInterval, version)
     assert(type(bytes) == 'string', 'AIC Tactics: missing saved recruitment state')
     local expected = identity()
     local size = #expected + 8 + (censusWords + combat.wordCount + army.wordCount + raids.wordCount + harassWords + groups.wordCount + hunts.wordCount + routes.wordCount + allies.wordCount) * 4
+    bytes = upgrade(bytes)
     -- Earlier saves carry a 64-character package fingerprint after the header.
     if #bytes == size + 64 and bytes:sub(#header + 1, #header + 64):match('^%x+$') then bytes = bytes:sub(1, #header) .. bytes:sub(#header + 65) end
-    bytes = upgrade(bytes)
     assert(#bytes == size and bytes:sub(1, #expected) == expected,
       'AIC Tactics: this save requires its original AIC configuration')
     local offset = #expected + 1

@@ -54,6 +54,9 @@ typedef void (__thiscall *PlayerAction)(void*, int);
 
 // Census scratch, rebuilt at every census reset.
 short slotOwner[TribeCapacity];
+// The tribes markOwners last marked per player.
+short markedTribes[9][200];
+int markedCount[9];
 int collecting[9];
 int splitTribes[9][2];
 
@@ -70,9 +73,19 @@ void markOwners(int player)
     for (int slot = 0; slot < 200; ++slot) {
         const int tribe = at<short>(address + 0x310C + slot * 2);
         if (tribe > 0 && tribe < TribeCapacity
-            && at<unsigned int>(tribeAddress(tribe) + 0x34) == at<unsigned int>(address + 0x329C + slot * 4))
+            && at<unsigned int>(tribeAddress(tribe) + 0x34) == at<unsigned int>(address + 0x329C + slot * 4)) {
             slotOwner[tribe] = static_cast<short>(player);
+            markedTribes[player][markedCount[player]++] = static_cast<short>(tribe);
+        }
     }
+}
+
+// Clears the player's marks; markOwners is the only writer besides the reset.
+void clearOwners(int player)
+{
+    for (int index = 0; index < markedCount[player]; ++index)
+        if (slotOwner[markedTribes[player][index]] == player) slotOwner[markedTribes[player][index]] = 0;
+    markedCount[player] = 0;
 }
 
 // AIC character 1..16 of an AI player; 0 for a human player.
@@ -638,6 +651,7 @@ void resetLordHuntCensus()
     std::memset(lordHuntCensus, 0, sizeof(lordHuntCensus));
     std::memset(lordHuntUnits, 0, sizeof(lordHuntUnits));
     std::memset(slotOwner, 0, sizeof(slotOwner));
+    std::memset(markedCount, 0, sizeof(markedCount));
     std::memset(collecting, 0, sizeof(collecting));
     std::memset(splitTribes, 0, sizeof(splitTribes));
     for (int player = 1; player <= 8; ++player) {
@@ -700,8 +714,7 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     if (!combatCensusFresh(at<unsigned int>(nativeBindings.gameTick))) return change;
     // The owners follow the game's records here too: a census restored from a
     // save comes without them.
-    for (int tribe = 1; tribe < TribeCapacity; ++tribe)
-        if (slotOwner[tribe] == player) slotOwner[tribe] = 0;
+    clearOwners(player);
     markOwners(player);
     const LordHuntCensus& census = lordHuntCensus[player];
     const int force = at<int>(nativeBindings.aicRecords + (ch - 1) * 676 + 0x1F4);
