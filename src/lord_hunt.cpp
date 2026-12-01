@@ -741,6 +741,26 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     return change;
 }
 
+int __cdecl lordHuntBreachOpen(int player)
+{
+    // Diagnostics only: the target last reported per AI.
+    static int noted[9];
+    if (player < 1 || player > 8) return 0;
+    const int ch = character(player), target = field(player, 0x2BD8);
+    int open = 0;
+    if (ch && enabled(ch) && target >= 1 && target <= 8) {
+        // canNavigateFromKeepToKeep, then its climbing twin: no keep counts as open.
+        Reach memo = {player, 0};
+        open = !field(player, 0x94) || !field(target, 0x94)
+            || reaches(memo, keepArea(player), keepArea(target)) ? 1 : 0;
+    }
+    if (open && noted[player] != target)
+        diagnostic("player %d: the lord of player %d is out of reach; the attack groups take his castle",
+            player, target);
+    noted[player] = open ? target : 0;
+    return open;
+}
+
 int lordHuntSiegeCastle(int player, int opponent)
 {
     if (player < 1 || player > 8) return opponent;

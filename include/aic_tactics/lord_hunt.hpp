@@ -82,6 +82,11 @@ SiegeRetarget updateLordHunt(void* aic, int player);
 // The castle an attack on `opponent` sieges: the hiding castle while a
 // redirect for that opponent is active, otherwise the opponent's own.
 int lordHuntSiegeCastle(int player, int opponent);
+// The native breached castle orders failed to move the first attack group to
+// the target's lord: 1 sends that group and the next ones against the castle
+// while the AI's breach test finds the target keep open; 0 keeps the native
+// end of the orders.
+int __cdecl lordHuntBreachOpen(int player);
 
 } // namespace SHC141
 } // namespace AicTactics

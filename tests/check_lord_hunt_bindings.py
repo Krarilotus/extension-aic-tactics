@@ -3,7 +3,8 @@
 Resolves the real layout, group-action and siege owners against every local
 reference executable, then runs the production lord hunt resolver on that
 image. It also checks the mode-0 twin of the keep breach test, and that a
-changed mode byte, area operand or wall layer operand is refused.
+changed mode byte, area operand, wall layer operand or end of the breached
+castle orders is refused.
 Usage: check_lord_hunt_bindings.py [projects-root]
 """
 import hashlib
@@ -84,10 +85,12 @@ def check(identity):
     keep = game['keepBreachTest']
     path_site = game['tribePath']
     wall_owner = game['wallOwnerCheck']
+    breach = game['breachLordMove']
     checks = {
         'keepModeChanged': refused(lua, image, keep + 107 - base, b'\x00'),
         'areaOperandChanged': refused(lua, image, path_site + 51 - base, struct.pack('<i', game['areaMap'] + 2)),
         'wallLayerChanged': refused(lua, image, wall_owner + 21 - base, struct.pack('<i', game['tileWallOwner'] + 1)),
+        'breachEndChanged': refused(lua, image, game['breachEnd'] - base, b'\x90'),
     }
     assert all(checks.values()), checks
     return {'variant': path.parent.parent.name + '/' + path.name if 'file' in identity else path.name,
@@ -96,7 +99,7 @@ def check(identity):
             'areaPathFinder': hex(game['areaPathFinder']), 'keepBreachTest': hex(keep),
             'tileMap': hex(game['siegeTileMap']), 'tileLogic': hex(game['tileLogic']),
             'tileWallOwner': hex(game['tileWallOwner']), 'gameState': hex(game['gameState']),
-            'players': hex(game['players']), 'refusals': checks}
+            'players': hex(game['players']), 'breachLordMove': hex(breach), 'refusals': checks}
 
 
 if __name__ == '__main__':

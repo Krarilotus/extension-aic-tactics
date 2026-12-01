@@ -11,6 +11,7 @@ The native AI plans every attack against one player's keep. A human lord standin
 2. **Hunt the lord.** As soon as the attackers have an open way to him (the game's own area test, with and without ladders and siege towers; the same test the AI uses to call a castle breached), a share of the army attacking that castle is moved into a group of its own and ordered to attack him. Main army troops go first (then siege defence, the other attack roles and patrols), closest to the lord first, equal distances by unit ID. Engineers, moat diggers, laddermen, tunnellers, siege engines and their crews stay on their jobs.
    - **All hunters dead:** the rest of that army goes, once.
    - **The way closes for 200 ticks** (a wall repaired), **the lord dies** or **the attack ends:** the hunters return to the AI's own groups.
+3. **Take the castle when the lord is out of reach.** After a breach the native AI sends its first attack group to the target's lord. When the group cannot walk to him, the game stops all breach orders, and the army waits until the attack times out. With lord hunt on, that group and the groups after it attack the castle instead, as long as the AI's breach test still finds the target keep open. If the keep is sealed again, the native return to the siege is unchanged.
 
 The split troops have no siege plan of their own: melee troops attack the nearest building of that castle they can walk to, then the next; when none is reachable they attack the nearest wall they can stand next to, else they walk to the keep. Archers, crossbowmen, slingers and horse archers walk with them and shoot the troops they meet.
 
@@ -59,7 +60,8 @@ Keep the full siege at the human's home and send a third of the army after the h
 
 - **UCP2-Legacy `ai_attacktarget` and `ai_assaultswitch`** change bytes inside the game's monthly target selection (the choice of opponent, and keeping the current target during an assault). AIC Tactics replaces only the scheduler's call to that selection, runs it unchanged, and applies the hiding castle afterwards, and only while the selection keeps the same opponent. Both options can stay on.
 - **AIC Tactics target policies** (`AttackTargetPolicy` and its commitment) choose the opponent; lord hunt only chooses which of that opponent's shelters is sieged. The committed opponent and its lord stay the policy's target, so commitment, cleanup and `LastAggressor` work unchanged.
+- **UCP2-Legacy `ai_attackwave`** sends every attack group to the lord after a breach. It patches the branch before the move, and AIC Tactics patches the result of the move. With both, the first group that cannot reach the lord and every group after it attack the castle.
 - **Monsterfish's Lord Hunt module** is part of AIC Tactics now; installing both is not supported.
-- **Diagnostics.** With the module setting `diagnostics` on (default off), each lord hunt decision is written to the UCP log as an `[aic-tactics]` line: the hiding castle and split, every hunt wave, hunters that cannot reach the lord, and the end of the attack.
+- **Diagnostics.** With the module setting `diagnostics` on (default off), each lord hunt decision is written to the UCP log as an `[aic-tactics]` line: the hiding castle and split, every hunt wave, hunters that cannot reach the lord, an attack that takes the castle because the lord is out of reach, and the end of the attack.
 
 Lord Hunt by Monsterfish, under GPL-3.0; see [CREDITS.md](../CREDITS.md).

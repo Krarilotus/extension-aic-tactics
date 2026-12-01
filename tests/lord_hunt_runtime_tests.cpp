@@ -397,6 +397,17 @@ void onlyHumanTargetsAndSwitchedOffCharactersAreFollowed()
     census();
     assert(lordHuntCensus[Attacker].candidateCount == 0);
     assert(updateLordHunt(AIC, Attacker).castle == 0 && lordHunts[Attacker].origin == 0);
+    // After a breach, a lord out of reach leaves the native end unless lord
+    // hunt is on and the AI's breach test finds the target keep open.
+    keep(Attacker, 150, 150, Field);
+    connected[Field][Home] = true;
+    assert(!lordHuntBreachOpen(Attacker));
+    lordHuntRetarget[2] = lordHuntShare[2] = 0;
+    assert(lordHuntBreachOpen(Attacker));
+    connected[Field][Home] = false;
+    assert(!lordHuntBreachOpen(Attacker));
+    climbing[Field][Home] = true;
+    assert(lordHuntBreachOpen(Attacker));
 }
 
 void deadLordEndsTheAttackRecord()
