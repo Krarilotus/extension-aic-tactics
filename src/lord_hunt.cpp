@@ -171,6 +171,15 @@ bool reaches(Reach& memo, int from, int to)
     return result != 0;
 }
 
+// True once the condition the caller checked has held for ClosedTicks since
+// `since` was first set; the caller clears `since` when it fails.
+bool held(unsigned int& since)
+{
+    const unsigned int tick = at<unsigned int>(nativeBindings.gameTick);
+    if (!since) since = tick ? tick : 1;
+    return tick - since >= ClosedTicks;
+}
+
 void order(int tribe, int instruction, int target, unsigned int uid)
 {
     reinterpret_cast<Relay>(nativeBindings.relayRaidOrder)(reinterpret_cast<void*>(nativeBindings.units),
@@ -341,13 +350,17 @@ void openSplit(int player, LordHuntState& state, const LordHuntCensus& census, i
 }
 
 // `launch`: this is the first counted census of an attack followed from its
-// launch, which is judged as before the march.
+// launch, which is judged as before the march. After the attack left a hiding
+// castle, the lord must hide for ClosedTicks before it turns again.
 void checkHiding(int player, int ch, int phase, bool launch, LordHuntState& state, const LordHuntCensus& census,
     const Lord& lord, Reach& memo, SiegeRetarget& change)
 {
     // The native update starts an attack in state 0 and plans it to state 2 in
     // one call, so the census before that call holds no attack troops.
     if (!census.attackTroops) return;
+    // Cleared by every return until the lord is found hiding.
+    const unsigned int since = state.shelterTick;
+    state.shelterTick = 0;
     const int origin = state.origin;
     const int lordArea = area(lord.tile);
     if (!lordArea || keepArea(origin) == lordArea) return;
@@ -361,6 +374,8 @@ void checkHiding(int player, int ch, int phase, bool launch, LordHuntState& stat
         const int entry = census.candidates[index];
         if (entry >> 16 == MainArmySource && reaches(memo, unitArea(entry & 0xFFFF), lordArea)) return;
     }
+    state.shelterTick = since;
+    if ((state.phase & LordHuntSwitchedBack) && !held(state.shelterTick)) return;
     const __int64 required = static_cast<__int64>(state.peak) * setting(lordHuntSwitch, ch, lordHuntSwitchFallback);
     if (phase >= 3 && !launch && static_cast<__int64>(census.attackTroops) * 100 < required) return;
     // His own castle still holds people and buildings: part of the army attacks it.
@@ -374,21 +389,28 @@ void checkHiding(int player, int ch, int phase, bool launch, LordHuntState& stat
         splitTo = origin;
     }
     state.phase |= LordHuntHidingDecided;
+    state.shelterTick = 0;
     if (share > 0) openSplit(player, state, census, splitTo, share);
     diagnostic("player %d: the lord of player %d hides in the castle of player %d; siege on player %d, "
         "%d%% of the main army to player %d", player, origin, host, state.host ? host : origin, share, splitTo);
 }
 
-// The lord left the castle the attack turned to: the split troops rejoin
-// the army and the attack goes back to his own castle.
+// The lord stayed out of the castle the attack turned to for ClosedTicks:
+// the split troops rejoin the army, the attack goes back to his own castle
+// and his hiding is checked again.
 void checkShelter(void* aic, int player, int ch, int phase, LordHuntState& state,
     const LordHuntCensus& census, const Lord& lord, SiegeRetarget& change)
 {
     const int hiding = state.host ? state.host : state.splitTo != state.origin ? state.splitTo : 0;
-    if (!hiding || (state.phase & LordHuntSwitchedBack)) return;
+    if (!hiding) return;
     const int lordArea = area(lord.tile);
-    if (!lordArea || lordArea == keepArea(hiding)) return;
-    state.phase |= LordHuntSwitchedBack;
+    if (!lordArea || lordArea == keepArea(hiding)) {
+        state.shelterTick = 0;
+        return;
+    }
+    if (!held(state.shelterTick)) return;
+    state.shelterTick = 0;
+    state.phase = (state.phase & ~LordHuntHidingDecided) | LordHuntSwitchedBack;
     diagnostic("player %d: the lord of player %d left the castle of player %d; the split troops rejoin%s",
         player, state.origin, hiding, state.host ? " and the siege returns to his castle" : "");
     endSplit(aic, player, state);

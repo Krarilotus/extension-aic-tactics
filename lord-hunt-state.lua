@@ -1,9 +1,9 @@
 local M = {}
 
--- Lord hunt records and their census (src/lord_hunt.cpp): 9 players x 17
+-- Lord hunt records and their census (src/lord_hunt.cpp): 9 players x 18
 -- record words, 9 x (2 + 384) census words, and 9 unit counts. The census
 -- feeds the next decision, so a reload restores it rather than rebuilding it.
-local players, recordWords, capacity = 9, 17, 384
+local players, recordWords, capacity = 9, 18, 384
 local censusWords = 2 + capacity
 local huntDuty, splitDuty = 2, 3
 

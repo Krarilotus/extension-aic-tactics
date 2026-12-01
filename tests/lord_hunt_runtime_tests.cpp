@@ -320,11 +320,26 @@ void lordLeavingTheShelterTurnsTheAttackBack()
     place(1, Human, 55, 0, 150, 150, Field);
     ++tick;
     census();
+    updateLordHunt(AIC, Attacker);
+    assert(state.host == Ally && state.splitGroup == split);
+    // Out of the shelter for 200 ticks.
+    tick += 200;
+    census();
     const SiegeRetarget change = updateLordHunt(AIC, Attacker);
     assert(change.castle == Human && change.phase == 1);
     assert(!state.host && !state.splitTo && !state.splitGroup && (state.phase & LordHuntSwitchedBack));
+    assert(!(state.phase & LordHuntHidingDecided));
     assert(detachedGroups[Attacker][split - 1].returning == 1);
     assert(lordHuntSiegeCastle(Attacker, Human) == Human);
+    // Back in the shelter: followed again after 200 ticks.
+    put<int>(player(Attacker), 0x2BD8, Human);
+    place(1, Human, 55, 0, 201, 101, Shelter);
+    ++tick;
+    census();
+    assert(updateLordHunt(AIC, Attacker).castle == 0 && !state.host);
+    tick += 200;
+    census();
+    assert(updateLordHunt(AIC, Attacker).castle == Ally && state.host == Ally);
 }
 
 void endOfAttackReturnsEveryGroupAndRepeatsTheNativeReturn()
