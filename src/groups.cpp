@@ -8,15 +8,14 @@ namespace SHC141 {
 
 DetachedGroup detachedGroups[9][DetachedGroupsPerPlayer];
 
+unsigned int tribeAddress(int tribe) { return nativeBindings.tribes + tribe * nativeBindings.tribeStride; }
+unsigned int unitAddress(int unit) { return nativeBindings.unitRecords + unit * 0x490; }
+
 namespace {
-const int TribeCapacity = 1250;
 template<class T> T& at(unsigned int address) { return *reinterpret_cast<T*>(address); }
 typedef int (__thiscall *CreateTribe)(void*, int);
 typedef void (__thiscall *TribeAction)(void*, int, int);
 typedef int (__thiscall *FindGroup)(void*, int, int, int);
-
-unsigned int tribeAddress(int tribe) { return nativeBindings.tribes + tribe * nativeBindings.tribeStride; }
-unsigned int unitAddress(int unit) { return nativeBindings.unitRecords + unit * 0x490; }
 
 bool tribeMatches(int player, int tribe, unsigned int uid)
 {

@@ -1,5 +1,6 @@
 #include "aic_tactics/raids.hpp"
 #include "aic_tactics/allies.hpp"
+#include "aic_tactics/groups.hpp"
 #include "aic_tactics/runtime.hpp"
 #include "aic_tactics/random.hpp"
 #include "aic_tactics/shc141_groups.hpp"
@@ -64,6 +65,18 @@ ReserveGroup raidSlot(int player, int slot)
     group.uid = at<unsigned int>((nativeBindings.players + 0x329C) + player * PlayerStride + (180 + slot) * 4);
     return group;
 }
+
+// Members of the player's raid slot groups and split raid groups.
+int raidMembers(int player)
+{
+    int members = 0;
+    for (int slot = 0; slot < 6; ++slot) members += size(raidSlot(player, slot), player);
+    for (int index = 0; index < 4; ++index) members += size(raidStates[player].groups[index].tribe, player);
+    return members;
+}
+
+struct StrayScan { int shortfall; int wait; };
+StrayScan strayScans[9];
 
 bool combatant(int type)
 {
@@ -435,30 +448,47 @@ bool raidPoliciesEnabled()
     return false;
 }
 
-// The game frees a raid group slot whose group was recycled, but the raiders
-// keep the stale group reference and the raid census still counts them. The
-// native raid assignment puts each of them into a valid raid slot group.
+// The game clears a raid slot whose group it recycled, and recruitment can
+// leave a raider without a group; the raid census still counts both. While the
+// census exceeds the members of the player's raid groups, raiders without a
+// live group rejoin through the native raid assignment, each only when the
+// raid slot for its type has room or a free group record to form its group.
+// Their orders come from the native raid dispatcher. A shortfall left after a
+// scan is scanned again when it changes or after 32 raid updates.
 void rejoinStrayRaiders(void* aic, int player)
 {
     if (player < 1 || player > 8) return;
-    int members = 0;
-    for (int slot = 0; slot < 6; ++slot) members += size(raidSlot(player, slot), player);
-    for (int index = 0; index < 4; ++index) members += size(raidStates[player].groups[index].tribe, player);
-    if (field(player, (nativeBindings.players + 0x30EC)) <= members) return;
+    const int census = field(player, (nativeBindings.players + 0x30EC));
+    const int shortfall = census - raidMembers(player);
+    StrayScan& last = strayScans[player];
+    if (shortfall <= 0) { last.shortfall = 0; return; }
+    if (shortfall == last.shortfall && --last.wait > 0) return;
+    int freeGroups = -1;
     for (int id = 1; id < static_cast<int>(nativeBindings.unitCapacity); ++id) {
-        const unsigned int unit = Units + id * 0x490;
+        const unsigned int unit = unitAddress(id);
         if (at<short>(unit + 0x96) != player || at<short>(unit + 0x42A) != 2
             || at<short>(unit + 0x8C) != 2 || at<short>(unit + 0x2A0) != 0
             || at<int>(unit + 0x3C8) <= 0) continue;
         const int group = at<short>(unit + 0x2D8);
-        if (group <= 0 || group >= 1250
-            || at<unsigned int>(Tribes + group * nativeBindings.tribeStride + 0x34) == at<unsigned int>(unit + 0x2E4)) continue;
-        TribeAvailability available;
-        if (!queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28), 1250, nativeBindings.tribeStride, player, available)
-            || available.freeSlots == 0) return;
+        if (group > 0 && group < TribeCapacity
+            && at<unsigned int>(tribeAddress(group) + 0x34) == at<unsigned int>(unit + 0x2E4)) continue;
+        const int slot = raidSlotForType(at<short>(unit + 0x8E));
+        if (!slot) continue;
+        const bool forms = !groupRangeAvailable(player, slot, 1, 0, false);
+        if (forms) {
+            if (freeGroups < 0) {
+                TribeAvailability available;
+                freeGroups = queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28),
+                    TribeCapacity, nativeBindings.tribeStride, player, available) ? available.freeSlots : 0;
+            }
+            if (!groupRangeAvailable(player, slot, 1, freeGroups, false)) continue;
+        }
         typedef void (__thiscall *AssignRaider)(void*, int);
         reinterpret_cast<AssignRaider>(nativeBindings.assignRaider)(aic, id);
+        if (forms) --freeGroups;
     }
+    last.shortfall = census - raidMembers(player);
+    last.wait = 32;
 }
 
 void resetRaidUnitCensus()

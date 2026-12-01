@@ -35,7 +35,6 @@ const int FirstSiegeDefenceSlot = 190;
 const int SecondSiegeDefenceSlot = 191;
 const int PatrolRole = 16;
 const int SiegeDefenceRole = 19;
-const int TribeCapacity = 1250;
 // Packed isometric tile count of a 400x400 map (OpenSHC Map/TileMapState.hpp),
 // also the size of one distance layer.
 const int TileCapacity = 80400;
@@ -75,8 +74,6 @@ struct Group { int tribe; TilePoint leader; int route; };
 struct Pool { int tribe; int record; int size; int word; int bit; };
 
 unsigned int playerAddress(int player) { return nativeBindings.players + player * PlayerStride; }
-unsigned int tribeAddress(int tribe) { return nativeBindings.tribes + tribe * nativeBindings.tribeStride; }
-unsigned int unitAddress(int unit) { return nativeBindings.unitRecords + unit * 0x490; }
 unsigned int tick() { return at<unsigned int>(nativeBindings.gameTick); }
 int tribeSize(int tribe) { return at<short>(tribeAddress(tribe) + 0x5C); }
 

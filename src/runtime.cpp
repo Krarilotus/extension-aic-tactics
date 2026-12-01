@@ -118,6 +118,17 @@ int moatVacancies(void* aic, int character, int player) {
     if (reinterpret_cast<PlayerQuery>(nativeBindings.moatVacancies)(reinterpret_cast<void*>(nativeBindings.moat), player) <= 0) return 0;
     return maximum - size;
 }
+} // namespace
+
+int raidSlotForType(int unitType) {
+    const int ownerType = unitType >= 0 && unitType < 80 ? ownerRaidTypes[unitType] : 0;
+    const int raidType = ownerType ? ownerType : unitType;
+    int index = 0;
+    while (index < 20 && memory<int>(nativeBindings.raidTypes + index * 4) != raidType) ++index;
+    if (index == 20) return 0;
+    return index < 1 ? 180 : index < 2 ? 181 : index < 7 ? 182
+        : index < 12 ? 183 : index < 15 ? 184 : 185;
+}
 
 bool groupRangeAvailable(int player, int first, int count, int freeGroups, bool smallest) {
     if (first < 0 || count < 1 || first + count > 200) return false;
@@ -136,6 +147,7 @@ bool groupRangeAvailable(int player, int first, int count, int freeGroups, bool 
     return room;
 }
 
+namespace {
 bool destinationAvailable(const Probe& probe, int player, int unitType, int behaviour) {
     int first = 0, count = 1;
     bool smallest = false;
@@ -154,13 +166,8 @@ bool destinationAvailable(const Probe& probe, int player, int unitType, int beha
         if (count > maximum) return false;
         smallest = count > 1;
     } else if (probe.role == RaidRole) {
-        const int ownerType = unitType >= 0 && unitType < 80 ? ownerRaidTypes[unitType] : 0;
-        const int raidType = ownerType ? ownerType : unitType;
-        int index = 0;
-        while (index < 20 && memory<int>(nativeBindings.raidTypes + index * 4) != raidType) ++index;
-        if (index == 20) return false;
-        first = index < 1 ? 180 : index < 2 ? 181 : index < 7 ? 182
-            : index < 12 ? 183 : index < 15 ? 184 : 185;
+        first = raidSlotForType(unitType);
+        if (!first) return false;
     } else {
         const int walls = (legacyWallCounts ? legacyWallCounts[player] : playerValue(player, (nativeBindings.players + 0x30E8)))
             + probe.recruitedWalls;

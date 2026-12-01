@@ -150,6 +150,13 @@ void __cdecl invalidateDefenseCensus();
 // Called after the original interval/peasant/spending gate. Nonzero means
 // this opportunity was handled; zero resumes the original instructions.
 int __cdecl recruitOpportunity(void* aic, int player, int attempts);
+// AI group slot (180 to 185) the native raid assignment uses for a unit type;
+// 0 when the type has no raid slot.
+int raidSlotForType(int unitType);
+// Whether the native group assignment can place a unit in the player's AI
+// group slots first..first+count-1: a live slot group with room, or a missing
+// one when freeGroups > 0.
+bool groupRangeAvailable(int player, int first, int count, int freeGroups, bool smallest);
 void __fastcall rangedSortie(void* aic, void*, int player);
 void __fastcall meleeSortie(void* aic, void*, int player);
 

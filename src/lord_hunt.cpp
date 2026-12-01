@@ -24,7 +24,6 @@ int lordHuntUnits[9];
 
 namespace {
 const unsigned int PlayerStride = 0x39F4;
-const int TribeCapacity = 1250;
 // Packed isometric tile count of a 400x400 map (OpenSHC Map/TileMapState.hpp).
 const int TileCapacity = 80400;
 const int LordType = 55;
@@ -62,8 +61,6 @@ int splitTribes[9][2];
 
 unsigned int playerAddress(int player) { return nativeBindings.players + player * PlayerStride; }
 int field(int player, unsigned int offset) { return at<int>(playerAddress(player) + offset); }
-unsigned int unitAddress(int unit) { return nativeBindings.unitRecords + unit * 0x490; }
-unsigned int tribeAddress(int tribe) { return nativeBindings.tribes + tribe * nativeBindings.tribeStride; }
 unsigned int buildingAddress(int building) { return nativeBindings.buildings + 0x14 + building * 0x32C; }
 
 // Marks the tribes of the player's army slots as the player's, from the game's records.

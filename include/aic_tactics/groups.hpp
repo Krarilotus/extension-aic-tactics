@@ -4,6 +4,10 @@
 namespace AicTactics {
 namespace SHC141 {
 
+const int TribeCapacity = 1250;
+unsigned int tribeAddress(int tribe);
+unsigned int unitAddress(int unit);
+
 // Detached attack groups: troops an AI duty moves out of the native role
 // slots into a tribe of their own (a lord hunt, a split assault, an extra
 // patrol, an ally relief force, an extra siege-defence group). The native AI

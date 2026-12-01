@@ -16,7 +16,6 @@ AllyState allyStates[9];
 
 namespace {
 const unsigned int PlayerStride = 0x39F4;
-const int TribeCapacity = 1250;
 const int SlotCount = 200;
 // Member moves into or out of a relief group per AI update.
 const int TransferBudget = 32;
@@ -70,8 +69,6 @@ typedef int (__thiscall *TribeQuery)(void*, int, int);
 
 unsigned int playerAddress(int player) { return nativeBindings.players + player * PlayerStride; }
 int& field(int player, unsigned int offset) { return at<int>(playerAddress(player) + offset); }
-unsigned int tribeAddress(int tribe) { return nativeBindings.tribes + tribe * nativeBindings.tribeStride; }
-unsigned int unitAddress(int unit) { return nativeBindings.unitRecords + unit * 0x490; }
 unsigned int now() { return at<unsigned int>(nativeBindings.gameTick); }
 int month() { return static_cast<int>(now() / AllyTicksPerMonth); }
 
