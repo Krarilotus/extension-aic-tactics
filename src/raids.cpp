@@ -75,7 +75,7 @@ int raidMembers(int player)
     return members;
 }
 
-struct StrayScan { int shortfall; int wait; };
+struct StrayScan { int shortfall; int wait; unsigned int tick; };
 StrayScan strayScans[9];
 
 bool combatant(int type)
@@ -454,13 +454,17 @@ bool raidPoliciesEnabled()
 // live group rejoin through the native raid assignment, each only when the
 // raid slot for its type has room or a free group record to form its group.
 // Their orders come from the native raid dispatcher. A shortfall left after a
-// scan is scanned again when it changes or after 32 raid updates.
+// scan is scanned again when it changes, after 32 raid updates, or when the
+// game tick goes back (a load or a new game).
 void rejoinStrayRaiders(void* aic, int player)
 {
     if (player < 1 || player > 8) return;
     const int census = field(player, (nativeBindings.players + 0x30EC));
     const int shortfall = census - raidMembers(player);
     StrayScan& last = strayScans[player];
+    const unsigned int tick = at<unsigned int>(nativeBindings.gameTick);
+    if (tick < last.tick) last.shortfall = 0;
+    last.tick = tick;
     if (shortfall <= 0) { last.shortfall = 0; return; }
     if (shortfall == last.shortfall && --last.wait > 0) return;
     int freeGroups = -1;
