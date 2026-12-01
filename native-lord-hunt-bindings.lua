@@ -79,7 +79,8 @@ function M.resolve(game)
   assert(read(breach + 43) == game.tribes, 'AIC Tactics: inconsistent native breached castle orders')
   local caller = context.find('breached castle state', breachCallerSignature)
   local walk = context.call(caller + 26, 'walking keep test')
-  context.verify(walk, 'walking keep test', (keepSignature:gsub('6A 02 51', '6A 00 51')))
+  -- The walking test passes mode 0; a module can change that mode byte.
+  context.verify(walk, 'walking keep test', (keepSignature:gsub('6A 02 51', '6A ? 51')))
   assert(context.call(caller, 'breached castle orders') == breach - 0xEF
       and read(caller + 15) == game.players + 0x2BD8 and read(caller + 41) == game.players + 0x2BD8
       and read(caller + 22) == game.gameState and read(caller + 48) == game.gameState
