@@ -85,8 +85,8 @@ SiegeRetarget updateLordHunt(void* aic, int player);
 int lordHuntSiegeCastle(int player, int opponent);
 // The native breached castle orders failed to move the first attack group to
 // the target's lord: 1 sends that group and the next ones against the castle
-// while the AI's breach test finds the target keep open; 0 keeps the native
-// end of the orders.
+// of an attack lord hunt follows while the native keep tests find it open;
+// 0 keeps the native end of the orders.
 int __cdecl lordHuntBreachOpen(int player);
 
 } // namespace SHC141

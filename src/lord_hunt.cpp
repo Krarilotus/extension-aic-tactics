@@ -50,6 +50,7 @@ template<class T> T& at(unsigned int address) { return *reinterpret_cast<T*>(add
 typedef int (__thiscall *AreaRoute)(void*, int, int, int, int);
 typedef void (__thiscall *Relay)(void*, int, int, int, unsigned int, int);
 typedef void (__thiscall *PlayerAction)(void*, int);
+typedef int (__thiscall *KeepTest)(void*, int, int);
 
 // Census scratch, rebuilt at every census reset.
 short slotOwner[TribeCapacity];
@@ -58,6 +59,9 @@ short markedTribes[9][200];
 int markedCount[9];
 int collecting[9];
 int splitTribes[9][2];
+// Diagnostics only: the target of the last reported breach fallback per AI,
+// cleared when an attack record starts.
+int breachNoted[9];
 
 unsigned int playerAddress(int player) { return nativeBindings.players + player * PlayerStride; }
 int field(int player, unsigned int offset) { return at<int>(playerAddress(player) + offset); }
@@ -724,6 +728,7 @@ SiegeRetarget updateLordHunt(void* aic, int player)
         if (!ch || !enabled(ch) || phase < 2 || phase > 6 || !human(target) || !liveLord(target, lord)) return change;
         state.origin = target;
         state.originLordUID = static_cast<int>(lord.uid);
+        breachNoted[player] = 0;
         if (phase == 2) state.phase |= LordHuntLaunched;
     }
     // The attack ended, its opponent changed, or the lord is gone.
@@ -765,21 +770,22 @@ SiegeRetarget updateLordHunt(void* aic, int player)
 
 int __cdecl lordHuntBreachOpen(int player)
 {
-    // Diagnostics only: the target last reported per AI.
-    static int noted[9];
     if (player < 1 || player > 8) return 0;
+    const LordHuntState& state = lordHunts[player];
     const int ch = character(player), target = field(player, 0x2BD8);
+    // Only the attacks lord hunt follows: on a human player, or on the
+    // shelter it turned to.
     int open = 0;
-    if (ch && enabled(ch) && target >= 1 && target <= 8) {
-        // canNavigateFromKeepToKeep, then its climbing twin: no keep counts as open.
-        Reach memo = {player, 0};
-        open = !field(player, 0x94) || !field(target, 0x94)
-            || reaches(memo, keepArea(player), keepArea(target)) ? 1 : 0;
+    if (ch && enabled(ch) && state.origin && (target == state.origin || (state.host && target == state.host))) {
+        // The native state 6 keeps the attack while either test passes.
+        void* game = reinterpret_cast<void*>(nativeBindings.gameState);
+        open = reinterpret_cast<KeepTest>(nativeBindings.keepWalkTest)(game, player, target)
+            || reinterpret_cast<KeepTest>(nativeBindings.keepBreachTest)(game, player, target) ? 1 : 0;
     }
-    if (open && noted[player] != target)
-        diagnostic("player %d: the lord of player %d is out of reach; the attack groups take his castle",
-            player, target);
-    noted[player] = open ? target : 0;
+    if (open && breachNoted[player] != target)
+        diagnostic("player %d: the lord of player %d is out of reach; the attack groups take the castle of player %d",
+            player, state.origin, target);
+    breachNoted[player] = open ? target : 0;
     return open;
 }
 

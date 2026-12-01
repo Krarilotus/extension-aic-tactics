@@ -34,6 +34,11 @@ local breachSignature = '85 D2 74 45 3D BA 00 00 00 74 3E 8B C2 69 C0 90 04 00 0
   '6A 00 6A 00 6A 00 51 50 57 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 84 02 01 00 00 C7 44 24 18 01 00 00 00 '..
   'E9 AD 00 00 00 8B 4C 24 28 50 57 E8 ? ? ? ? 85 C0 0F 85 9A 00 00 00 81 7C 24 10 BA 00 00 00'
 local breachMove = '85 C0 0F 84 02 01 00 00'
+-- updateAIPlayerState in attack state 6: those orders, then the walking and
+-- the climbing keep test on the AI and its target; all three failing set
+-- state 5.
+local breachCallerSignature = 'E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? 8B 97 ? ? ? ? 52 56 B9 ? ? ? ? E8 ? ? ? ? '..
+  '85 C0 0F 85 ? ? ? ? 8B 87 ? ? ? ? 50 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? C7 87 ? ? ? ? 05 00 00 00'
 -- TileMapState layer offsets (OpenSHC Map/TileMapState.hpp).
 local logicLayer, wallOwnerLayer, areaLayer, rowTable = 0x165160, 0x2C6E50, 0x363ED0, 0x8A40F8
 
@@ -72,9 +77,20 @@ function M.resolve(game)
   context.verify(breach + 0x103, 'breached castle lord reload', '8B 54 24 20')
   context.verify(breach + 0x13E, 'breached castle end', '5F 5E 5B 33 C0 5D 83 C4 24 C2 04 00')
   assert(read(breach + 43) == game.tribes, 'AIC Tactics: inconsistent native breached castle orders')
+  local caller = context.find('breached castle state', breachCallerSignature)
+  local walk = context.call(caller + 26, 'walking keep test')
+  context.verify(walk, 'walking keep test', (keepSignature:gsub('6A 02 51', '6A 00 51')))
+  assert(context.call(caller, 'breached castle orders') == breach - 0xEF
+      and read(caller + 15) == game.players + 0x2BD8 and read(caller + 41) == game.players + 0x2BD8
+      and read(caller + 22) == game.gameState and read(caller + 48) == game.gameState
+      and context.call(caller + 52, 'climbing keep test') == keep
+      and read(walk + 17) == hasKeep and read(walk + 56) == keepTile and read(walk + 70) == area
+      and read(walk + 115) == finder and context.call(walk + 119, 'walking keep route') == route,
+    'AIC Tactics: inconsistent native breached castle state')
 
   return {areaMap = area, areaRoute = route, areaPathFinder = finder,
-    tileLogic = logic, tileWallOwner = wallOwner, keepBreachTest = keep, wallOwnerCheck = owner,
+    tileLogic = logic, tileWallOwner = wallOwner, keepBreachTest = keep, keepWalkTest = walk,
+    wallOwnerCheck = owner,
     breachLordMove = breach + 52, breachAttack = breach + 0x49, breachEnd = breach + 0x13E}
 end
 

@@ -42,6 +42,7 @@ int lastOrderTribe, lastOrder, lastOrderTarget;
 unsigned int lastOrderUID;
 int moves, lastMoveTribe, lastMoveX, lastMoveY;
 int nativeReturns;
+int keepWalkOpen, keepClimbOpen;   // the native keep tests
 void* const AIC = reinterpret_cast<void*>(0x1234);
 
 template<class T> void put(unsigned char* base, unsigned int offset, T value) { *reinterpret_cast<T*>(base + offset) = value; }
@@ -117,6 +118,16 @@ int __fastcall moveTribe(void* owner, void*, int id, int x, int y, int a, int b,
     lastMoveY = y;
     return 1;
 }
+int __fastcall keepWalk(void* owner, void*, int who, int target)
+{
+    assert(owner == static_cast<void*>(players) && who == Attacker && (target == Human || target == Ally));
+    return keepWalkOpen;
+}
+int __fastcall keepClimb(void* owner, void*, int who, int target)
+{
+    assert(owner == static_cast<void*>(players) && who == Attacker && (target == Human || target == Ally));
+    return keepClimbOpen;
+}
 void __fastcall nativeReturn(void* owner, void*, int who)
 {
     assert(owner == AIC && who == Attacker);
@@ -188,6 +199,10 @@ void setup(unsigned int stride)
     for (int y = 0; y < 400; ++y) rows[y * 3] = y * 200;
     nextTribe = 40;
     nativeReturns = moves = queries = 0;
+    keepWalkOpen = keepClimbOpen = 0;
+    nativeBindings.gameState = reinterpret_cast<unsigned int>(players);
+    nativeBindings.keepWalkTest = reinterpret_cast<unsigned int>(&keepWalk);
+    nativeBindings.keepBreachTest = reinterpret_cast<unsigned int>(&keepClimb);
     lastOrder = lastOrderTribe = 0;
     nativeBindings.players = reinterpret_cast<unsigned int>(players);
     nativeBindings.unitRecords = reinterpret_cast<unsigned int>(units);
@@ -279,6 +294,16 @@ void hidingLordGetsTheSiegeAndHomeGetsASplit()
     census();
     const SiegeRetarget again = updateLordHunt(AIC, Attacker);
     assert(again.castle == 0 && again.phase == 0);
+    // After a breach, a lord out of reach: the attack takes the shelter it
+    // turned to, or his own castle, while a native keep test passes.
+    assert(!lordHuntBreachOpen(Attacker));
+    keepClimbOpen = 1;
+    assert(lordHuntBreachOpen(Attacker));
+    keepClimbOpen = 0;
+    keepWalkOpen = 1;
+    put<int>(player(Attacker), 0x2BD8, Human);
+    assert(lordHuntBreachOpen(Attacker));
+    put<int>(player(Attacker), 0x2BD8, Ally);
 }
 
 void reachableLordDrawsAHuntThatReturnsWhenTheWayCloses()
@@ -406,23 +431,16 @@ void onlyHumanTargetsAndSwitchedOffCharactersAreFollowed()
     place(3, 4, 55, 0, 301, 301, Field);
     census();
     assert(updateLordHunt(AIC, Attacker).castle == 0 && lordHunts[Attacker].origin == 0);
+    // An attack on an AI keeps the native end of the breach orders.
+    keepWalkOpen = 1;
+    assert(!lordHuntBreachOpen(Attacker));
     put<int>(player(Attacker), 0x2BD8, Human);
     lordHuntRetarget[2] = 1;              // character 2: off
     lordHuntShare[2] = 1;                 // hunt share 0
     census();
     assert(lordHuntCensus[Attacker].candidateCount == 0);
     assert(updateLordHunt(AIC, Attacker).castle == 0 && lordHunts[Attacker].origin == 0);
-    // After a breach, a lord out of reach leaves the native end unless lord
-    // hunt is on and the AI's breach test finds the target keep open.
-    keep(Attacker, 150, 150, Field);
-    connected[Field][Home] = true;
     assert(!lordHuntBreachOpen(Attacker));
-    lordHuntRetarget[2] = lordHuntShare[2] = 0;
-    assert(lordHuntBreachOpen(Attacker));
-    connected[Field][Home] = false;
-    assert(!lordHuntBreachOpen(Attacker));
-    climbing[Field][Home] = true;
-    assert(lordHuntBreachOpen(Attacker));
 }
 
 void deadLordEndsTheAttackRecord()

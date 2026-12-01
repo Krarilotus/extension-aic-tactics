@@ -80,6 +80,7 @@ def check(identity):
       local twin=context.find('mode-0 keep test',mode_zero_twin)
       assert(core.readInteger(twin+17)==game.areaPathFinder and context.call(twin+21,'twin')==game.areaRoute)
       assert(twin-keep==-0x2E and core.readByte(keep+106)==0x6A and core.readByte(keep+107)==2)
+      assert(game.keepWalkTest==twin-0x62)
     ''')
     game = lua.globals().game
     keep = game['keepBreachTest']
@@ -99,7 +100,8 @@ def check(identity):
             'areaPathFinder': hex(game['areaPathFinder']), 'keepBreachTest': hex(keep),
             'tileMap': hex(game['siegeTileMap']), 'tileLogic': hex(game['tileLogic']),
             'tileWallOwner': hex(game['tileWallOwner']), 'gameState': hex(game['gameState']),
-            'players': hex(game['players']), 'breachLordMove': hex(breach), 'refusals': checks}
+            'players': hex(game['players']), 'breachLordMove': hex(breach),
+            'keepWalkTest': hex(game['keepWalkTest']), 'refusals': checks}
 
 
 if __name__ == '__main__':
