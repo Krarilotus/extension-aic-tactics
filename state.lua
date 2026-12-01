@@ -1,7 +1,8 @@
 local M = {}
 local path = 'recruitment-state.bin'
 local header = 'AICTACT\016'
--- Format 15 has no shelterTick word at the end of each lord hunt record.
+-- Format 15 has no shelterTick and shelterHost words at the end of each lord
+-- hunt record.
 local header15, huntWords15 = 'AICTACT\015', 17
 -- Format 14 has no reliefSize word at the end of each player's ally record.
 local header14, allyWords14 = 'AICTACT\014', 65
@@ -162,9 +163,14 @@ function M.new(native, legacyInterval, version)
     for _, value in ipairs(allies.capture()) do result[#result + 1] = word(value) end
     return table.concat(result)
   end
+  local function payloadSize()
+    return #identity() + 8 + (censusWords + combat.wordCount + army.wordCount + raids.wordCount + harassWords
+      + groups.wordCount + hunts.wordCount + routes.wordCount + allies.wordCount) * 4
+  end
   -- A format-14 payload as format 15: each ally record gains reliefSize 0.
   -- A format-15 payload as format 16: each lord hunt record gains shelterTick
-  -- 0, and a record that left its hiding castle checks the hiding again.
+  -- and shelterHost 0, and a record that left its hiding castle checks the
+  -- hiding again. A payload of another size is left to the size check.
   local function upgrade(bytes)
     local players = 9
     if bytes:sub(1, #header14) == header14 then
@@ -177,15 +183,18 @@ function M.new(native, legacyInterval, version)
       bytes = table.concat(result)
     end
     if bytes:sub(1, #header15) ~= header15 then return bytes end
+    local size15 = payloadSize() - players * 2 * 4
+    -- Earlier saves carry a 64-character package fingerprint after the header.
+    if #bytes ~= size15 and #bytes ~= size15 + 64 then return bytes end
     -- The hunt records come before the hunt census, the patrol routes and the ally records.
-    local records = #bytes - (hunts.wordCount - players + routes.wordCount + allies.wordCount) * 4
+    local records = #bytes - (hunts.wordCount - players * 2 + routes.wordCount + allies.wordCount) * 4
     local result = {header, bytes:sub(#header15 + 1, records)}
     for player = 0, players - 1 do
       local start = records + player * huntWords15 * 4
       local phase = number(bytes, start + 17)
       if phase % 4 == 3 then phase = phase - 1 end
       result[#result + 1] = bytes:sub(start + 1, start + 16) .. word(phase)
-        .. bytes:sub(start + 21, start + huntWords15 * 4) .. word(0)
+        .. bytes:sub(start + 21, start + huntWords15 * 4) .. word(0) .. word(0)
     end
     result[#result + 1] = bytes:sub(records + players * huntWords15 * 4 + 1)
     return table.concat(result)
@@ -193,7 +202,7 @@ function M.new(native, legacyInterval, version)
   local function validate(bytes)
     assert(type(bytes) == 'string', 'AIC Tactics: missing saved recruitment state')
     local expected = identity()
-    local size = #expected + 8 + (censusWords + combat.wordCount + army.wordCount + raids.wordCount + harassWords + groups.wordCount + hunts.wordCount + routes.wordCount + allies.wordCount) * 4
+    local size = payloadSize()
     bytes = upgrade(bytes)
     -- Earlier saves carry a 64-character package fingerprint after the header.
     if #bytes == size + 64 and bytes:sub(#header + 1, #header + 64):match('^%x+$') then bytes = bytes:sub(1, #header) .. bytes:sub(#header + 65) end

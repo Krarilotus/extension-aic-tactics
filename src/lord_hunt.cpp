@@ -175,13 +175,22 @@ bool reaches(Reach& memo, int from, int to)
     return result != 0;
 }
 
-// True once the condition the caller checked has held for ClosedTicks since
-// `since` was first set; the caller clears `since` when it fails.
-bool held(unsigned int& since)
+// True once the lord's hiding change at `castle` has held for ClosedTicks;
+// another castle starts the count again. Callers clear it when it fails.
+bool held(LordHuntState& state, int castle)
 {
     const unsigned int tick = at<unsigned int>(nativeBindings.gameTick);
-    if (!since) since = tick ? tick : 1;
-    return tick - since >= ClosedTicks;
+    if (!state.shelterTick || state.shelterHost != castle) {
+        state.shelterTick = tick ? tick : 1;
+        state.shelterHost = castle;
+    }
+    return tick - state.shelterTick >= ClosedTicks;
+}
+
+void clearShelter(LordHuntState& state)
+{
+    state.shelterTick = 0;
+    state.shelterHost = 0;
 }
 
 void order(int tribe, int instruction, int target, unsigned int uid)
@@ -361,10 +370,14 @@ void checkHiding(int player, int ch, int phase, bool launch, LordHuntState& stat
 {
     // The native update starts an attack in state 0 and plans it to state 2 in
     // one call, so the census before that call holds no attack troops.
-    if (!census.attackTroops) return;
+    if (!census.attackTroops) {
+        clearShelter(state);
+        return;
+    }
     // Cleared by every return until the lord is found hiding.
     const unsigned int since = state.shelterTick;
-    state.shelterTick = 0;
+    const int pending = state.shelterHost;
+    clearShelter(state);
     const int origin = state.origin;
     const int lordArea = area(lord.tile);
     if (!lordArea || keepArea(origin) == lordArea) return;
@@ -379,7 +392,8 @@ void checkHiding(int player, int ch, int phase, bool launch, LordHuntState& stat
         if (entry >> 16 == MainArmySource && reaches(memo, unitArea(entry & 0xFFFF), lordArea)) return;
     }
     state.shelterTick = since;
-    if ((state.phase & LordHuntSwitchedBack) && !held(state.shelterTick)) return;
+    state.shelterHost = pending;
+    if ((state.phase & LordHuntSwitchedBack) && !held(state, host)) return;
     const __int64 required = static_cast<__int64>(state.peak) * setting(lordHuntSwitch, ch, lordHuntSwitchFallback);
     if (phase >= 3 && !launch && static_cast<__int64>(census.attackTroops) * 100 < required) return;
     // His own castle still holds people and buildings: part of the army attacks it.
@@ -393,7 +407,7 @@ void checkHiding(int player, int ch, int phase, bool launch, LordHuntState& stat
         splitTo = origin;
     }
     state.phase |= LordHuntHidingDecided;
-    state.shelterTick = 0;
+    clearShelter(state);
     if (share > 0) openSplit(player, state, census, splitTo, share);
     diagnostic("player %d: the lord of player %d hides in the castle of player %d; siege on player %d, "
         "%d%% of the main army to player %d", player, origin, host, state.host ? host : origin, share, splitTo);
@@ -406,14 +420,13 @@ void checkShelter(void* aic, int player, int ch, int phase, LordHuntState& state
     const LordHuntCensus& census, const Lord& lord, SiegeRetarget& change)
 {
     const int hiding = state.host ? state.host : state.splitTo != state.origin ? state.splitTo : 0;
-    if (!hiding) return;
     const int lordArea = area(lord.tile);
-    if (!lordArea || lordArea == keepArea(hiding)) {
-        state.shelterTick = 0;
+    if (!hiding || !lordArea || lordArea == keepArea(hiding)) {
+        clearShelter(state);
         return;
     }
-    if (!held(state.shelterTick)) return;
-    state.shelterTick = 0;
+    if (!held(state, hiding)) return;
+    clearShelter(state);
     state.phase = (state.phase & ~LordHuntHidingDecided) | LordHuntSwitchedBack;
     diagnostic("player %d: the lord of player %d left the castle of player %d; the split troops rejoin%s",
         player, state.origin, hiding, state.host ? " and the siege returns to his castle" : "");
@@ -755,6 +768,7 @@ SiegeRetarget updateLordHunt(void* aic, int player)
         else checkShelter(aic, player, ch, phase, state, census, lord, change);
     } else {
         // Switched off during the attack, e.g. before a reload.
+        clearShelter(state);
         endSplit(aic, player, state);
         if (state.host) turnBack(ch, phase, state, census, change);
     }

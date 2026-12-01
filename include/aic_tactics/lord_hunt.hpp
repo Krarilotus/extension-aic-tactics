@@ -50,6 +50,7 @@ struct LordHuntState {
     int returning;
     unsigned int splitSearchTick; // last target search while the split troops walk
     unsigned int shelterTick;   // first update the lord's hiding changed; 0 while it holds
+    int shelterHost;            // the castle that change is about
 };
 
 enum LordHuntSource { MainArmySource = 0, SplitTroopSource = 1 };

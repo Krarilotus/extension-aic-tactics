@@ -14,7 +14,7 @@ typedef char IncidentABI[sizeof(AicTactics::IncidentState) == 2632 ? 1 : -1];
 typedef char DetachedGroupABI[sizeof(AicTactics::SHC141::DetachedGroup) == 48 ? 1 : -1];
 typedef char PatrolRouteABI[sizeof(AicTactics::SHC141::PatrolRoute) == 36 ? 1 : -1];
 typedef char CombatCensusABI[sizeof(AicTactics::SHC141::PlayerCensus) == 48 ? 1 : -1];
-typedef char LordHuntABI[sizeof(AicTactics::SHC141::LordHuntState) == 72 ? 1 : -1];
+typedef char LordHuntABI[sizeof(AicTactics::SHC141::LordHuntState) == 76 ? 1 : -1];
 typedef char LordHuntCensusABI[sizeof(AicTactics::SHC141::LordHuntCensus) == 1544 ? 1 : -1];
 typedef char AllyStateABI[sizeof(AicTactics::SHC141::AllyState) == 264 ? 1 : -1];
 typedef char AllyBindingsABI[sizeof(AicTactics::SHC141::AllyBindings) == 56 ? 1 : -1];

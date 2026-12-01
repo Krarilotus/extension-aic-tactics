@@ -1,9 +1,9 @@
 local M = {}
 
--- Lord hunt records and their census (src/lord_hunt.cpp): 9 players x 18
+-- Lord hunt records and their census (src/lord_hunt.cpp): 9 players x 19
 -- record words, 9 x (2 + 384) census words, and 9 unit counts. The census
 -- feeds the next decision, so a reload restores it rather than rebuilding it.
-local players, recordWords, capacity = 9, 18, 384
+local players, recordWords, capacity = 9, 19, 384
 local censusWords = 2 + capacity
 local huntDuty, splitDuty = 2, 3
 
@@ -42,6 +42,7 @@ function M.new(native)
       range(values[start + 13], 3)
       range(values[start + 14], units)
       range(values[start + 15], 0x1FF)
+      range(values[start + 18], 8)
       if values[start] == 0 then
         for offset = 1, 14 do range(values[start + offset], 0) end
       end
