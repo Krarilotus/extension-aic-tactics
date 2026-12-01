@@ -75,9 +75,6 @@ int raidMembers(int player)
     return members;
 }
 
-struct StrayScan { int shortfall; int wait; unsigned int tick; };
-StrayScan strayScans[9];
-
 bool combatant(int type)
 {
     return (type >= 22 && type <= 28) || type == 37 || (type >= 70 && type <= 76);
@@ -453,20 +450,12 @@ bool raidPoliciesEnabled()
 // census exceeds the members of the player's raid groups, raiders without a
 // live group rejoin through the native raid assignment, each only when the
 // raid slot for its type has room or a free group record to form its group.
-// Their orders come from the native raid dispatcher. A shortfall left after a
-// scan is scanned again when it changes, after 32 raid updates, or when the
-// game tick goes back (a load or a new game).
+// Their orders come from the native raid dispatcher. The scan depends only on
+// game state, so every machine of a match or replay repairs in the same update.
 void rejoinStrayRaiders(void* aic, int player)
 {
     if (player < 1 || player > 8) return;
-    const int census = field(player, (nativeBindings.players + 0x30EC));
-    const int shortfall = census - raidMembers(player);
-    StrayScan& last = strayScans[player];
-    const unsigned int tick = at<unsigned int>(nativeBindings.gameTick);
-    if (tick < last.tick) last.shortfall = 0;
-    last.tick = tick;
-    if (shortfall <= 0) { last.shortfall = 0; return; }
-    if (shortfall == last.shortfall && --last.wait > 0) return;
+    if (field(player, (nativeBindings.players + 0x30EC)) <= raidMembers(player)) return;
     int freeGroups = -1;
     for (int id = 1; id < static_cast<int>(nativeBindings.unitCapacity); ++id) {
         const unsigned int unit = unitAddress(id);
@@ -491,8 +480,6 @@ void rejoinStrayRaiders(void* aic, int player)
         reinterpret_cast<AssignRaider>(nativeBindings.assignRaider)(aic, id);
         if (forms) --freeGroups;
     }
-    last.shortfall = census - raidMembers(player);
-    last.wait = 32;
 }
 
 void resetRaidUnitCensus()
