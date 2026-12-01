@@ -1,0 +1,1 @@
+Configura cómo reclutan, asaltan, atacan, asedian y ayudan a sus aliados los señores de la IA. Las opciones fijan valores predeterminados para las IA de la partida; cada personalidad puede definir sus propias tácticas. Pide tropas u oro desde la pantalla habitual de aliados.

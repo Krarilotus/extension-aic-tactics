@@ -1,0 +1,31 @@
+patrolOrders: "Attack patrol groups"
+patrolOrders_descr: "Order both groups into an assault when the AI has a second patrol group."
+patrolOrders_all: "Use both attack patrol groups"
+patrolOrders_native: "Game default"
+patrolFormation: "Second patrol route"
+patrolFormation_descr: "Choose where the second patrol group goes during an attack."
+patrolFormation_wing: "Beside the first group"
+patrolFormation_mirror: "Opposite side of the castle"
+patrolFormation_native: "Game default"
+lordHuntRetarget: "Attack the castle sheltering the human lord"
+lordHuntRetarget_descr: "Redirect the attack when the lord shelters behind an ally's walls the AI cannot enter."
+patrolFormation_routes: "Circle and sweep"
+siegeScreen: "Post AI troops beside siege engines"
+siegeScreen_descr: "Assign siege-defence groups to guard engines while they work."
+siegeScreen_engineApproach: "Escort the engines"
+siegeScreen_native: "Game default"
+siegeTowerCrew: "Board AI troops onto siege towers"
+siegeTowerCrew_descr: "Assign siege-defence troops to wall-bound towers when climbable towers are enabled in Improved Siegeengines."
+allyRelief: "Send troops to allies under attack"
+allyRelief_descr: "Ask for troops on the ally screen, or receive help automatically when your castle is under attack."
+allyGoods: "Let AI allies share supplies and gold"
+allyGoods_descr: "Request gold on the ally screen while AI allies share supplies and gold as needed."
+ai: AI
+improvements: Improvements
+attack_patrols: "Attack patrols"
+siege_tactics: "Siege escort and crews"
+ally_help: "Ally help"
+tactics_defaults: "These choices set defaults that individual AI personalities can override."
+cat_allies_outposts: Allies and outposts
+cat_attacks_raids: Attacks and raids
+cat_siege_crews: Siege crews and equipment

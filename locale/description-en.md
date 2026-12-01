@@ -1,0 +1,1 @@
+Configure how AI lords recruit, raid, attack, lay siege and help their allies. Options set defaults for the AIs in a match. Individual AI personalities can set their own tactics. Ask for troops or gold from the usual ally screen.

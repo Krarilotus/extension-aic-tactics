@@ -1,0 +1,1 @@
+Lege fest, wie KI-Lords rekrutieren, überfallen, angreifen, belagern und Verbündeten helfen. Die Optionen setzen Standardwerte für die KIs einer Partie; einzelne KI-Persönlichkeiten können eigene Taktiken nutzen. Fordere Truppen oder Gold wie gewohnt im Verbündetenmenü an.

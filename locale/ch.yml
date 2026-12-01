@@ -1,0 +1,31 @@
+patrolOrders: 进攻巡逻编组
+patrolOrders_descr: 当 AI 拥有第二支巡逻队时，命令两支队伍一同发起进攻。
+patrolOrders_all: 出动全部两支进攻巡逻队
+patrolOrders_native: 游戏默认
+patrolFormation: 第二支巡逻队路线
+patrolFormation_descr: 选择第二支巡逻队在进攻时的行进方向。
+patrolFormation_wing: "第一支队伍旁边"
+patrolFormation_mirror: 城堡另一侧
+patrolFormation_native: 游戏默认
+lordHuntRetarget: 进攻庇护玩家领主的城堡
+lordHuntRetarget_descr: 当领主躲进 AI 无法进入的盟友城墙后方时，改攻该盟友城堡。
+patrolFormation_routes: 绕行包抄
+siegeScreen: 在攻城器械旁部署 AI 部队
+siegeScreen_descr: 指派攻城护卫队在攻城器械作业时进行掩护。
+siegeScreen_engineApproach: 护卫攻城器械
+siegeScreen_native: 游戏默认
+siegeTowerCrew: 让 AI 部队登上攻城塔
+siegeTowerCrew_descr: 在 Improved Siegeengines 中启用登塔功能后，让负责掩护攻城器械的部队登上正驶向城墙的攻城塔。
+allyRelief: "派兵支援遇袭盟友"
+allyRelief_descr: "可在盟友界面请求援军，或在城堡遇袭时自动获得支援。"
+allyGoods: "允许 AI 盟友共享物资与金币"
+allyGoods_descr: "可在盟友界面请求金币，同时 AI 盟友也会按需共享物资与金币。"
+ai: AI
+improvements: 改进
+attack_patrols: 进攻巡逻队
+siege_tactics: 攻城护卫与乘员
+ally_help: 盟友援助
+tactics_defaults: 这些选项为默认设置，各 AI 性格可单独覆盖。
+cat_allies_outposts: 盟友与前哨站
+cat_attacks_raids: 进攻与突袭
+cat_siege_crews: 攻城人员与器械

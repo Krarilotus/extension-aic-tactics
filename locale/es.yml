@@ -1,0 +1,31 @@
+patrolOrders: Grupos de patrulla de ataque
+patrolOrders_descr: Ordena a ambos grupos atacar cuando la IA dispone de un segundo grupo de patrulla.
+patrolOrders_all: Usar ambos grupos de patrulla de ataque
+patrolOrders_native: Predeterminado del juego
+patrolFormation: Ruta de la segunda patrulla
+patrolFormation_descr: Elige adónde se dirige el segundo grupo de patrulla durante un ataque.
+patrolFormation_wing: "Junto al primer grupo"
+patrolFormation_mirror: Lado opuesto del castillo
+patrolFormation_native: Predeterminado del juego
+lordHuntRetarget: Atacar el castillo que refugia al señor humano
+lordHuntRetarget_descr: Redirige el ataque cuando el señor se refugia tras las murallas de un aliado en las que la IA no puede entrar.
+patrolFormation_routes: Rodear y barrer
+siegeScreen: Apostar tropas de la IA junto a máquinas de asedio
+siegeScreen_descr: Asigna grupos de escolta para proteger las máquinas de asedio mientras actúan.
+siegeScreen_engineApproach: Escoltar las máquinas
+siegeScreen_native: Predeterminado del juego
+siegeTowerCrew: Embarcar tropas de la IA en torres de asedio
+siegeTowerCrew_descr: Embarca a las tropas de escolta en las torres de asedio que avanzan hacia la muralla si está activado el embarque en Improved Siegeengines.
+allyRelief: "Enviar tropas a aliados bajo ataque"
+allyRelief_descr: "Pide tropas en la pantalla de aliados o recibe ayuda automáticamente cuando ataquen tu castillo."
+allyGoods: "Permitir que los aliados de la IA compartan suministros y oro"
+allyGoods_descr: "Pide oro en la pantalla de aliados mientras los aliados de la IA comparten suministros y oro según haga falta."
+ai: IA
+improvements: Mejoras
+attack_patrols: Patrullas de ataque
+siege_tactics: Escolta y tripulación de asedio
+ally_help: Ayuda de aliados
+tactics_defaults: Estas opciones fijan valores predeterminados que cada personalidad de IA puede sobrescribir.
+cat_allies_outposts: Aliados y puestos avanzados
+cat_attacks_raids: Ataques e incursiones
+cat_siege_crews: Dotaciones y equipo de asedio

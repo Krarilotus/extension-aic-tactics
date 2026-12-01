@@ -1,0 +1,31 @@
+patrolOrders: گروه‌های گشت حمله
+patrolOrders_descr: هنگامی که هوش مصنوعی گروه گشت دومی دارد، به هر دو گروه فرمان یورش می‌دهد.
+patrolOrders_all: استفاده از هر دو گروه گشت حمله
+patrolOrders_native: پیش‌فرض بازی
+patrolFormation: مسیر گروه گشت دوم
+patrolFormation_descr: انتخاب کنید گروه گشت دوم هنگام حمله به کدام سو برود.
+patrolFormation_wing: "کنار گروه نخست"
+patrolFormation_mirror: سمت مقابل قلعه
+patrolFormation_native: پیش‌فرض بازی
+lordHuntRetarget: حمله به قلعه‌ای که لرد بازیکن را پناه داده است
+lordHuntRetarget_descr: وقتی لرد پشت دیوارهای متحدی پناه می‌گیرد که هوش مصنوعی نمی‌تواند واردش شود، حمله را به آن سو برمی‌گرداند.
+patrolFormation_routes: دور زدن و پاک‌سازی
+siegeScreen: استقرار نیروهای هوش مصنوعی کنار ادوات محاصره
+siegeScreen_descr: گروه‌های پشتیبان را مأمور حفاظت از ادوات محاصره در حین کار می‌کند.
+siegeScreen_engineApproach: همراهی ادوات محاصره
+siegeScreen_native: پیش‌فرض بازی
+siegeTowerCrew: سوار کردن نیروهای هوش مصنوعی در برج‌های محاصره
+siegeTowerCrew_descr: اگر سوار شدن بر برج‌ها در Improved Siegeengines فعال باشد، نیروهای پشتیبان ادوات محاصره را سوار برج‌هایی می‌کند که به سوی دیوار می‌روند.
+allyRelief: "اعزام نیرو به متحدان زیر حمله"
+allyRelief_descr: "در صفحهٔ متحدان درخواست نیرو کنید یا هنگام حمله به قلعه‌تان به‌طور خودکار کمک بگیرید."
+allyGoods: "اشتراک‌گذاری کالا و طلا میان متحدان هوش مصنوعی"
+allyGoods_descr: "در صفحهٔ متحدان درخواست طلا کنید، در حالی که متحدان هوش مصنوعی در صورت نیاز کالا و طلا تقسیم می‌کنند."
+ai: هوش مصنوعی
+improvements: بهبودها
+attack_patrols: گشت‌های حمله
+siege_tactics: همراهی و خدمهٔ محاصره
+ally_help: کمک متحدان
+tactics_defaults: این گزینه‌ها پیش‌فرض‌هایی تعیین می‌کنند که شخصیت هر هوش مصنوعی می‌تواند آن‌ها را بازنویسی کند.
+cat_allies_outposts: متحدان و پایگاه‌های مرزی
+cat_attacks_raids: حمله‌ها و یورش‌ها
+cat_siege_crews: خدمه و تجهیزات محاصره

@@ -1,0 +1,1 @@
+Állítsd be, hogyan toboroznak, portyáznak, támadnak, ostromolnak és segítik szövetségeseiket az MI-lordok. A beállítások alapértelmezést adnak a meccs MI-inek; az egyes MI-személyiségek saját taktikát is használhatnak. Csapatokat vagy aranyat a szokásos szövetségesi képernyőn kérhetsz.

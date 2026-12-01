@@ -1,0 +1,1 @@
+Yapay zekâ lordlarının nasıl asker toplayacağını, baskın yapacağını, saldıracağını, kuşatacağını ve müttefiklerine yardım edeceğini yapılandırın. Seçenekler maçtaki yapay zekâlar için varsayılanları belirler; tekil yapay zekâ kişilikleri kendi taktiklerini kullanabilir. Alışıldık müttefik ekranından asker veya altın isteyin.

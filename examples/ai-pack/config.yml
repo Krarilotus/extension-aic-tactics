@@ -1,0 +1,11 @@
+config-sparse:
+  modules:
+    ucp2-legacy:
+      config:
+        ai_defense:
+          enabled:
+            contents:
+              required-value: true
+  plugins: {}
+meta:
+  version: 1.0.0

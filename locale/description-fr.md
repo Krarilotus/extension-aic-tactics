@@ -1,0 +1,1 @@
+Configurez la façon dont les seigneurs IA recrutent, lancent des raids, attaquent, assiègent et aident leurs alliés. Les options définissent des valeurs par défaut pour la partie ; chaque personnalité d’IA peut définir ses propres tactiques. Demandez des troupes ou de l’or sur l’écran habituel des alliés.
