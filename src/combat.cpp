@@ -433,6 +433,7 @@ void __fastcall updateOffensiveRaids(void* aic, void*, int player)
 {
     if (!offensiveActionsAllowed(player)) return;
     updateSiegeHarassment(aic, player);
+    rejoinStrayRaiders(aic, player);
     if (!updateSplitRaids(aic, player))
         reinterpret_cast<PlayerAction>(nativeBindings.updateRaids)(aic, player);
 }

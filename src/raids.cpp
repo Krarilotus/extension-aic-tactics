@@ -56,6 +56,15 @@ int size(const ReserveGroup& group, int player)
     return validGroup(group, player) ? at<short>(Tribes + group.id * nativeBindings.tribeStride + 0x5C) : 0;
 }
 
+// One of the player's six native raid group slots (AI group slots 180 to 185).
+ReserveGroup raidSlot(int player, int slot)
+{
+    ReserveGroup group;
+    group.id = at<short>((nativeBindings.players + 0x310C) + player * PlayerStride + (180 + slot) * 2);
+    group.uid = at<unsigned int>((nativeBindings.players + 0x329C) + player * PlayerStride + (180 + slot) * 4);
+    return group;
+}
+
 bool combatant(int type)
 {
     return (type >= 22 && type <= 28) || type == 37 || (type >= 70 && type <= 76);
@@ -358,11 +367,7 @@ void fillGroups(void* aic, int player, int desired, const RaidConfiguration& con
         if (state.stagingGroup < 0 || state.stagingGroup >= 10) state.stagingGroup = 0;
         if (state.stagingWord < 0 || state.stagingWord >= static_cast<int>(nativeBindings.tribeMemberWords)) state.stagingWord = 0;
         const int sourceIndex = state.stagingGroup;
-        ReserveGroup source;
-        if (sourceIndex < 6) {
-            source.id = at<short>((nativeBindings.players + 0x310C) + player * PlayerStride + (180 + sourceIndex) * 2);
-            source.uid = at<unsigned int>((nativeBindings.players + 0x329C) + player * PlayerStride + (180 + sourceIndex) * 4);
-        } else source = state.groups[sourceIndex - 6].tribe;
+        const ReserveGroup source = sourceIndex < 6 ? raidSlot(player, sourceIndex) : state.groups[sourceIndex - 6].tribe;
         if (sourceIndex >= 6 && sourceIndex - 6 < desired) {
             state.stagingGroup = (sourceIndex + 1) % 10; state.stagingWord = 0; continue;
         }
@@ -428,6 +433,32 @@ bool raidPoliciesEnabled()
     for (int character = 1; character <= 16; ++character)
         if (configurations[character].raids.policy != NativeRaids) return true;
     return false;
+}
+
+// The game frees a raid group slot whose group was recycled, but the raiders
+// keep the stale group reference and the raid census still counts them. The
+// native raid assignment puts each of them into a valid raid slot group.
+void rejoinStrayRaiders(void* aic, int player)
+{
+    if (player < 1 || player > 8) return;
+    int members = 0;
+    for (int slot = 0; slot < 6; ++slot) members += size(raidSlot(player, slot), player);
+    for (int index = 0; index < 4; ++index) members += size(raidStates[player].groups[index].tribe, player);
+    if (field(player, (nativeBindings.players + 0x30EC)) <= members) return;
+    for (int id = 1; id < static_cast<int>(nativeBindings.unitCapacity); ++id) {
+        const unsigned int unit = Units + id * 0x490;
+        if (at<short>(unit + 0x96) != player || at<short>(unit + 0x42A) != 2
+            || at<short>(unit + 0x8C) != 2 || at<short>(unit + 0x2A0) != 0
+            || at<int>(unit + 0x3C8) <= 0) continue;
+        const int group = at<short>(unit + 0x2D8);
+        if (group <= 0 || group >= 1250
+            || at<unsigned int>(Tribes + group * nativeBindings.tribeStride + 0x34) == at<unsigned int>(unit + 0x2E4)) continue;
+        TribeAvailability available;
+        if (!queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28), 1250, nativeBindings.tribeStride, player, available)
+            || available.freeSlots == 0) return;
+        typedef void (__thiscall *AssignRaider)(void*, int);
+        reinterpret_cast<AssignRaider>(nativeBindings.assignRaider)(aic, id);
+    }
 }
 
 void resetRaidUnitCensus()

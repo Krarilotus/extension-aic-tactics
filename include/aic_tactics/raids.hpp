@@ -39,6 +39,7 @@ extern int raidStaticDefenses[9][1024];
 extern unsigned int raidBuildingCensusTick;
 extern int raidBuildingCensusValid;
 bool raidPoliciesEnabled();
+void rejoinStrayRaiders(void* aic, int player);
 void resetRaidUnitCensus();
 void countRaidUnit(int unit, int power);
 void __cdecl resetRaidBuildingCensus();
