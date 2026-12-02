@@ -451,9 +451,19 @@ coordinated:
     core.writeInteger(native.siegeScreenExtraGroupsFallback, screenExtra)
   end
   -- Lord hunt runs inside the combat owner's per-AI attack update, monthly
-  -- target selection and unit census; it installs nothing of its own.
-  function native.preflightLordHunt() native.preflightCombat() end
-  function native.activateLordHunt() native.activateCombat() end
+  -- target selection and unit census; its own hook is in the native orders
+  -- after a breach.
+  local breachHook
+  function native.preflightLordHunt()
+    native.preflightCombat()
+    require('native-lord-hunt-bindings').preflight(game, breachHook)
+  end
+  function native.activateLordHunt()
+    if breachHook then return end
+    native.preflightLordHunt()
+    native.activateCombat()
+    breachHook = require('native-lord-hunt-bindings').install(game, native.lordHuntBreachOpen)
+  end
   function native.configureLordHunt(retarget, siege, switch, share, split)
     if not native.enableOptional('LordHunt', retarget == 1 or share > 0) then retarget, share = 0, 0 end
     core.writeInteger(native.lordHuntRetargetFallback, retarget)

@@ -217,6 +217,7 @@ function M.new(native)
       if allies[1] == 2 then native.activateAllyRelief() end
       if allies[2] == 2 then native.activateAllyGoods() end
       if allies[8] == 2 then native.activateAllyGates() end
+      if allies[9] == 2 then native.activateAllyReliefKeep() end
       if attacks[10] == 2 then native.activateTowerCrew() end
       writeRecord(ai, words)
       core.writeInteger(native.siegePaymentPolicy + ai * 4, envelope.siege[2])

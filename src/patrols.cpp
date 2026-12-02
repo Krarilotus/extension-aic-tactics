@@ -31,6 +31,8 @@ namespace {
 const unsigned int PlayerStride = 0x39F4;
 const int FirstPatrolSlot = 15;
 const int SecondPatrolSlot = 16;
+// Route entries 0 and 1 belong to slots 15 and 16; detached record i has entry 2 + i.
+const int FirstDetachedRoute = 2;
 const int FirstSiegeDefenceSlot = 190;
 const int SecondSiegeDefenceSlot = 191;
 const int PatrolRole = 16;
@@ -258,9 +260,10 @@ void nearestRoutePoint(int kind, int front, TilePoint keep, TilePoint leader, Pa
 }
 
 // Smarter Patrols' routes: the next point on arrival; after PatrolStepTicks
-// without getting closer (not counting time in a fight) one alternate point;
-// after a second stall, or when both candidates are rejected, the native search
-// for PatrolStepTicks before the route resumes from the point nearest the leader.
+// in which the leader stood on one tile (not counting time in a fight) one
+// alternate point; after a second stall, or when both tried candidates are
+// rejected, the native search for PatrolStepTicks before the route resumes
+// from the point nearest the leader.
 void routeGroup(void* aic, int player, int ai, int kind, int round, const Group& group, Budget& budget)
 {
     TilePoint keep, home;
@@ -304,43 +307,59 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         route.x = route.y = 0;
         nearestRoutePoint(kind, front, keep, group.leader, route);
     }
+    unsigned int visited = 0;
+    // The route before it moves on, restored when the budget defers the order.
+    PatrolRoute held = route;
     if (route.x) {
         TilePoint point;
         point.x = route.x;
         point.y = route.y;
         const int distance = patrolDistance(group.leader, point);
         const int closest = at<short>(unitAddress(at<short>(tribeAddress(group.tribe) + 0x5A)) + UnitClosestEnemy);
-        if (distance < route.distance || closest <= FightRange) {
-            if (distance < route.distance) route.distance = distance;
+        // A detour round terrain may lead away from the point: any step counts.
+        if (group.leader.x != route.leaderX || group.leader.y != route.leaderY || closest <= FightRange)
             route.tick = now;
-        }
+        route.leaderX = group.leader.x;
+        route.leaderY = group.leader.y;
         if (distance > PatrolArrived && now - route.tick <= PatrolStepTicks) return;
+        held = route;
         if (distance <= PatrolArrived) route.stalls = 0;
         else if (++route.stalls >= 2) {
             route.tick = now;
             nativeDestination(group.tribe);
             return;
         }
+        visited = 1U << routeDirection(kind, front, route.point);
         nextRoutePoint(kind, route.point, route.step);
         route.x = route.y = 0;
     }
     const int radius = setting(patrolRadius, ai, patrolRadiusFallback);
-    int point = route.point, step = route.step;
-    for (int candidate = 0; candidate < 2; ++candidate) {
+    int point = route.point, step = route.step, tried = 0;
+    // Directions without a ring point (terrain) are passed over, up to one full
+    // ring. Each direction is tried once; the point just left is not tried again.
+    for (int walked = 0; walked < PatrolRingDirections && tried < 2; ++walked) {
         TilePoint station;
-        if (ringPoint(layer, keep, routeDirection(kind, front, point), radius, station)) {
+        const int direction = routeDirection(kind, front, point);
+        const bool fresh = !(visited & (1U << direction));
+        visited |= 1U << direction;
+        if (fresh && ringPoint(layer, keep, direction, radius, station)) {
+            ++tried;
             const Attempt attempt = tryStation(aic, group.tribe, station, budget);
-            if (attempt == OutOfBudget) return;
+            if (attempt == OutOfBudget) {
+                route = held;
+                return;
+            }
             if (attempt == Ordered) {
                 route.point = point;
                 route.step = step;
                 route.x = station.x;
                 route.y = station.y;
-                route.distance = patrolDistance(group.leader, station);
+                route.leaderX = group.leader.x;
+                route.leaderY = group.leader.y;
                 route.tick = now;
-                if (group.route > 0) {
-                    detachedGroups[player][group.route - 1].x = station.x;
-                    detachedGroups[player][group.route - 1].y = station.y;
+                if (group.route >= FirstDetachedRoute) {
+                    detachedGroups[player][group.route - FirstDetachedRoute].x = station.x;
+                    detachedGroups[player][group.route - FirstDetachedRoute].y = station.y;
                 }
                 return;
             }
@@ -352,8 +371,8 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
     nativeDestination(group.tribe);
 }
 
-// `index` counts the groups after native slot 15 (group 1), so group
-// g = index + 1 takes route index % 3 in round index / 3.
+// Group g = index + 1 (native slot 15 is index 0) takes route index % 3 in
+// round index / 3.
 void orderGroup(void* aic, int player, int ai, int formation, const Group* groups, int index, Budget& budget)
 {
     // The native dispatcher sets this stance on its patrol tribe before ordering it.
@@ -376,7 +395,7 @@ int handBack(void* aic, int player, int index, int budget)
     const char* const name = dutyName(detachedGroups[player][index].duty);
     const int left = returnDetachedGroup(aic, player, index, budget);
     if (detachedGroups[player][index].duty == NoDuty) {
-        std::memset(&patrolRoutes[player][1 + index], 0, sizeof(PatrolRoute));
+        std::memset(&patrolRoutes[player][FirstDetachedRoute + index], 0, sizeof(PatrolRoute));
         diagnostic("player %d: extra %s group %d is back in the AI's troops", player, name, index + 1);
     }
     return before > left ? before - left : 0;
@@ -564,37 +583,36 @@ void moveDetachedSiegeDefence(void* tribes, int player, int ai, int tribe, int g
 
 void __fastcall dispatchAttackPatrols(void* aic, void*, int player)
 {
-    // Native slot 15 keeps its original order, timing and searches.
-    reinterpret_cast<PlayerAction>(nativeBindings.attackPatrolDispatch)(aic, player);
-    int ai;
-    if (player < 1 || player > 8 || !patrolsOn(player, ai)) return;
+    int ai = 0;
+    const bool on = player >= 1 && player <= 8 && patrolsOn(player, ai);
+    Group groups[PatrolRoutesPerPlayer];
+    std::memset(groups, 0, sizeof(groups));
+    if (on) groups[0].tribe = patrolTribe(player, FirstPatrolSlot, groups[0].leader);
+    const int formation = on ? setting(patrolFormation, ai, patrolFormationFallback) : NativePatrolFormation;
+    // Native slot 15 keeps its original order, timing and searches, except on a
+    // route. The native dispatcher only sets the stance and runs the native
+    // search, which the route falls back to.
+    const int first = formation == RoutesPatrolFormation && groups[0].tribe ? 0 : 1;
+    if (first) reinterpret_cast<PlayerAction>(nativeBindings.attackPatrolDispatch)(aic, player);
+    if (!on) return;
     // A running match fixes the configuration, as the census does for others.
     configurationLocked = 1;
     Budget budget = {PatrolPathBudget, PatrolOrderBudget, PatrolMoveBudget};
     organizeDetachedGroups(aic, player, ai, PatrolDuty, FirstPatrolSlot, PatrolRole,
         setting(patrolExtraGroups, ai, patrolExtraGroupsFallback), budget);
-    Group groups[1 + PatrolRoutesPerPlayer];
-    std::memset(groups, 0, sizeof(groups));
     int count = 1;
-    groups[0].tribe = patrolTribe(player, FirstPatrolSlot, groups[0].leader);
-    groups[0].route = -1;
-    for (int entry = 0; entry < PatrolRoutesPerPlayer; ++entry) {
-        int tribe = 0;
-        if (entry == 0) {
-            if (!slotTribe(player, SecondPatrolSlot)) continue;
-            tribe = slotTribe(player, SecondPatrolSlot);
-        } else {
-            if (!patrolRecord(player, entry - 1) || detachedGroups[player][entry - 1].returning) continue;
-            tribe = detachedGroups[player][entry - 1].tribe;
-        }
+    for (int entry = 1; entry < PatrolRoutesPerPlayer; ++entry) {
+        const int record = entry - FirstDetachedRoute;
+        const int tribe = entry < FirstDetachedRoute ? slotTribe(player, SecondPatrolSlot)
+            : patrolRecord(player, record) && !detachedGroups[player][record].returning
+            ? detachedGroups[player][record].tribe : 0;
         Group& group = groups[count];
-        if (!leaderPosition(player, tribe, group.leader)) continue;
+        if (!tribe || !leaderPosition(player, tribe, group.leader)) continue;
         group.tribe = tribe;
         group.route = entry;
         ++count;
     }
-    const int formation = setting(patrolFormation, ai, patrolFormationFallback);
-    for (int index = 1; index < count; ++index) orderGroup(aic, player, ai, formation, groups, index, budget);
+    for (int index = first; index < count; ++index) orderGroup(aic, player, ai, formation, groups, index, budget);
 }
 
 void __cdecl finishAttackPatrols(void* aic, int player)
@@ -603,7 +621,7 @@ void __cdecl finishAttackPatrols(void* aic, int player)
     int ai;
     const int state = at<int>(playerAddress(player) + 0x2BA4);
     if (state >= 3 && state <= 5 && patrolsOn(player, ai)) return;
-    if (patrolRoutes[player][0].uid) std::memset(&patrolRoutes[player][0], 0, sizeof(PatrolRoute));
+    std::memset(patrolRoutes[player], 0, FirstDetachedRoute * sizeof(PatrolRoute));
     if (!recordsExist(player, PatrolDuty)) return;
     int budget = PatrolReturnBudget;
     for (int index = 0; index < DetachedGroupsPerPlayer && budget > 0; ++index)
@@ -613,7 +631,7 @@ void __cdecl finishAttackPatrols(void* aic, int player)
 void __cdecl retreatAttackPatrols(void* aic, int player)
 {
     if (player < 1 || player > 8) return;
-    std::memset(&patrolRoutes[player][0], 0, sizeof(PatrolRoute));
+    std::memset(patrolRoutes[player], 0, FirstDetachedRoute * sizeof(PatrolRoute));
     if (!recordsExist(player, PatrolDuty) && !recordsExist(player, SiegeDefenceDuty)) return;
     int budget = PatrolRetreatBudget;
     for (int index = 0; index < DetachedGroupsPerPlayer; ++index) {

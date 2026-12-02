@@ -109,7 +109,7 @@ int moatVacancies(void* aic, int character, int player) {
     if (group && memory<unsigned int>(Tribes + 0x34 + group * nativeBindings.tribeStride)
         == memory<unsigned int>((nativeBindings.players + 0x32C4) + player * PlayerStride)) {
         if (memory<int>(Tribes + 0x2C + group * nativeBindings.tribeStride) != player
-            || memory<short>(Tribes + 0x40 + group * nativeBindings.tribeStride) == 0) return 0;
+            || memory<short>(Tribes + 0x40 + group * nativeBindings.tribeStride) != 2) return 0;
         size = memory<short>(Tribes + 0x5C + group * nativeBindings.tribeStride);
         if (size < 0) return 0;
     }
@@ -140,7 +140,7 @@ bool groupRangeAvailable(int player, int first, int count, int freeGroups, bool 
                 != memory<unsigned int>((nativeBindings.players + 0x329C) + player * PlayerStride + slot * 4))
             return freeGroups > 0; // Native allocates the first missing slot.
         if (memory<int>(Tribes + 0x2C + group * nativeBindings.tribeStride) != player
-            || memory<short>(Tribes + 0x40 + group * nativeBindings.tribeStride) == 0) return false;
+            || memory<short>(Tribes + 0x40 + group * nativeBindings.tribeStride) != 2) return false;
         const int size = memory<short>(Tribes + 0x5C + group * nativeBindings.tribeStride);
         if (size >= 0 && size < (smallest ? 1000 : 3200)) room = true;
     }

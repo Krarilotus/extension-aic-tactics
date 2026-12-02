@@ -316,7 +316,7 @@
         "Native",
         "AllGroups"
       ],
-      "description": "AllGroups also sends the second native attack patrol group (AttUnitPatrolGroupsCount 2) into assaults; Native orders only the first. Absent uses the module setting (default Native)."
+      "description": "AllGroups orders the patrol groups at the native patrol order during assaults: every group with PatrolFormation Routes, also a single one (AttUnitPatrolGroupsCount 1), else every group after the first. Native keeps the game's single-group order. Absent uses the module setting (default Native)."
     },
     "AICTactics_PatrolFormation": {
       "enum": [
@@ -325,7 +325,7 @@
         "Mirror",
         "Routes"
       ],
-      "description": "Where the patrol groups after the first go: Wing beside it in a line, Mirror the other side of the target keep, Routes on Smarter Patrols' routes (group 2 circles the target castle one way, group 3 sweeps along its front, group 4 circles the other way, later groups a quarter circle behind), Native their own route. Absent uses the module setting (default Native)."
+      "description": "Where the patrol groups go: Wing beside the first group in a line, Mirror the other side of the target keep, Routes every group including the first on Smarter Patrols' routes (group 1 circles the target castle one way, group 2 the other way, group 3 sweeps along its front, later groups a quarter circle behind), Native their own route. Wing, Mirror and Native leave the first group to the game. Absent uses the module setting (default Native)."
     },
     "AICTactics_PatrolSpacing": {
       "type": "integer",

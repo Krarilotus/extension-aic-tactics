@@ -24,13 +24,13 @@ def state():
         lordHuntShare=4000300,lordHuntSplit=4000400,
         lordHuntRetargetFallback=4000500,lordHuntSiegeFallback=4000504,lordHuntSwitchFallback=4000508,
         lordHuntShareFallback=4000512,lordHuntSplitFallback=4000516,
-        lordHunts=4001000,lordHuntStateSize=68,lordHuntCensus=4002000,lordHuntCensusSize=1544,
+        lordHunts=4001000,lordHuntStateSize=76,lordHuntCensus=4002000,lordHuntCensusSize=1544,
         lordHuntUnits=4020000,
         patrolExtraGroups=191800,patrolMinSize=191900,patrolRadius=192000,siegeScreen=192100,
         siegeScreenForward=192200,patrolExtraGroupsFallback=192300,patrolMinSizeFallback=192304,
         patrolRadiusFallback=192308,siegeScreenFallback=192312,siegeScreenForwardFallback=192316,
         siegeScreenExtraGroups=192400,siegeScreenExtraGroupsFallback=192320,
-        patrolRoutes=210000,patrolRouteSize=36,
+        patrolRoutes=210000,patrolRouteSize=40,
         allySettings=220000,allyFallback=221000,allyStates=221100,allyStateSize=264,
         game={gameTick=0x1FE7DA8,initialDefenseTicks=0x4D34B1,aicRecords=0x23FC8E8+676,unitCapacity=2500,buildingCapacity=2000,tribeMemberWords=157,players=0x115BDF8,tribes=0x1667F78,tribeStride=0x334},
         defenseCensusTick=23000,defenseCensusValid=23004, legacyTargetPolicy=23008,
@@ -356,25 +356,43 @@ def test_saved_hunt_split_and_census_survive_exactly():
         local group=native.detachedGroups+(2*8+index-1)*48
         memory[group]=40+index;memory[group+4]=900+index;memory[group+8]=duty
       end
-      local hunt=native.lordHunts+2*68
+      local hunt=native.lordHunts+2*76
       local values={1,7001,3,1,5,40,1,2,3,1,0,6000,0,1,10,0,6050}
       for index,value in ipairs(values) do memory[hunt+(index-1)*4]=value end
       local census=native.lordHuntCensus+2*1544
       memory[census]=20;memory[census+4]=2;memory[census+8]=25;memory[census+12]=12+65536
       memory[native.lordHuntUnits+4]=3
       local bytes=state.capture()
-      for index=0,16 do memory[hunt+index*4]=0 end
+      for index=0,18 do memory[hunt+index*4]=0 end
       memory[census+12]=0;memory[native.lordHuntUnits+4]=0
       state.restore(bytes)
       for index,value in ipairs(values) do assert(memory[hunt+(index-1)*4]==value) end
       assert(memory[census+12]==12+65536 and memory[native.lordHuntUnits+4]==3)
       assert(state.capture()==bytes)
+      -- A format-15 save loads: each record gains shelterTick and shelterHost
+      -- 0, and a record that left its hiding castle (phase 3) checks the
+      -- hiding again. A truncated one is refused. Its routes have 9 records of
+      -- 9 words per player.
+      memory[hunt+16]=7
+      bytes=state.capture()
+      local first=bytes:find(string.pack('<I4I4I4I4',1,7001,3,1),1,true)-2*76
+      local old={'AICTACT\\015',bytes:sub(9,first-1)}
+      for player=0,8 do old[#old+1]=bytes:sub(first+player*76,first+player*76+67) end
+      local tail=bytes:sub(first+9*76)
+      local routes=#tail-require('ally-state').new(native).wordCount*4-9*10*40
+      old[#old+1]=tail:sub(1,routes)..string.rep('\\0',9*9*36)..tail:sub(routes+9*10*40+1)
+      old=table.concat(old)
+      memory[hunt+16]=0;memory[hunt+68]=5;memory[hunt+72]=3
+      state.restore(old)
+      assert(memory[hunt+16]==6 and memory[hunt+68]==0 and memory[hunt+72]==0 and memory[hunt+64]==6050)
+      local ok,err=pcall(state.restore,old:sub(1,100))
+      assert(not ok and tostring(err):find('original AIC configuration'))
     ''')
 
 
 def test_bad_lord_hunt_state_is_rejected_before_any_write():
     state().execute('''
-      local hunt=native.lordHunts+2*68
+      local hunt=native.lordHunts+2*76
       local census=native.lordHuntCensus+2*1544
       local group=native.detachedGroups+(2*8)*48
       memory[group]=41;memory[group+4]=901;memory[group+8]=2
@@ -409,16 +427,16 @@ def test_bad_lord_hunt_state_is_rejected_before_any_write():
 
 def test_patrol_route_records_round_trip_and_reject_bad_values():
     state().execute('''
-      -- Player 2, route 3: uid, target, point, step -1, x, y, tick, distance, stalls.
-      local route=native.patrolRoutes+(2*9+3)*36
-      local values={41234,4,11,-1,112,95,70000,9,1}
+      -- Player 2, route 3: uid, target, point, step -1, x, y, tick, leaderX, leaderY, stalls.
+      local route=native.patrolRoutes+(2*10+3)*40
+      local values={41234,4,11,-1,112,95,70000,108,90,1}
       for index,value in ipairs(values) do memory[route+(index-1)*4]=value end
       local bytes=state.capture()
-      for offset=0,32,4 do memory[route+offset]=0 end
+      for offset=0,36,4 do memory[route+offset]=0 end
       state.restore(bytes)
       for index,value in ipairs(values) do assert(memory[route+(index-1)*4]==value) end
       assert(state.capture()==bytes)
-      for _,bad in ipairs({{4,9},{8,16},{12,2},{16,400},{32,3}}) do
+      for _,bad in ipairs({{4,9},{8,16},{12,2},{16,400},{36,3}}) do
         local saved=memory[route+bad[1]]
         memory[route+bad[1]]=bad[2]
         local wrong=state.capture()
@@ -426,7 +444,7 @@ def test_patrol_route_records_round_trip_and_reject_bad_values():
         assert(not pcall(state.restore,wrong))
       end
       -- A free entry must be all zero.
-      for offset=0,32,4 do memory[route+offset]=0 end
+      for offset=0,36,4 do memory[route+offset]=0 end
       memory[route+16]=5
       local stray=state.capture()
       assert(not pcall(state.restore,stray))

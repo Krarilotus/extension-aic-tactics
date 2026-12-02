@@ -112,6 +112,7 @@ bool destinationRoom(void* aic, int player, int role)
     if (role == 20) configured = playerAicValue(aic, player, 0x29C);
     if (configured < 1) configured = 1;
     if (configured > count) return false;
+    bool room = false;
     for (int index = first; index < first + configured; ++index) {
         const ReserveGroup group = activeGroup(player, index);
         if (!validGroup(group, player)) {
@@ -125,9 +126,9 @@ bool destinationRoom(void* aic, int player, int role)
         }
         const int groupLimit = configured > 1 ? 1000 : 3200;
         const int poolLimit = static_cast<int>(nativeBindings.unitCapacity);
-        if (size(group, player) < (groupLimit < poolLimit ? groupLimit : poolLimit)) return true;
+        if (size(group, player) < (groupLimit < poolLimit ? groupLimit : poolLimit)) room = true;
     }
-    return false;
+    return room;
 }
 
 void transferReturningReserve(void* aic, int player)
@@ -168,7 +169,8 @@ void transferReturningReserve(void* aic, int player)
             if (!destinationRoom(aic, player, role)) return;
             typedef int (__thiscall *FindGroup)(void*, int, int, int);
             const int destination = reinterpret_cast<FindGroup>(nativeBindings.findAttackGroup)(aic, player, unit, role);
-            if (destination <= 0 || destination >= 1250 || destination == source.id) return;
+            if (destination <= 0 || destination >= 1250 || destination == source.id
+                || at<short>(Tribes + destination * nativeBindings.tribeStride + 0x40) != 2) return;
             // Native add/remove maintain size, selection bits, unit group UID
             // and movement speed. No raw membership or unit-order writes.
             reinterpret_cast<TwoAction>(nativeBindings.removeUnitFromTribe)(reinterpret_cast<void*>(Tribes), unit, source.id);

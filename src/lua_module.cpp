@@ -12,9 +12,9 @@ typedef char ReserveABI[sizeof(AicTactics::SHC141::ReserveState) == 196 ? 1 : -1
 typedef char RaidABI[sizeof(AicTactics::SHC141::RaidState) == 96 ? 1 : -1];
 typedef char IncidentABI[sizeof(AicTactics::IncidentState) == 2632 ? 1 : -1];
 typedef char DetachedGroupABI[sizeof(AicTactics::SHC141::DetachedGroup) == 48 ? 1 : -1];
-typedef char PatrolRouteABI[sizeof(AicTactics::SHC141::PatrolRoute) == 36 ? 1 : -1];
+typedef char PatrolRouteABI[sizeof(AicTactics::SHC141::PatrolRoute) == 40 ? 1 : -1];
 typedef char CombatCensusABI[sizeof(AicTactics::SHC141::PlayerCensus) == 48 ? 1 : -1];
-typedef char LordHuntABI[sizeof(AicTactics::SHC141::LordHuntState) == 68 ? 1 : -1];
+typedef char LordHuntABI[sizeof(AicTactics::SHC141::LordHuntState) == 76 ? 1 : -1];
 typedef char LordHuntCensusABI[sizeof(AicTactics::SHC141::LordHuntCensus) == 1544 ? 1 : -1];
 typedef char AllyStateABI[sizeof(AicTactics::SHC141::AllyState) == 264 ? 1 : -1];
 typedef char AllyBindingsABI[sizeof(AicTactics::SHC141::AllyBindings) == 56 ? 1 : -1];
@@ -65,7 +65,7 @@ extern "C" __declspec(dllexport) int __cdecl luaopen_aicTactics(lua_State* state
         "lordHuntRetarget", "lordHuntSiege", "lordHuntSwitch", "lordHuntShare", "lordHuntSplit",
         "lordHuntRetargetFallback", "lordHuntSiegeFallback", "lordHuntSwitchFallback",
         "lordHuntShareFallback", "lordHuntSplitFallback", "lordHunts", "lordHuntStateSize",
-        "lordHuntCensus", "lordHuntCensusSize", "lordHuntUnits",
+        "lordHuntCensus", "lordHuntCensusSize", "lordHuntUnits", "lordHuntBreachOpen",
         "patrolExtraGroups", "patrolMinSize", "patrolRadius", "siegeScreen", "siegeScreenForward",
         "patrolExtraGroupsFallback", "patrolMinSizeFallback", "patrolRadiusFallback",
         "siegeScreenFallback", "siegeScreenForwardFallback", "patrolRoutes", "patrolRouteSize",
@@ -150,6 +150,7 @@ extern "C" __declspec(dllexport) int __cdecl luaopen_aicTactics(lua_State* state
         reinterpret_cast<unsigned int>(lordHunts), sizeof(LordHuntState),
         reinterpret_cast<unsigned int>(lordHuntCensus), sizeof(LordHuntCensus),
         reinterpret_cast<unsigned int>(lordHuntUnits),
+        reinterpret_cast<unsigned int>(&lordHuntBreachOpen),
         reinterpret_cast<unsigned int>(patrolExtraGroups),
         reinterpret_cast<unsigned int>(patrolMinSize),
         reinterpret_cast<unsigned int>(patrolRadius),

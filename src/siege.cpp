@@ -79,6 +79,36 @@ int freePlayerTribes(int player)
     return count;
 }
 
+// The player's attack engineer tribe (slot 18) when it is live, else 0.
+int attackEngineerGroup(int player)
+{
+    const unsigned int owner = nativeBindings.players + player * 0x39F4;
+    const int source = *reinterpret_cast<const short*>(owner + 0x3130);
+    if (source <= 0 || source >= 1250) return 0;
+    const unsigned int group = nativeBindings.tribes + source * nativeBindings.tribeStride;
+    if (*reinterpret_cast<const unsigned int*>(group + 0x34) != *reinterpret_cast<const unsigned int*>(owner + 0x32E4)
+        || *reinterpret_cast<const int*>(group + 0x2C) != player
+        || *reinterpret_cast<const short*>(group + 0x40) != 2) return 0;
+    return source;
+}
+
+// A tribe emptied by removeUnitFromTribe stays pending deletion (state 3) and is
+// deleted next tick even when units are added again; slot 18 then gets a new tribe.
+int ensureAttackEngineerGroup(int player, int excludeTribe)
+{
+    if (const int source = attackEngineerGroup(player)) return source == excludeTribe ? 0 : source;
+    if (freePlayerTribes(player) == 0) return 0;
+    typedef int (__thiscall *CreateTribe)(void*, int);
+    const int created = reinterpret_cast<CreateTribe>(nativeBindings.createTribe)(
+        reinterpret_cast<void*>(nativeBindings.tribes), player);
+    if (created <= 0 || created >= 1250) return 0;
+    const unsigned int owner = nativeBindings.players + player * 0x39F4;
+    *reinterpret_cast<short*>(owner + 0x3130) = static_cast<short>(created);
+    *reinterpret_cast<unsigned int*>(owner + 0x32E4) = *reinterpret_cast<const unsigned int*>(
+        nativeBindings.tribes + created * nativeBindings.tribeStride + 0x34);
+    return created;
+}
+
 struct SourceCrew {
     int source;
     unsigned int uid;
@@ -89,13 +119,10 @@ struct SourceCrew {
 
 bool captureSourceCrew(int player, SourceCrew& crew)
 {
-    const unsigned int owner = nativeBindings.players + player * 0x39F4;
-    crew.source = *reinterpret_cast<const short*>(owner + 0x3130);
-    crew.uid = *reinterpret_cast<const unsigned int*>(owner + 0x32E4);
-    if (crew.source <= 0 || crew.source >= 1250) return false;
+    crew.source = attackEngineerGroup(player);
+    if (!crew.source) return false;
     const unsigned int group = nativeBindings.tribes + crew.source * nativeBindings.tribeStride;
-    if (*reinterpret_cast<const unsigned int*>(group + 0x34) != crew.uid
-        || *reinterpret_cast<const int*>(group + 0x2C) != player) return false;
+    crew.uid = *reinterpret_cast<const unsigned int*>(group + 0x34);
     crew.count = *reinterpret_cast<const short*>(group + 0x5C);
     if (crew.count <= 0 || crew.count > 64) return false;
     crew.available = 0;
@@ -121,9 +148,7 @@ bool captureSourceCrew(int player, SourceCrew& crew)
 
 void restoreUnselectedCrew(int player, const SourceCrew& crew)
 {
-    const unsigned int group = nativeBindings.tribes + crew.source * nativeBindings.tribeStride;
-    if (*reinterpret_cast<const unsigned int*>(group + 0x34) != crew.uid
-        || *reinterpret_cast<const int*>(group + 0x2C) != player) return;
+    int target = 0;
     for (int index = 0; index < crew.count; ++index) {
         const unsigned int unit = nativeBindings.unitRecords + crew.units[index] * 0x490;
         if (*reinterpret_cast<const short*>(unit + 0x8C) != 2
@@ -131,8 +156,12 @@ void restoreUnselectedCrew(int player, const SourceCrew& crew)
             || *reinterpret_cast<const short*>(unit + 0x96) != player
             || *reinterpret_cast<const short*>(unit + 0x42A) != 10
             || *reinterpret_cast<const short*>(unit + 0x2D8) != 0) continue;
+        if (!target) {
+            target = ensureAttackEngineerGroup(player, 0);
+            if (!target) return;
+        }
         reinterpret_cast<AddUnit>(nativeBindings.addUnitToTribe)(
-            reinterpret_cast<void*>(nativeBindings.tribes), crew.units[index], crew.source);
+            reinterpret_cast<void*>(nativeBindings.tribes), crew.units[index], target);
     }
 }
 
@@ -196,27 +225,25 @@ int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tr
     const int offset = player * 0x39F4;
     if (player != activeForcePlayer && !siegePlacementPolicyEnabled(player)
         && !siegePaymentEnabledForGoldOffset(offset)) return result;
-    const unsigned int owner = nativeBindings.players + offset;
-    const int source = *reinterpret_cast<const short*>(owner + 0x3130);
-    const unsigned int sourceUID = *reinterpret_cast<const unsigned int*>(owner + 0x32E4);
-    if (source <= 0 || source >= 1250 || source == tribe) return result;
-    const unsigned int sourceGroup = nativeBindings.tribes + source * nativeBindings.tribeStride;
-    if (*reinterpret_cast<const unsigned int*>(sourceGroup + 0x34) != sourceUID
-        || *reinterpret_cast<const int*>(sourceGroup + 0x2C) != player) return result;
+    if (*reinterpret_cast<const short*>(group + 0x40) != 2) return result;
     const int size = *reinterpret_cast<const short*>(group + 0x5C);
     if (size <= 0 || size > 16) return result;
+    typedef int (__thiscall *IndexedUnit)(void*, int, int);
+    for (int index = 0; index < size; ++index) {
+        const int unit = reinterpret_cast<IndexedUnit>(nativeBindings.siegeGetUnitForIndex)(
+            reinterpret_cast<void*>(nativeBindings.tribes), tribe, index);
+        if (unit <= 0 || unit >= static_cast<int>(nativeBindings.unitCapacity)) return result;
+        const unsigned int record = nativeBindings.unitRecords + unit * 0x490;
+        if (*reinterpret_cast<const short*>(record + 0x8E) != 30
+            || *reinterpret_cast<const short*>(record + 0x96) != player
+            || *reinterpret_cast<const short*>(record + 0x42A) != 10) return result;
+    }
+    const int source = ensureAttackEngineerGroup(player, tribe);
+    if (!source) return result;
     for (int index = 0; index < size; ++index) {
         const int unit = reinterpret_cast<PopUnit>(nativeBindings.popUnitFromTribe)(
             reinterpret_cast<void*>(nativeBindings.tribes), tribe);
         if (unit <= 0 || unit >= static_cast<int>(nativeBindings.unitCapacity)) break;
-        const unsigned int record = nativeBindings.unitRecords + unit * 0x490;
-        if (*reinterpret_cast<const short*>(record + 0x8E) != 30
-            || *reinterpret_cast<const short*>(record + 0x96) != player
-            || *reinterpret_cast<const short*>(record + 0x42A) != 10) {
-            reinterpret_cast<AddUnit>(nativeBindings.addUnitToTribe)(
-                reinterpret_cast<void*>(nativeBindings.tribes), unit, tribe);
-            break;
-        }
         reinterpret_cast<AddUnit>(nativeBindings.addUnitToTribe)(
             reinterpret_cast<void*>(nativeBindings.tribes), unit, source);
     }

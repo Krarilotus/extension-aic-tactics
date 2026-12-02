@@ -25,6 +25,20 @@ local wallFlagSignature = '85 C0 0F 84 ? ? ? ? F7 04 9D ? ? ? ? 00 01 00 00 0F 8
 local targetableSignature = '8B 4C 24 04 69 C9 F4 39 00 00 53 0F B6 1D ? ? ? ? 56 8B B1 ? ? ? ? 33 C0 83 E3 07 '..
   '85 F6 8D 50 2E 7E ? 55 57 8D A9 ? ? ? ? 89 74 24 14 0F BF 75 00 85 F6 74 ? 33 C9 85 D2 7E ? '..
   '8B FE 69 FF 2C 03 00 00 0F BF BF ? ? ? ?'
+-- sendUnitsToAttackBreachedCastle, after the test that ai_attackwave NOPs:
+-- the first attack group moves to the target's lord (edx, [esp+0x20]). A
+-- failed move (+52) returns 0 for the whole call (+0x13E); a group's attack on
+-- the castle starts at +0x49 with its role (eax, [esp+0x10]) and the tribe in
+-- edi. The AI is the argument at [esp+0x38].
+local breachSignature = '85 D2 74 45 3D BA 00 00 00 74 3E 8B C2 69 C0 90 04 00 00 0F BF 88 ? ? ? ? 0F BF 80 ? ? ? ? '..
+  '6A 00 6A 00 6A 00 51 50 57 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 84 02 01 00 00 C7 44 24 18 01 00 00 00 '..
+  'E9 AD 00 00 00 8B 4C 24 28 50 57 E8 ? ? ? ? 85 C0 0F 85 9A 00 00 00 81 7C 24 10 BA 00 00 00'
+local breachMove = '85 C0 0F 84 02 01 00 00'
+-- updateAIPlayerState in attack state 6: those orders, then the walking and
+-- the climbing keep test on the AI and its target; all three failing set
+-- state 5.
+local breachCallerSignature = 'E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? 8B 97 ? ? ? ? 52 56 B9 ? ? ? ? E8 ? ? ? ? '..
+  '85 C0 0F 85 ? ? ? ? 8B 87 ? ? ? ? 50 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? C7 87 ? ? ? ? 05 00 00 00'
 -- TileMapState layer offsets (OpenSHC Map/TileMapState.hpp).
 local logicLayer, wallOwnerLayer, areaLayer, rowTable = 0x165160, 0x2C6E50, 0x363ED0, 0x8A40F8
 
@@ -59,8 +73,65 @@ function M.resolve(game)
       and read(targetable + 74) == game.buildings + 0x14 + 0xD2,
     'AIC Tactics: inconsistent native targetable building list')
 
+  local breach = context.find('breached castle orders', breachSignature)
+  context.verify(breach + 0x103, 'breached castle lord reload', '8B 54 24 20')
+  context.verify(breach + 0x13E, 'breached castle end', '5F 5E 5B 33 C0 5D 83 C4 24 C2 04 00')
+  assert(read(breach + 43) == game.tribes, 'AIC Tactics: inconsistent native breached castle orders')
+  local caller = context.find('breached castle state', breachCallerSignature)
+  local walk = context.call(caller + 26, 'walking keep test')
+  -- The walking test passes mode 0; a module can change that mode byte.
+  context.verify(walk, 'walking keep test', (keepSignature:gsub('6A 02 51', '6A ? 51')))
+  assert(context.call(caller, 'breached castle orders') == breach - 0xEF
+      and read(caller + 15) == game.players + 0x2BD8 and read(caller + 41) == game.players + 0x2BD8
+      and read(caller + 22) == game.gameState and read(caller + 48) == game.gameState
+      and context.call(caller + 52, 'climbing keep test') == keep
+      and read(walk + 17) == hasKeep and read(walk + 56) == keepTile and read(walk + 70) == area
+      and read(walk + 115) == finder and context.call(walk + 119, 'walking keep route') == route,
+    'AIC Tactics: inconsistent native breached castle state')
+
   return {areaMap = area, areaRoute = route, areaPathFinder = finder,
-    tileLogic = logic, tileWallOwner = wallOwner, keepBreachTest = keep, wallOwnerCheck = owner}
+    tileLogic = logic, tileWallOwner = wallOwner, keepBreachTest = keep, keepWalkTest = walk,
+    wallOwnerCheck = owner,
+    breachLordMove = breach + 52, breachAttack = breach + 0x49, breachEnd = breach + 0x13E}
+end
+
+-- `hook` is nil before install, else the installed stub.
+function M.preflight(game, hook)
+  local site = game.breachLordMove
+  if hook then
+    assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == hook,
+      'AIC Tactics: the native breached castle orders were replaced; restart with compatible modules')
+    return
+  end
+  context.verify(site, 'breached castle orders', breachMove)
+end
+
+-- open(player) == 1 sends the group whose move to the lord failed, and the
+-- groups after it, against the castle without the lord; 0 ends the orders
+-- with 0 as before.
+function M.install(game, open)
+  local site = game.breachLordMove
+  local hook = core.allocateAssembly([[
+    test eax, eax
+    jnz moved
+    pushad
+    push dword [esp + 0x58]
+    call breachOpen
+    add esp, 4
+    test eax, eax
+    popad
+    jz ended
+    xor edx, edx
+    mov dword [esp + 0x20], edx
+    mov eax, dword [esp + 0x10]
+    jmp attack
+ended:
+    jmp finish
+moved:
+    jmp resume
+  ]], {breachOpen = open, attack = game.breachAttack, finish = game.breachEnd, resume = site + 8})
+  core.writeCode(site, {core.jmpTo(hook), 0x90, 0x90, 0x90})
+  return hook
 end
 
 return M

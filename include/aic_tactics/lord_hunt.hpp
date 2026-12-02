@@ -20,8 +20,8 @@ extern int lordHuntShareFallback;
 extern int lordHuntSplitFallback;
 
 enum LordHuntPhase {
-    LordHuntHidingDecided = 1,  // the hiding check has acted for this attack
-    LordHuntSwitchedBack = 2,   // the attack left the hiding castle again
+    LordHuntHidingDecided = 1,  // the attack follows the lord to a hiding castle
+    LordHuntSwitchedBack = 2,   // the attack left a hiding castle at least once
     LordHuntOver = 4,           // both hunt waves are spent
     LordHuntLaunched = 8        // followed from its launch (state 2), not yet judged
 };
@@ -49,6 +49,8 @@ struct LordHuntState {
     int splitSize;
     int returning;
     unsigned int splitSearchTick; // last target search while the split troops walk
+    unsigned int shelterTick;   // first update the lord's hiding changed; 0 while it holds
+    int shelterHost;            // the castle that change is about
 };
 
 enum LordHuntSource { MainArmySource = 0, SplitTroopSource = 1 };
@@ -82,6 +84,11 @@ SiegeRetarget updateLordHunt(void* aic, int player);
 // The castle an attack on `opponent` sieges: the hiding castle while a
 // redirect for that opponent is active, otherwise the opponent's own.
 int lordHuntSiegeCastle(int player, int opponent);
+// The native breached castle orders failed to move the first attack group to
+// the target's lord: 1 sends that group and the next ones against the castle
+// of an attack lord hunt follows while the native keep tests find it open;
+// 0 keeps the native end of the orders.
+int __cdecl lordHuntBreachOpen(int player);
 
 } // namespace SHC141
 } // namespace AicTactics

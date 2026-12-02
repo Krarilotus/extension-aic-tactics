@@ -99,6 +99,8 @@ struct NativeBindings {
     unsigned int distanceLayerIndex;
     unsigned int tribeRallyPoints;
     unsigned int tribeRallyCount;
+    unsigned int keepWalkTest;     // canNavigateFromKeepToKeep (mode 0)
+    unsigned int keepBreachTest;   // its climbing twin (mode 2)
 };
 extern NativeBindings nativeBindings;
 int nativeRandom(void*);

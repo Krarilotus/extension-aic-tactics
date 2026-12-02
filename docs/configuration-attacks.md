@@ -6,8 +6,8 @@ The native game recruits up to two attack patrol groups (`AttUnitPatrolGroupsCou
 
 | AIC field | Module setting | Values | Default | Effect |
 | --- | --- | --- | --- | --- |
-| `AICTactics_PatrolOrders` | `patrolOrders` | `AllGroups`, `Native` | `Native` | `AllGroups` orders every patrol group after the first whenever the game re-orders its first patrol (attack states 3–5). `Native` keeps the game's single-group order; the fields below then have no effect. |
-| `AICTactics_PatrolFormation` | `patrolFormation` | `Routes`, `Wing`, `Mirror`, `Native` | `Native` | Where the groups after the first go. See [Formations](#formations). |
+| `AICTactics_PatrolOrders` | `patrolOrders` | `AllGroups`, `Native` | `Native` | `AllGroups` orders the patrol groups whenever the game re-orders its first patrol (attack states 3–5): every group with `Routes`, every group after the first otherwise. `Native` keeps the game's single-group order; the fields below then have no effect. |
+| `AICTactics_PatrolFormation` | `patrolFormation` | `Routes`, `Wing`, `Mirror`, `Native` | `Native` | Where the patrol groups go. See [Formations](#formations). |
 | `AICTactics_PatrolSpacing` | `patrolSpacing` | 4–40 tiles | 12 | Distance between neighbouring groups in `Wing` and `Mirror` (diagonal approaches use an equivalent shorter step). |
 | `AICTactics_PatrolExtraGroups` | `patrolExtraGroups` | 0–6 | 0 | Extra groups split off the native patrol groups while the army attacks. 0 keeps the AI's own groups. |
 | `AICTactics_PatrolMinSize` | `patrolMinSize` | 1–50 units | 4 | A patrol or the siege defence is only split as far as every group keeps this many units. |
@@ -20,18 +20,18 @@ An absent field uses the module setting; an explicit value changes it for that c
 
 ## Formations
 
-The first patrol group (native slot 15) always keeps the game's own order. The others follow the character's formation, in a fixed order: native slot 16, then the extra groups.
+The groups follow the character's formation in a fixed order: native slot 15, native slot 16, then the extra groups. With `Wing`, `Mirror` and `Native` the first group (slot 15) keeps the game's own order, because the others are placed relative to it. With `Routes` it follows its route like the others; the game's own search takes it only when the route falls back (below).
 
 - **`Wing`**: the second group stands `PatrolSpacing` tiles beside the first, across its line of advance, on the side nearer its own leader. Every further group stands the same distance beside the group before it, away from the one before that, so the patrol advances as one line.
 - **`Mirror`**: once the first group is within 48 tiles of the target keep, the second takes its position reflected to the other side of the keep (measured from the keep entrance); when the first comes straight from home, one of the keep's flanks. Further groups form two lines, alternately beside the first and beside the second group.
-- **`Routes`** (Smarter Patrols' routes): the groups walk a ring of 16 points round the target castle. A point is the first tile outward from the keep, in one of 16 directions, whose walking distance from the castle (the AI's own distance map, as its native patrol uses it) lies between `PatrolRadius` and 6 more. Counting the first group as group 1, group 2 circles the castle one way, group 3 walks back and forth along the five points across the front (the side facing the attacker's own keep), and group 4 circles the other way. Groups 5–7 do the same a quarter circle behind, and so on. A circling group starts at the point nearest to it.
+- **`Routes`** (Smarter Patrols' routes): the groups walk a ring of 16 points round the target castle. A point is the first tile outward from the keep, in one of 16 directions, whose walking distance from the castle (the AI's own distance map, as its native patrol uses it) lies between `PatrolRadius` and 6 more. Group 1 circles the castle one way, group 2 the other way, and group 3 walks back and forth along the five points across the front (the side facing the attacker's own keep). Groups 4–6 do the same a quarter circle behind, and so on. A circling group starts at the point nearest to it.
 - **`Native`**: each group searches its own next step from its leader, as the first does.
 
 Every station or route point must lie on the playable map and be reachable for that group (the game's own tribe path check), and the game must accept the move.
 
 - **`Wing` and `Mirror`.** Otherwise the other side is tried, then the native search. A group that has reached its station (within three tiles) gets no new order; one still on its way is re-ordered at the native patrol cadence, like the first group.
-- **`Routes`: the next point.** A group gets its next point when it arrives within five tiles of the current one. Until then it is not re-ordered, so a valid march is never restarted. If the next point is rejected, the one after it is tried.
-- **`Routes`: no progress.** If a group gets no closer for 1,600 ticks, it moves on to the next point. Time spent fighting does not count: an enemy within the range the native siege-defence rally treats as a fight. After a second such stall, or when both points are rejected, the native search takes over for 1,600 ticks. The route then resumes from the point nearest the group.
+- **`Routes`: the next point.** A group gets its next point when it arrives within five tiles of the current one. Until then it is not re-ordered, so a valid march is never restarted. If the next point is rejected, the one after it is tried. A direction without a ring point (for example behind mountains) is passed over, up to one full ring; each direction is tried once, the point just left is not tried again, and at most two points are tried.
+- **`Routes`: no progress.** If a group's leader stays on one tile for 1,600 ticks, the group moves on to the next point. Every step counts as progress, also one away from the point on a way round terrain. Time spent fighting does not count: an enemy within the range the native siege-defence rally treats as a fight. After a second such stall, or when both tried points are rejected or no direction has a ring point, the native search takes over for 1,600 ticks. The route then resumes from the point nearest the group.
 
 Each AI update issues at most six path checks and three move orders for these groups together.
 
@@ -100,7 +100,8 @@ More fragments are in `examples/attack-behaviour/`. They are examples and test f
 ## Saves, replays and multiplayer
 
 - **Native slots.** The native patrol and siege-defence slots are in every save; after a reload the next native order finds them again.
-- **Extra groups and routes.** Extra groups and route progress (point, direction, last progress tick, stalls) are saved in AIC Tactics' state and validated against the game's groups on load. A reload continues the same routes with the same troops.
+- **Extra groups and routes.** Extra groups and route progress (point, direction, last progress tick, the leader's last tile, stalls) are saved in AIC Tactics' state and validated against the game's groups on load. A reload continues the same routes with the same troops.
+- **Older saves.** AIC Tactics state in save format 16 is upgraded on load: its routes continue, and slot 15 starts its route at the point nearest it.
 - **Changed settings.** A save loads with changed settings and follows them from the next order. Surplus extra groups then rejoin the native groups.
 - **Without AIC Tactics.** While these features are on, AIC Tactics marks its saved state as required, so Map Extensions refuses the save without AIC Tactics.
 - **Replays and multiplayer.** Decisions use only synchronized game state at the native order, integer geometry and a fixed group order, without random numbers. Route records are part of the replay check. All peers must use the same values: they are part of AIC Tactics' multiplayer admission check.
