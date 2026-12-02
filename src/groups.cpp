@@ -13,6 +13,11 @@ unsigned int unitAddress(int unit) { return nativeBindings.unitRecords + unit * 
 
 namespace {
 template<class T> T& at(unsigned int address) { return *reinterpret_cast<T*>(address); }
+// Packed isometric tile count of a 400x400 map (OpenSHC Map/TileMapState.hpp).
+const int TileCapacity = 80400;
+// Logic layer: wall or gatehouse (OpenSHC Logic1); with 0x2 as well not attacked as a wall.
+const int WallFlag = 0x100;
+const int NotWallFlag = 0x2;
 typedef int (__thiscall *CreateTribe)(void*, int);
 typedef void (__thiscall *TribeAction)(void*, int, int);
 typedef int (__thiscall *FindGroup)(void*, int, int, int);
@@ -34,6 +39,14 @@ bool member(int player, int unit, int tribe)
         && at<unsigned int>(address + 0x2E4) == at<unsigned int>(tribeAddress(tribe) + 0x34);
 }
 } // namespace
+
+bool wallOf(int tile, int player, bool searching)
+{
+    if (tile <= 0 || tile >= TileCapacity) return false;
+    const int flags = at<int>(nativeBindings.tileLogic + tile * 4);
+    if (!(flags & WallFlag) || (searching && (flags & NotWallFlag))) return false;
+    return (at<unsigned char>(nativeBindings.tileWallOwner + tile) & 7) + 1 == player;
+}
 
 int openDetachedGroup(int player, int duty)
 {

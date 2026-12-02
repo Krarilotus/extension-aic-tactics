@@ -22,6 +22,8 @@ unsigned char tribes[1250 * 0x688];
 unsigned char playable[400 * 400];
 unsigned char layers[9 * 80400];
 unsigned char layerIndex[9 * 0x177BC];
+int logic[80400];
+unsigned char wallOwner[80400];
 int rows[400 * 3];
 unsigned int tick = 1000;
 void* const AIC = reinterpret_cast<void*>(0x1234);
@@ -163,6 +165,8 @@ void setup(unsigned int stride, unsigned int stance, int orders, int formation, 
     std::memset(tribes, 0, sizeof(tribes));
     std::memset(playable, 1, sizeof(playable));
     std::memset(layerIndex, 0, sizeof(layerIndex));
+    std::memset(logic, 0, sizeof(logic));
+    std::memset(wallOwner, 0, sizeof(wallOwner));
     std::memset(detachedGroups, 0, sizeof(detachedGroups));
     std::memset(patrolRoutes, 0, sizeof(patrolRoutes));
     std::memset(patrolOrders, 0, sizeof(patrolOrders));
@@ -213,15 +217,18 @@ void setup(unsigned int stride, unsigned int stance, int orders, int formation, 
     nativeBindings.returnTribe = reinterpret_cast<unsigned int>(&home);
     nativeBindings.distanceLayers = reinterpret_cast<unsigned int>(layers);
     nativeBindings.distanceLayerIndex = reinterpret_cast<unsigned int>(layerIndex);
+    nativeBindings.tileLogic = reinterpret_cast<unsigned int>(logic);
+    nativeBindings.tileWallOwner = reinterpret_cast<unsigned int>(wallOwner);
     nativeBindings.tribeRallyPoints = rallyPoints;
     nativeBindings.tribeRallyCount = rallyCount;
     for (int row = 0; row < 400; ++row) rows[row * 3] = row * 200;
-    // Player 1's distance layer 3: walking distance = Chebyshev distance from (100,100).
+    // Player 1's distance layer 3: castle area (1) at (100,100), then the
+    // Chebyshev distance walked from it.
     put<int>(layerIndex, 1 * 0x177BC, 3);
     for (int y = 0; y < 400; ++y)
         for (int x = 0; x < 200; ++x) {
             const int dx = x > 100 ? x - 100 : 100 - x, dy = y > 100 ? y - 100 : 100 - y;
-            const int distance = dx > dy ? dx : dy;
+            const int distance = (dx > dy ? dx : dy) + 1;
             layers[3 * 80400 + tileOf(x, y)] = static_cast<unsigned char>(distance > 255 ? 255 : distance);
         }
     // Player 1 is AI character 2 attacking player 2; keeps at (100,300) and (100,100).
@@ -249,7 +256,7 @@ TilePoint ring(int direction)
     keep.y = 100;
     for (int step = 1; step < 180; ++step) {
         const TilePoint point = patrolRingStep(keep, direction, step);
-        const int value = layers[3 * 80400 + tileOf(point.x, point.y)];
+        const int value = layers[3 * 80400 + tileOf(point.x, point.y)] - 1;
         if (value >= 12 && value <= 18) return point;
     }
     assert(false);

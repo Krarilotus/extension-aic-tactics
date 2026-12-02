@@ -811,7 +811,7 @@ handled:
     'Combat')
   optional('LargerSiegeForce', 'larger siege forces', {'AICLayout', table.unpack(siege)}, 'SafePlacement')
   optional('EngineerRoles', 'engineer role counting', {'Layout', 'Engineer'})
-  optional('AttackPatrols', 'attack patrol orders', patrol, 'Combat')
+  optional('AttackPatrols', 'attack patrol orders', plus(patrol, 'Walls'), 'Combat')
   optional('SiegeScreen', 'siege escorts', patrol)
   optional('LordHunt', 'lord hunt', plus(combat, 'Siege', 'Hunt', 'GroupMove'), 'Combat')
   optional('AllyRelief', 'ally relief', {'AICLayout', 'Layout', 'Army', 'Groups', 'Market', 'Siege', 'Allies', 'GroupMove'},

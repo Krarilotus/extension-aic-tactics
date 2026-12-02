@@ -7,6 +7,10 @@ namespace SHC141 {
 const int TribeCapacity = 1250;
 unsigned int tribeAddress(int tribe);
 unsigned int unitAddress(int unit);
+// A wall, tower or gatehouse tile of `player`: logic flag 0x100 and the wall
+// owner byte (& 7) + 1. `searching` also excludes tiles with logic flag 0x2,
+// which are not attacked as walls.
+bool wallOf(int tile, int player, bool searching);
 
 // Detached attack groups: troops an AI duty moves out of the native role
 // slots into a tribe of their own (a lord hunt, a split assault, an extra

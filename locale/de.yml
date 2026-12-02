@@ -2,8 +2,8 @@ patrolOrders: Angriffspatrouillen-Gruppen
 patrolOrders_descr: Schickt beide Gruppen in den Angriff, wenn die KI eine zweite Patrouillengruppe besitzt.
 patrolOrders_all: Beide Angriffspatrouillen einsetzen
 patrolOrders_native: Spielstandard
-patrolFormation: Route der zweiten Patrouille
-patrolFormation_descr: Wähle, wohin die zweite Patrouillengruppe bei einem Angriff zieht.
+patrolFormation: Route der Patrouillen
+patrolFormation_descr: Wähle, wohin die Patrouillengruppen bei einem Angriff ziehen.
 patrolFormation_wing: "Neben der ersten Gruppe"
 patrolFormation_mirror: Gegenüberliegende Burgseite
 patrolFormation_native: Spielstandard

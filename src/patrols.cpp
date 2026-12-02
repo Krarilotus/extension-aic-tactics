@@ -218,19 +218,36 @@ unsigned int distanceLayer(int player)
     return index >= 0 && index <= 8 ? nativeBindings.distanceLayers + index * TileCapacity : 0;
 }
 
-// The first playable tile outward along a ring direction whose walking distance
-// from the target castle (the AI's distance layer, as the native patrol search
-// reads it) lies within the ring.
-bool ringPoint(unsigned int layer, TilePoint keep, int direction, int radius, TilePoint& out)
+// The first playable tile outward along a ring direction, past the target's
+// outermost wall, tower or gatehouse on that ray, whose walking distance from
+// that defence lies within the ring. The AI's distance layer (as the native
+// patrol search reads it) counts tiles walked from the target's castle area
+// (value 1), which reaches the walls only when they close it. Past a defence
+// the distance is the larger of the layer's rise from the first tile outside
+// and the straight distance; on a ray without defences it is the layer value - 1.
+bool ringPoint(unsigned int layer, int target, TilePoint keep, int direction, int radius, TilePoint& out)
 {
+    int outer = 0;
+    TilePoint defence = keep;
     for (int step = 1; step <= PatrolRayLength; ++step) {
         const TilePoint point = patrolRingStep(keep, direction, step);
+        const int tile = stationTile(point);
+        if (tile && wallOf(tile, target, false)) {
+            outer = step;
+            defence = point;
+        }
+    }
+    int base = outer ? -1 : 1;
+    for (int step = outer + 1; step <= PatrolRayLength; ++step) {
+        const TilePoint point = patrolRingStep(keep, direction, step);
         if (point.x < 0 || point.x >= 400 || point.y < 0 || point.y >= 400) return false;
-        if (!playable(point)) continue;
-        const int tile = at<int>(nativeBindings.mapRows + point.y * 12) + point.x;
-        if (tile <= 0 || tile >= TileCapacity) continue;
-        const int value = at<unsigned char>(layer + tile);
-        if (value >= radius && value <= radius + PatrolRingSlack) {
+        const int tile = stationTile(point);
+        const int value = tile ? at<unsigned char>(layer + tile) : 0;
+        if (!value) continue;
+        const int straight = outer ? patrolDistance(point, defence) : 0;
+        if (base < 0) base = value - straight;
+        const int distance = value - base > straight ? value - base : straight;
+        if (distance >= radius && distance <= radius + PatrolRingSlack) {
             out = point;
             return true;
         }
@@ -342,7 +359,7 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         const int direction = routeDirection(kind, front, point);
         const bool fresh = !(visited & (1U << direction));
         visited |= 1U << direction;
-        if (fresh && ringPoint(layer, keep, direction, radius, station)) {
+        if (fresh && ringPoint(layer, target, keep, direction, radius, station)) {
             ++tried;
             const Attempt attempt = tryStation(aic, group.tribe, station, budget);
             if (attempt == OutOfBudget) {

@@ -2,8 +2,8 @@ patrolOrders: Groupes de patrouille d’attaque
 patrolOrders_descr: Lance les deux groupes à l’assaut lorsque l’IA dispose d’un second groupe de patrouille.
 patrolOrders_all: Utiliser les deux groupes de patrouille d’attaque
 patrolOrders_native: Par défaut du jeu
-patrolFormation: Itinéraire de la seconde patrouille
-patrolFormation_descr: Choisissez où se dirige le second groupe de patrouille pendant une attaque.
+patrolFormation: Itinéraire des patrouilles
+patrolFormation_descr: Choisissez où se dirigent les groupes de patrouille pendant une attaque.
 patrolFormation_wing: "À côté du premier groupe"
 patrolFormation_mirror: Côté opposé du château
 patrolFormation_native: Par défaut du jeu

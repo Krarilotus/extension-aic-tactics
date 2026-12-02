@@ -59,6 +59,7 @@ local owners = {
   Engineer = {'native-role-bindings'},
   Patrol = {'native-patrol-bindings'},
   Hunt = {'native-lord-hunt-bindings'},
+  Walls = {'native-lord-hunt-bindings', 'resolveWalls'},
   Allies = {'native-ally-bindings'},
   Keep = {'native-ally-bindings', 'resolveKeep'},
   Gate = {'native-gate-bindings'},

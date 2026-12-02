@@ -32,10 +32,6 @@ const int OrderAttackUnit = 4;
 const int OrderAttackBuilding = 9;
 const int OrderAttackWall = 23;
 const short AggressiveStance = 2;      // UnitStanceEnum
-// Logic layer: wall or gatehouse (OpenSHC Logic1); tiles with 0x2 as well are
-// not attacked as walls.
-const int WallFlag = 0x100;
-const int NotWallFlag = 0x2;
 const unsigned int ClosedTicks = 200;  // the way to the lord shut this long ends a hunt
 const unsigned int ReorderTicks = 80;  // hunters off the lord get the order again
 const int WallSearch = 30;             // tiles around the split troops searched for walls
@@ -224,14 +220,6 @@ bool leftAlone(int type)
 // Archers, crossbowmen, Arabian archers, slingers and horse archers walk with
 // the split troops and shoot what they meet instead of attacking buildings.
 bool ranged(int type) { return type == 22 || type == 23 || type == 70 || type == 72 || type == 74; }
-
-bool wallOf(int tile, int player, bool searching)
-{
-    if (tile <= 0 || tile >= TileCapacity) return false;
-    const int flags = at<int>(nativeBindings.tileLogic + tile * 4);
-    if (!(flags & WallFlag) || (searching && (flags & NotWallFlag))) return false;
-    return (at<unsigned char>(nativeBindings.tileWallOwner + tile) & 7) + 1 == player;
-}
 
 struct Candidate { int first; int second; int unit; };
 

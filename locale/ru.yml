@@ -2,8 +2,8 @@ patrolOrders: Группы атакующего патруля
 patrolOrders_descr: Отправляет в штурм обе группы, если у ИИ есть вторая патрульная группа.
 patrolOrders_all: Использовать обе группы атакующего патруля
 patrolOrders_native: По умолчанию
-patrolFormation: Маршрут второго патруля
-patrolFormation_descr: Выберите, куда направляется вторая патрульная группа во время атаки.
+patrolFormation: Маршрут патрулей
+patrolFormation_descr: Выберите, куда направляются патрульные группы во время атаки.
 patrolFormation_wing: "Рядом с первой группой"
 patrolFormation_mirror: Противоположная сторона замка
 patrolFormation_native: По умолчанию
