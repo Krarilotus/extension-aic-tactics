@@ -151,6 +151,7 @@ int unitArea(int unit) { return area(at<int>(unitAddress(unit) + 0xD4)); }
 struct Reach {
     int player;
     int count;
+    bool skipped;                    // a pair was left untested for the budget
     int from[ReachQueries];
     int to[ReachQueries];
     int result[ReachQueries];
@@ -165,7 +166,10 @@ bool reaches(Reach& memo, int from, int to)
     if (from == to) return true;
     for (int index = 0; index < memo.count; ++index)
         if (memo.from[index] == from && memo.to[index] == to) return memo.result[index] != 0;
-    if (memo.count == ReachQueries) return false;
+    if (memo.count == ReachQueries) {
+        memo.skipped = true;
+        return false;
+    }
     void* finder = reinterpret_cast<void*>(nativeBindings.areaPathFinder);
     const AreaRoute route = reinterpret_cast<AreaRoute>(nativeBindings.areaRoute);
     const int result = route(finder, memo.player, to, from, 0) || route(finder, memo.player, to, from, 2) ? 1 : 0;
@@ -362,6 +366,15 @@ void openSplit(int player, LordHuntState& state, const LordHuntCensus& census, i
     state.splitSize = 0;
 }
 
+// The ally of `origin`, an enemy of `player`, whose keep area holds the lord.
+int hidingHost(int player, int origin, int lordArea)
+{
+    for (int other = 1; other <= 8; ++other)
+        if (other != origin && other != player && team(other) == team(origin) && team(other) != team(player)
+            && keepArea(other) == lordArea) return other;
+    return 0;
+}
+
 // `launch`: this is the first counted census of an attack followed from its
 // launch, which is judged as before the march. After the attack left a hiding
 // castle, the lord must hide for ClosedTicks before it turns again.
@@ -381,10 +394,7 @@ void checkHiding(int player, int ch, int phase, bool launch, LordHuntState& stat
     const int origin = state.origin;
     const int lordArea = area(lord.tile);
     if (!lordArea || keepArea(origin) == lordArea) return;
-    int host = 0;
-    for (int other = 1; other <= 8 && !host; ++other)
-        if (other != origin && other != player && team(other) == team(origin) && team(other) != team(player)
-            && keepArea(other) == lordArea) host = other;
+    const int host = hidingHost(player, origin, lordArea);
     if (!host) return;
     // Not hidden while any main army troop can walk to him: that is the hunt's job.
     for (int index = 0; index < census.candidateCount; ++index) {
@@ -763,6 +773,7 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     Reach memo;
     memo.player = player;
     memo.count = 0;
+    memo.skipped = false;
     if (setting(lordHuntRetarget, ch, lordHuntRetargetFallback) == 1) {
         if (!(state.phase & LordHuntHidingDecided)) checkHiding(player, ch, phase, launch, state, census, lord, memo, change);
         else checkShelter(aic, player, ch, phase, state, census, lord, change);
@@ -770,7 +781,35 @@ SiegeRetarget updateLordHunt(void* aic, int player)
         // Switched off during the attack, e.g. before a reload.
         clearShelter(state);
         endSplit(aic, player, state);
-        if (state.host) turnBack(ch, phase, state, census, change);
+        if (state.host && field(state.origin, 0x3684) > 0) turnBack(ch, phase, state, census, change);
+    }
+    // Native state 6 holds an attack on an emptied castle while its keep is
+    // open. With no building left there, no hunters out, no split attacking a
+    // wall there and no eligible hunt candidate with a walking or climbing
+    // route to the lord, the army sieges the castle he hides in; with no such
+    // castle the attack ends through the native cleanup.
+    if (phase == 6 && !change.phase && !state.host && target == state.origin && !state.huntGroup
+        && field(state.origin, 0x3684) == 0 && !(state.splitTo == state.origin && splitTargetHolds(player, state))) {
+        const int lordArea = area(lord.tile);
+        bool reachable = !lordArea;
+        for (int index = 0; index < census.candidateCount && !reachable; ++index)
+            reachable = reaches(memo, unitArea(census.candidates[index] & 0xFFFF), lordArea);
+        if (!reachable && !memo.skipped) {
+            const int host = hidingHost(player, state.origin, lordArea);
+            if (host) {
+                endSplit(aic, player, state);
+                state.host = host;
+                state.phase |= LordHuntHidingDecided;
+                change.castle = host;
+                change.phase = 1;
+                diagnostic("player %d: the castle of player %d is empty; siege on player %d, where the lord hides",
+                    player, state.origin, host);
+            } else {
+                change.phase = 8;
+                diagnostic("player %d: the castle of player %d is empty and the lord is out of reach; the attack ends",
+                    player, state.origin);
+            }
+        }
     }
     orderSplit(aic, player, state, memo);
     const int share = setting(lordHuntShare, ch, lordHuntShareFallback);
@@ -808,7 +847,9 @@ int lordHuntSiegeCastle(int player, int opponent)
     if (player < 1 || player > 8) return opponent;
     const LordHuntState& state = lordHunts[player];
     const int ch = character(player);
-    return state.host && ch && setting(lordHuntRetarget, ch, lordHuntRetargetFallback) == 1
+    // With retargeting off the siege stays on the host only while the lord's own castle is empty.
+    return state.host && ch
+        && (setting(lordHuntRetarget, ch, lordHuntRetargetFallback) == 1 || field(state.origin, 0x3684) == 0)
         && (opponent == state.origin || opponent == state.host) ? state.host : opponent;
 }
 
