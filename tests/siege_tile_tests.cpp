@@ -102,6 +102,10 @@ int __fastcall countEngines(void*, void*, int player)
 
 int __fastcall indexedCrew(void*, void*, int tribe, int index)
 {
+    if (tribe == 1) {
+        assert(index >= 0 && index < 4);
+        return crewMembers[index];
+    }
     assert(tribe == 2 && index >= 0 && index < 64);
     return index + 2;
 }
@@ -254,8 +258,10 @@ int main()
     safePlacementFallback = 0;
     configurations[1].safeSiegePlacement = 1;
     setInt(tribes, 0x334 + 0x2C, 1);
+    setShort(tribes, 0x334 + 0x40, 2);
     setInt(tribes, 2 * 0x334 + 0x2C, 1);
     setInt(tribes, 2 * 0x334 + 0x34, 77);
+    setShort(tribes, 2 * 0x334 + 0x40, 2);
     setShort(players, 0x39F4 + 0x3130, 2);
     setInt(players, 0x39F4 + 0x32E4, 77);
     setShort(units, 2 * 0x490 + 0x8E, 30);

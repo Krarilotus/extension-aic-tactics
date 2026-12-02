@@ -115,7 +115,8 @@ int returnDetachedGroup(void* aic, int player, int index, int budget)
             const int role = at<short>(unitAddress(unit) + 0x42A);
             const int destination = role >= 10 && role <= 20
                 ? reinterpret_cast<FindGroup>(nativeBindings.findAttackGroup)(aic, player, unit, role) : 0;
-            if (destination <= 0 || destination >= TribeCapacity || destination == group.tribe) continue;
+            if (destination <= 0 || destination >= TribeCapacity || destination == group.tribe
+                || at<short>(tribeAddress(destination) + 0x40) != 2) continue;
             reinterpret_cast<TribeAction>(nativeBindings.removeUnitFromTribe)(
                 reinterpret_cast<void*>(nativeBindings.tribes), unit, group.tribe);
             reinterpret_cast<TribeAction>(nativeBindings.addUnitToTribe)(
