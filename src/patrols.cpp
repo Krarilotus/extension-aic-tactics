@@ -308,6 +308,8 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         nearestRoutePoint(kind, front, keep, group.leader, route);
     }
     unsigned int visited = 0;
+    // The route before it moves on, restored when the budget defers the order.
+    PatrolRoute held = route;
     if (route.x) {
         TilePoint point;
         point.x = route.x;
@@ -320,6 +322,7 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         route.leaderX = group.leader.x;
         route.leaderY = group.leader.y;
         if (distance > PatrolArrived && now - route.tick <= PatrolStepTicks) return;
+        held = route;
         if (distance <= PatrolArrived) route.stalls = 0;
         else if (++route.stalls >= 2) {
             route.tick = now;
@@ -342,7 +345,10 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         if (fresh && ringPoint(layer, keep, direction, radius, station)) {
             ++tried;
             const Attempt attempt = tryStation(aic, group.tribe, station, budget);
-            if (attempt == OutOfBudget) return;
+            if (attempt == OutOfBudget) {
+                route = held;
+                return;
+            }
             if (attempt == Ordered) {
                 route.point = point;
                 route.step = step;
