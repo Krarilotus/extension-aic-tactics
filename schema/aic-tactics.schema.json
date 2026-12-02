@@ -325,7 +325,7 @@
         "Mirror",
         "Routes"
       ],
-      "description": "Where the patrol groups after the first go: Wing beside it in a line, Mirror the other side of the target keep, Routes on Smarter Patrols' routes (group 2 circles the target castle one way, group 3 sweeps along its front, group 4 circles the other way, later groups a quarter circle behind), Native their own route. Absent uses the module setting (default Native)."
+      "description": "Where the patrol groups go: Wing beside the first group in a line, Mirror the other side of the target keep, Routes every group including the first on Smarter Patrols' routes (group 1 circles the target castle one way, group 2 the other way, group 3 sweeps along its front, later groups a quarter circle behind), Native their own route. Wing, Mirror and Native leave the first group to the game. Absent uses the module setting (default Native)."
     },
     "AICTactics_PatrolSpacing": {
       "type": "integer",

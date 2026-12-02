@@ -416,14 +416,14 @@ void splits(unsigned int stride, unsigned int stance)
     patrolExtraGroups[2] = 3;
     dispatchAttackPatrols(AIC, 0, 1);
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(patrolRecords() == 2 && patrolRoutes[1][0].uid == 606);
+    assert(patrolRecords() == 2 && patrolRoutes[1][0].uid == 505 && patrolRoutes[1][1].uid == 606);
     finishAttackPatrols(AIC, 1);
     assert(patrolRecords() == 2);
     put<int>(player(1), 0x2BA4, 6);
     finishAttackPatrols(AIC, 1);
-    assert(patrolRoutes[1][0].uid == 0);
+    assert(patrolRoutes[1][0].uid == 0 && patrolRoutes[1][1].uid == 0);
     while (patrolRecords()) finishAttackPatrols(AIC, 1);
-    assert(get<short>(tribe(5), 0x5C) == 21 && patrolRoutes[1][1].uid == 0 && patrolRoutes[1][2].uid == 0);
+    assert(get<short>(tribe(5), 0x5C) == 21 && patrolRoutes[1][2].uid == 0 && patrolRoutes[1][3].uid == 0);
 
     // A retreat hands everything back before the native order, in one budget.
     setup(stride, stance, 2, 1, 0);
@@ -455,39 +455,45 @@ void splits(unsigned int stride, unsigned int stance)
 
 void routes(unsigned int stride, unsigned int stance)
 {
-    // Routes: slot 16 is group 2 and circles the other way from the point nearest its leader (south).
+    // Routes: slot 15 is group 1 and circles one way instead of the native dispatcher's
+    // order, slot 16 is group 2 and circles the other way, each from the point nearest
+    // its leader (south).
     setup(stride, stance, 2, 4, 0);
     dispatchAttackPatrols(AIC, 0, 1);
     TilePoint point = ring(4);
-    assert(moveCalls == 1 && moveTribe == 6 && moveX == point.x && moveY == point.y && point.y == 112);
-    assert(patrolRoutes[1][0].uid == 606 && patrolRoutes[1][0].target == 2 && patrolRoutes[1][0].point == 4);
-    assert(patrolRoutes[1][0].step == -1);
+    assert(dispatchCalls == 0 && get<short>(tribe(5), stance) == 1);
+    assert(moveCalls == 2 && moveTribe == 6 && moveX == point.x && moveY == point.y && point.y == 112);
+    assert(patrolRoutes[1][0].uid == 505 && patrolRoutes[1][0].point == 4 && patrolRoutes[1][0].step == 1);
+    assert(patrolRoutes[1][1].uid == 606 && patrolRoutes[1][1].target == 2 && patrolRoutes[1][1].point == 4);
+    assert(patrolRoutes[1][1].step == -1);
+    // The rest follows slot 16 alone.
+    put<short>(player(1), 0x310C + 15 * 2, 0);
     // On its way: no new order.
     tick += 100;
     leaderAt(6, 108, 150);
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(moveCalls == 1);
+    assert(moveCalls == 2);
     // Arrived: the next point.
     leaderAt(6, point.x, point.y + 2);
     dispatchAttackPatrols(AIC, 0, 1);
     point = ring(3);
-    assert(moveCalls == 2 && moveX == point.x && moveY == point.y && patrolRoutes[1][0].point == 3);
+    assert(moveCalls == 3 && moveX == point.x && moveY == point.y && patrolRoutes[1][1].point == 3);
     // A rejected next point takes the alternate after it.
     leaderAt(6, point.x, point.y);
     blockedTile = tileOf(ring(2).x, ring(2).y);
     dispatchAttackPatrols(AIC, 0, 1);
     point = ring(1);
-    assert(moveX == point.x && moveY == point.y && patrolRoutes[1][0].point == 1);
-    // No progress for the step time: one alternate, then the native search.
+    assert(moveX == point.x && moveY == point.y && patrolRoutes[1][1].point == 1);
+    // A leader standing still for the step time: one alternate, then the native search.
     blockedTile = -1;
     tick += 1601;
     dispatchAttackPatrols(AIC, 0, 1);
     point = ring(0);
-    assert(moveX == point.x && patrolRoutes[1][0].point == 0 && patrolRoutes[1][0].stalls == 1);
+    assert(moveX == point.x && patrolRoutes[1][1].point == 0 && patrolRoutes[1][1].stalls == 1);
     tick += 1601;
     destinationCalls = 0;
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(destinationCalls == 1 && patrolRoutes[1][0].stalls == 2);
+    assert(destinationCalls == 1 && patrolRoutes[1][1].stalls == 2);
     tick += 800;
     dispatchAttackPatrols(AIC, 0, 1);
     assert(destinationCalls == 2);
@@ -496,38 +502,38 @@ void routes(unsigned int stride, unsigned int stance)
     leaderAt(6, 130, 101);
     dispatchAttackPatrols(AIC, 0, 1);
     point = ring(0);
-    assert(patrolRoutes[1][0].stalls == 0 && moveX == point.x && moveY == point.y);
+    assert(patrolRoutes[1][1].stalls == 0 && moveX == point.x && moveY == point.y);
     // A fight suspends the stall time.
     put<short>(unit(3), 0x2A6, 0x20);
     tick += 1601;
     const int orders = moveCalls;
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(moveCalls == orders && patrolRoutes[1][0].stalls == 0);
+    assert(moveCalls == orders && patrolRoutes[1][1].stalls == 0);
 
-    // Both candidates rejected: native search.
+    // No ring point at all: the native search for both groups.
     setup(stride, stance, 2, 4, 0);
     std::memset(playable, 0, sizeof(playable));
     playable[170 * 400 + 110] = 1;
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(moveCalls == 0 && destinationCalls == 1 && patrolRoutes[1][0].stalls == 2);
+    assert(moveCalls == 0 && destinationCalls == 2 && patrolRoutes[1][0].stalls == 2 && patrolRoutes[1][1].stalls == 2);
     // No distance layer for this AI: native search.
     setup(stride, stance, 2, 4, 0);
     put<int>(layerIndex, 1 * 0x177BC, 9);
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(moveCalls == 0 && destinationCalls == 1);
+    assert(moveCalls == 0 && destinationCalls == 2 && dispatchCalls == 0);
 
     // Group 3 (the first extra group) sweeps the five front points (front = south), turning at the ends.
     setup(stride, stance, 2, 4, 0);
     for (int id = 10; id < 30; ++id) soldier(id, 5, 16, 22, 100, 160);
     patrolExtraGroups[2] = 2;
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(patrolRecords() == 1 && patrolRoutes[1][1].point == 2 && patrolRoutes[1][1].step == 1);
+    assert(patrolRecords() == 1 && patrolRoutes[1][2].point == 2 && patrolRoutes[1][2].step == 1);
     assert(detachedGroups[1][0].x == ring(4).x && detachedGroups[1][0].y == ring(4).y);
     for (int step = 0; step < 3; ++step) {
         leaderAt(100, detachedGroups[1][0].x, detachedGroups[1][0].y);
         dispatchAttackPatrols(AIC, 0, 1);
     }
-    assert(patrolRoutes[1][1].point == 3 && patrolRoutes[1][1].step == -1);
+    assert(patrolRoutes[1][2].point == 3 && patrolRoutes[1][2].step == -1);
 
     // A route belongs to its target: a new target restarts it.
     put<int>(player(3), 0x94, 1);
@@ -543,7 +549,7 @@ void routes(unsigned int stride, unsigned int stance)
     patrolExtraGroups[2] = 3;
     dispatchAttackPatrols(AIC, 0, 1);
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(patrolRecords() == 2 && patrolRoutes[1][2].point == 0 && patrolRoutes[1][2].step == 1);
+    assert(patrolRecords() == 2 && patrolRoutes[1][3].point == 0 && patrolRoutes[1][3].step == 1);
 }
 
 void screens(unsigned int stride, unsigned int stance)

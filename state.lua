@@ -1,6 +1,10 @@
 local M = {}
 local path = 'recruitment-state.bin'
-local header = 'AICTACT\016'
+local header = 'AICTACT\017'
+-- Format 16 has 9 patrol route records of 9 words per player: no record for
+-- native slot 15, and the leader's best distance to the route point in place
+-- of its last tile.
+local header16, routes16, routeWords16 = 'AICTACT\016', 9, 9
 -- Format 15 has no shelterTick and shelterHost words at the end of each lord
 -- hunt record.
 local header15, huntWords15 = 'AICTACT\015', 17
@@ -170,7 +174,10 @@ function M.new(native, legacyInterval, version)
   -- A format-14 payload as format 15: each ally record gains reliefSize 0.
   -- A format-15 payload as format 16: each lord hunt record gains shelterTick
   -- and shelterHost 0, and a record that left its hiding castle checks the
-  -- hiding again. A payload of another size is left to the size check.
+  -- hiding again. A format-16 payload as format 17: each player gains an empty
+  -- route for slot 15 before its other routes, and each route's distance word
+  -- becomes leaderX and leaderY 0. A payload of another size is left to the
+  -- size check.
   local function upgrade(bytes)
     local players = 9
     if bytes:sub(1, #header14) == header14 then
@@ -182,21 +189,36 @@ function M.new(native, legacyInterval, version)
       end
       bytes = table.concat(result)
     end
-    if bytes:sub(1, #header15) ~= header15 then return bytes end
-    local size15 = payloadSize() - players * 2 * 4
+    local routeBytes16 = players * routes16 * routeWords16 * 4
+    local size16 = payloadSize() - routes.wordCount * 4 + routeBytes16
     -- Earlier saves carry a 64-character package fingerprint after the header.
-    if #bytes ~= size15 and #bytes ~= size15 + 64 then return bytes end
-    -- The hunt records come before the hunt census, the patrol routes and the ally records.
-    local records = #bytes - (hunts.wordCount - players * 2 + routes.wordCount + allies.wordCount) * 4
-    local result = {header, bytes:sub(#header15 + 1, records)}
-    for player = 0, players - 1 do
-      local start = records + player * huntWords15 * 4
-      local phase = number(bytes, start + 17)
-      if phase % 4 == 3 then phase = phase - 1 end
-      result[#result + 1] = bytes:sub(start + 1, start + 16) .. word(phase)
-        .. bytes:sub(start + 21, start + huntWords15 * 4) .. word(0) .. word(0)
+    local function sized(size) return #bytes == size or #bytes == size + 64 end
+    if bytes:sub(1, #header15) == header15 then
+      if not sized(size16 - players * 2 * 4) then return bytes end
+      -- The hunt records come before the hunt census, the patrol routes and the ally records.
+      local records = #bytes - (hunts.wordCount - players * 2 + allies.wordCount) * 4 - routeBytes16
+      local result = {header16, bytes:sub(#header15 + 1, records)}
+      for player = 0, players - 1 do
+        local start = records + player * huntWords15 * 4
+        local phase = number(bytes, start + 17)
+        if phase % 4 == 3 then phase = phase - 1 end
+        result[#result + 1] = bytes:sub(start + 1, start + 16) .. word(phase)
+          .. bytes:sub(start + 21, start + huntWords15 * 4) .. word(0) .. word(0)
+      end
+      result[#result + 1] = bytes:sub(records + players * huntWords15 * 4 + 1)
+      bytes = table.concat(result)
     end
-    result[#result + 1] = bytes:sub(records + players * huntWords15 * 4 + 1)
+    if bytes:sub(1, #header16) ~= header16 or not sized(size16) then return bytes end
+    -- The patrol routes come before the ally records.
+    local records = #bytes - allies.wordCount * 4 - routeBytes16
+    local result = {header, bytes:sub(#header16 + 1, records)}
+    for route = 0, players * routes16 - 1 do
+      if route % routes16 == 0 then result[#result + 1] = string.rep('\0', native.patrolRouteSize) end
+      local start = records + route * routeWords16 * 4
+      result[#result + 1] = bytes:sub(start + 1, start + 28) .. word(0) .. word(0)
+        .. bytes:sub(start + 33, start + 36)
+    end
+    result[#result + 1] = bytes:sub(records + routeBytes16 + 1)
     return table.concat(result)
   end
   local function validate(bytes)

@@ -1,8 +1,8 @@
 local M = {}
 
--- Patrol route records (src/patrols.cpp): 9 players x 9 routes x 9 words:
--- uid, target, point, step, x, y, tick, distance, stalls.
-local players, routes, words = 9, 9, 9
+-- Patrol route records (src/patrols.cpp): 9 players x 10 routes x 10 words:
+-- uid, target, point, step, x, y, tick, leaderX, leaderY, stalls.
+local players, routes, words = 9, 10, 10
 
 function M.new(native)
   assert(native.patrolRouteSize == words * 4, 'AIC Tactics: incompatible patrol route ABI')
@@ -23,7 +23,8 @@ function M.new(native)
         range(values[start + 4], 0, 399)
         range(values[start + 5], 0, 399)
         range(values[start + 7], 0, 399)
-        range(values[start + 8], 0, 2)
+        range(values[start + 8], 0, 399)
+        range(values[start + 9], 0, 2)
       end
     end
     return values

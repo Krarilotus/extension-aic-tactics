@@ -41,7 +41,8 @@ extern int siegeScreenForwardFallback;
 extern int siegeScreenExtraGroupsFallback;
 
 // Ring route of one patrol group, saved so a reload continues the same route.
-// Entry 0 of a player is native slot 16, entry 1 + i the detached group record i.
+// Entry 0 of a player is native slot 15, entry 1 native slot 16, entry 2 + i
+// the detached group record i.
 struct PatrolRoute {
     unsigned int uid;   // tribe UID the route belongs to; 0 = none
     int target;         // player whose keep the route circles
@@ -50,17 +51,19 @@ struct PatrolRoute {
     int x;              // issued route point; 0 = none yet
     int y;
     unsigned int tick;  // last progress, order or native hand-over
-    int distance;       // leader's best distance to the route point
+    int leaderX;        // leader's tile at the last check
+    int leaderY;
     int stalls;         // 0 on route, 1 alternate taken, 2 native search until tick + PatrolStepTicks
 };
-const int PatrolRoutesPerPlayer = 1 + DetachedGroupsPerPlayer;
+const int PatrolRoutesPerPlayer = 2 + DetachedGroupsPerPlayer;
 extern PatrolRoute patrolRoutes[9][PatrolRoutesPerPlayer];
 
 // Replaces the three native calls to the attack patrol dispatcher inside the
 // AI state update. Runs the unchanged native dispatcher for slot 15 first,
-// then splits and orders the other patrol groups when that is on for the
-// character. Decisions use saved native records, the saved detached group
-// records and the saved route records only.
+// except with Routes, where slot 15 follows its own route. Then splits and
+// orders the other patrol groups when that is on for the character. Decisions
+// use saved native records, the saved detached group records and the saved
+// route records only.
 void __fastcall dispatchAttackPatrols(void* aic, void*, int player);
 // Hands detached patrol groups back to the native slots once the attack has
 // left states 3-5. Called at the start of every AI attack update.
