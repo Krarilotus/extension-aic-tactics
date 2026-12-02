@@ -7,7 +7,10 @@ namespace SHC141 {
 const int TribeCapacity = 1250;
 unsigned int tribeAddress(int tribe);
 unsigned int unitAddress(int unit);
-// A wall, tower or gatehouse tile of `player`: logic flag 0x100 and the wall
+// A native building record: buildings + 0x14 + id * 0x32C. Life 2 = standing.
+unsigned int buildingAddress(int building);
+const unsigned int BuildingLife = 0xD0, BuildingType = 0xD2, BuildingOwner = 0xD6;
+// A wall or gatehouse tile of `player` (towers lack the flag): logic flag 0x100 and the wall
 // owner byte (& 7) + 1. `searching` also excludes tiles with logic flag 0x2,
 // which are not attacked as walls.
 bool wallOf(int tile, int player, bool searching);

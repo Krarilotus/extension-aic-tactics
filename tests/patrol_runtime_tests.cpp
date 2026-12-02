@@ -24,6 +24,7 @@ unsigned char layers[9 * 80400];
 unsigned char layerIndex[9 * 0x177BC];
 int logic[80400];
 unsigned char wallOwner[80400];
+unsigned char tileMap[0x2029B0 + 80400 * 2];
 int rows[400 * 3];
 unsigned int tick = 1000;
 void* const AIC = reinterpret_cast<void*>(0x1234);
@@ -219,6 +220,7 @@ void setup(unsigned int stride, unsigned int stance, int orders, int formation, 
     nativeBindings.distanceLayerIndex = reinterpret_cast<unsigned int>(layerIndex);
     nativeBindings.tileLogic = reinterpret_cast<unsigned int>(logic);
     nativeBindings.tileWallOwner = reinterpret_cast<unsigned int>(wallOwner);
+    nativeBindings.siegeTileMap = reinterpret_cast<unsigned int>(tileMap);
     nativeBindings.tribeRallyPoints = rallyPoints;
     nativeBindings.tribeRallyCount = rallyCount;
     for (int row = 0; row < 400; ++row) rows[row * 3] = row * 200;
@@ -256,7 +258,8 @@ TilePoint ring(int direction)
     keep.y = 100;
     for (int step = 1; step < 180; ++step) {
         const TilePoint point = patrolRingStep(keep, direction, step);
-        const int value = layers[3 * 80400 + tileOf(point.x, point.y)] - 1;
+        // Walking distance from the castle area, the keep tile.
+        const int value = (point.x > 100 ? point.x - 100 : 100 - point.x) + (point.y > 100 ? point.y - 100 : 100 - point.y);
         if (value >= 12 && value <= 18) return point;
     }
     assert(false);
@@ -485,8 +488,9 @@ void routes(unsigned int stride, unsigned int stance)
     dispatchAttackPatrols(AIC, 0, 1);
     point = ring(3);
     assert(moveCalls == 3 && moveX == point.x && moveY == point.y && patrolRoutes[1][1].point == 3);
-    // A rejected next point takes the alternate after it.
-    leaderAt(6, point.x, point.y);
+    // A rejected next point takes the alternate after it. The leader stands
+    // three tiles off the point, more than PatrolArrived from the alternate.
+    leaderAt(6, point.x - 3, point.y + 3);
     blockedTile = tileOf(ring(2).x, ring(2).y);
     dispatchAttackPatrols(AIC, 0, 1);
     point = ring(1);

@@ -61,7 +61,6 @@ int breachNoted[9];
 
 unsigned int playerAddress(int player) { return nativeBindings.players + player * PlayerStride; }
 int field(int player, unsigned int offset) { return at<int>(playerAddress(player) + offset); }
-unsigned int buildingAddress(int building) { return nativeBindings.buildings + 0x14 + building * 0x32C; }
 
 // Marks the tribes of the player's army slots as the player's, from the game's records.
 void markOwners(int player)

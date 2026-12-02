@@ -10,6 +10,7 @@ DetachedGroup detachedGroups[9][DetachedGroupsPerPlayer];
 
 unsigned int tribeAddress(int tribe) { return nativeBindings.tribes + tribe * nativeBindings.tribeStride; }
 unsigned int unitAddress(int unit) { return nativeBindings.unitRecords + unit * 0x490; }
+unsigned int buildingAddress(int building) { return nativeBindings.buildings + 0x14 + building * 0x32C; }
 
 namespace {
 template<class T> T& at(unsigned int address) { return *reinterpret_cast<T*>(address); }

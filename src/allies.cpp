@@ -31,8 +31,7 @@ const unsigned int ToAcquire = 0x2A70, StrengthState = 0x2B74, Phase = 0x2BA4, A
 const unsigned int AttackTroops = 0x30F0, StrengthFeeling = 0x30F4, Nervous = 0x3820;
 const unsigned int HelpRequest = 0x384C, RequestDelay = 0x3898, WaveExtra = 0x38A0, HelpAsker = 0x38E4;
 const int RequestHelp = 2, WeakFeeling = 1;
-// Native building fields (record = buildings + 0x14 + id * 0x32C).
-const unsigned int BuildingStride = 0x32C, BuildingLife = 0xD0, BuildingType = 0xD2, BuildingOwner = 0xD6;
+// Further native building fields (buildingAddress).
 const unsigned int BuildingX = 0xEE, BuildingY = 0xF0, BuildingSize = 0xF8, GateLink = 0x2A2, GateState = 0x2A3;
 const int GateClosed = 2, GateOpening = 0xB;
 // Tiles beyond a gatehouse's edge that count as at its door.
@@ -474,7 +473,6 @@ bool move(void* aic, int tribe, int x, int y)
     return reachable(aic, tribe, point) && moveGroup(tribe, x, y);
 }
 
-unsigned int buildingAddress(int building) { return nativeBindings.buildings + 0x14 + building * BuildingStride; }
 bool building(int id) { return id > 0 && id < static_cast<int>(nativeBindings.buildingCapacity); }
 bool gatehouse(unsigned int record)
 {

@@ -349,7 +349,7 @@
       "type": "integer",
       "minimum": 4,
       "maximum": 100,
-      "description": "Walking distance in tiles of the ring that Routes patrols follow from the target castle's outer walls, towers and gatehouses (from the castle area in a direction without them). Absent uses the module setting (default 12)."
+      "description": "Walking distance in tiles of the ring that Routes patrols follow from the target castle's walls, towers and gatehouses (from its castle area when it has none). Absent uses the module setting (default 12)."
     },
     "AICTactics_SiegeTowerCrew": {
       "type": "boolean",

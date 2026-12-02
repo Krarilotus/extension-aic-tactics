@@ -49,7 +49,14 @@ const int FightRange = 0x60;
 const unsigned int PatrolStepTicks = 1600;
 const int PatrolArrived = 5;
 const int PatrolRingSlack = 6;
-const int PatrolRayLength = 180;
+// Tile map building layer (OpenSHC Map/TileMapState.hpp), as siege.cpp reads it.
+const unsigned int BuildingLayer = 0x2029B0;
+// Logic flags the native distance fill does not walk on from: sea, border,
+// border edge, river (OpenSHC Logic1).
+const int NoWalkFlags = 0x100031;
+// Lookout tower, perimeter and defence turret, square and round tower (OpenSHC BuildingType).
+const int FirstTowerType = 74;
+const int LastTowerType = 78;
 // Fixed work per AI update across every non-native patrol group.
 const int PatrolPathBudget = 6;
 const int PatrolOrderBudget = 3;
@@ -218,41 +225,141 @@ unsigned int distanceLayer(int player)
     return index >= 0 && index <= 8 ? nativeBindings.distanceLayers + index * TileCapacity : 0;
 }
 
-// The first playable tile outward along a ring direction, past the target's
-// outermost wall, tower or gatehouse on that ray, whose walking distance from
-// that defence lies within the ring. The AI's distance layer (as the native
-// patrol search reads it) counts tiles walked from the target's castle area
-// (value 1), which reaches the walls only when they close it. Past a defence
-// the distance is the larger of the layer's rise from the first tile outside
-// and the straight distance; on a ray without defences it is the layer value - 1.
-bool ringPoint(unsigned int layer, int target, TilePoint keep, int direction, int radius, TilePoint& out)
+bool onMap(TilePoint point) { return point.x >= 0 && point.x < 400 && point.y >= 0 && point.y < 400; }
+
+int tileAt(int x, int y)
 {
-    int outer = 0;
-    TilePoint defence = keep;
-    for (int step = 1; step <= PatrolRayLength; ++step) {
-        const TilePoint point = patrolRingStep(keep, direction, step);
-        const int tile = stationTile(point);
-        if (tile && wallOf(tile, target, false)) {
-            outer = step;
-            defence = point;
+    TilePoint point;
+    point.x = x;
+    point.y = y;
+    return stationTile(point);
+}
+
+// A standing lookout, turret or tower of `player` on the tile.
+bool towerOf(int tile, int player)
+{
+    const int id = at<unsigned short>(nativeBindings.siegeTileMap + BuildingLayer + tile * 2);
+    if (id <= 0 || id >= static_cast<int>(nativeBindings.buildingCapacity)) return false;
+    const unsigned int record = buildingAddress(id);
+    const int type = at<short>(record + BuildingType);
+    return at<short>(record + BuildingLife) == 2 && at<short>(record + BuildingOwner) == player
+        && type >= FirstTowerType && type <= LastTowerType;
+}
+
+bool defenceOf(int tile, int player) { return wallOf(tile, player, false) || towerOf(tile, player); }
+
+// Walking distance from one target castle's defences, kept until the target,
+// its keep or its defences change. distance[tile] is the distance + 1 up to
+// `bound`, else 0. start[direction] is the ray step from the keep past which
+// ring points lie: the outermost defence on the ray, else the outermost tile
+// of the castle area (the native distance layer's value 1), else 0.
+struct DefenceField {
+    int target;
+    int keepX;
+    int keepY;
+    int bound;
+    int defences;
+    unsigned int signature;
+    unsigned int checked;
+    int start[PatrolRingDirections];
+    unsigned char distance[TileCapacity];
+};
+DefenceField defenceFields[9];
+int fieldQueue[TileCapacity];
+
+// Every defence tile of the target into fieldQueue (as y * 400 + x); returns their count.
+int defenceTiles(int target, unsigned int& signature)
+{
+    int count = 0;
+    signature = 0;
+    for (int y = 1; y < 399; ++y)
+        for (int x = 1; x < 399; ++x) {
+            const int tile = tileAt(x, y);
+            if (!tile || !defenceOf(tile, target)) continue;
+            fieldQueue[count++] = y * 400 + x;
+            signature = signature * 31 + static_cast<unsigned int>(tile);
+        }
+    return count;
+}
+
+// The native distance fill's walk: the four neighbours along x and y, on from
+// every tile without NoWalkFlags; the seeds in fieldQueue[0, count) always.
+void fillDistance(DefenceField& field, int count)
+{
+    std::memset(field.distance, 0, sizeof(field.distance));
+    for (int index = 0; index < count; ++index)
+        field.distance[tileAt(fieldQueue[index] % 400, fieldQueue[index] / 400)] = 1;
+    static const int sides[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (int head = 0; head < count; ++head) {
+        const int x = fieldQueue[head] % 400, y = fieldQueue[head] / 400;
+        const int tile = tileAt(x, y);
+        const int value = field.distance[tile];
+        if (value > field.bound) continue;
+        if (value > 1 && (at<int>(nativeBindings.tileLogic + tile * 4) & NoWalkFlags)) continue;
+        for (int side = 0; side < 4; ++side) {
+            const int next = tileAt(x + sides[side][0], y + sides[side][1]);
+            if (!next || field.distance[next]) continue;
+            field.distance[next] = static_cast<unsigned char>(value + 1);
+            fieldQueue[count++] = (y + sides[side][1]) * 400 + x + sides[side][0];
         }
     }
-    int base = outer ? -1 : 1;
-    for (int step = outer + 1; step <= PatrolRayLength; ++step) {
+}
+
+// The target's field for walking distances up to `bound`. Its defences are
+// compared again once every PatrolStepTicks.
+const DefenceField& defenceField(int target, TilePoint keep, unsigned int layer, int bound)
+{
+    DefenceField& field = defenceFields[target];
+    const unsigned int now = tick();
+    const bool kept = field.target == target && field.keepX == keep.x && field.keepY == keep.y
+        && field.bound >= bound;
+    if (kept && now >= field.checked && now - field.checked < PatrolStepTicks) return field;
+    unsigned int signature;
+    int count = defenceTiles(target, signature);
+    field.checked = now;
+    if (kept && count == field.defences && signature == field.signature) return field;
+    field.target = target;
+    field.keepX = keep.x;
+    field.keepY = keep.y;
+    field.bound = bound;
+    field.defences = count;
+    field.signature = signature;
+    for (int direction = 0; direction < PatrolRingDirections; ++direction) {
+        int outer = 0, area = 0;
+        for (int step = 1;; ++step) {
+            const TilePoint ray = patrolRingStep(keep, direction, step);
+            if (!onMap(ray)) break;
+            const int tile = stationTile(ray);
+            if (!tile) continue;
+            if (count && defenceOf(tile, target)) outer = step;
+            if (at<unsigned char>(layer + tile) == 1) area = step;
+        }
+        field.start[direction] = outer ? outer : area;
+    }
+    if (!count)
+        for (int y = 1; y < 399; ++y)
+            for (int x = 1; x < 399; ++x) {
+                const int tile = tileAt(x, y);
+                if (tile && at<unsigned char>(layer + tile) == 1) fieldQueue[count++] = y * 400 + x;
+            }
+    fillDistance(field, count);
+    return field;
+}
+
+// The first playable tile outward along a ring direction, past the field's
+// start, whose walking distance from the target's defences lies within the ring.
+bool ringPoint(const DefenceField& field, TilePoint keep, int direction, int radius, TilePoint& out)
+{
+    for (int step = field.start[direction] + 1;; ++step) {
         const TilePoint point = patrolRingStep(keep, direction, step);
-        if (point.x < 0 || point.x >= 400 || point.y < 0 || point.y >= 400) return false;
+        if (!onMap(point)) return false;
         const int tile = stationTile(point);
-        const int value = tile ? at<unsigned char>(layer + tile) : 0;
-        if (!value) continue;
-        const int straight = outer ? patrolDistance(point, defence) : 0;
-        if (base < 0) base = value - straight;
-        const int distance = value - base > straight ? value - base : straight;
-        if (distance >= radius && distance <= radius + PatrolRingSlack) {
+        const int value = tile ? field.distance[tile] - 1 : -1;
+        if (value >= radius && value <= radius + PatrolRingSlack) {
             out = point;
             return true;
         }
     }
-    return false;
 }
 
 int routeDirection(int kind, int front, int point)
@@ -351,6 +458,7 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         route.x = route.y = 0;
     }
     const int radius = setting(patrolRadius, ai, patrolRadiusFallback);
+    const DefenceField& field = defenceField(target, keep, layer, radius + PatrolRingSlack);
     int point = route.point, step = route.step, tried = 0;
     // Directions without a ring point (terrain) are passed over, up to one full
     // ring. Each direction is tried once; the point just left is not tried again.
@@ -359,7 +467,7 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         const int direction = routeDirection(kind, front, point);
         const bool fresh = !(visited & (1U << direction));
         visited |= 1U << direction;
-        if (fresh && ringPoint(layer, target, keep, direction, radius, station)) {
+        if (fresh && ringPoint(field, keep, direction, radius, station)) {
             ++tried;
             const Attempt attempt = tryStation(aic, group.tribe, station, budget);
             if (attempt == OutOfBudget) {
