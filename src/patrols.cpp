@@ -307,6 +307,7 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         route.x = route.y = 0;
         nearestRoutePoint(kind, front, keep, group.leader, route);
     }
+    unsigned int visited = 0;
     if (route.x) {
         TilePoint point;
         point.x = route.x;
@@ -325,15 +326,20 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
             nativeDestination(group.tribe);
             return;
         }
+        visited = 1U << routeDirection(kind, front, route.point);
         nextRoutePoint(kind, route.point, route.step);
         route.x = route.y = 0;
     }
     const int radius = setting(patrolRadius, ai, patrolRadiusFallback);
     int point = route.point, step = route.step, tried = 0;
-    // Directions without a ring point (terrain) are passed over, up to one full ring.
+    // Directions without a ring point (terrain) are passed over, up to one full
+    // ring. Each direction is tried once; the point just left is not tried again.
     for (int walked = 0; walked < PatrolRingDirections && tried < 2; ++walked) {
         TilePoint station;
-        if (ringPoint(layer, keep, routeDirection(kind, front, point), radius, station)) {
+        const int direction = routeDirection(kind, front, point);
+        const bool fresh = !(visited & (1U << direction));
+        visited |= 1U << direction;
+        if (fresh && ringPoint(layer, keep, direction, radius, station)) {
             ++tried;
             const Attempt attempt = tryStation(aic, group.tribe, station, budget);
             if (attempt == OutOfBudget) return;

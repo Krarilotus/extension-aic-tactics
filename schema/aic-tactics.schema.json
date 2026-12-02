@@ -316,7 +316,7 @@
         "Native",
         "AllGroups"
       ],
-      "description": "AllGroups also sends the second native attack patrol group (AttUnitPatrolGroupsCount 2) into assaults; Native orders only the first. Absent uses the module setting (default Native)."
+      "description": "AllGroups orders the patrol groups at the native patrol order during assaults: every group with PatrolFormation Routes, also a single one (AttUnitPatrolGroupsCount 1), else every group after the first. Native keeps the game's single-group order. Absent uses the module setting (default Native)."
     },
     "AICTactics_PatrolFormation": {
       "enum": [
