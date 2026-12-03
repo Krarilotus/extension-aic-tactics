@@ -814,7 +814,8 @@ handled:
   optional('AttackPatrols', 'attack patrol orders', plus(patrol, 'Tiles'), 'Combat')
   optional('SiegeScreen', 'siege escorts', patrol)
   optional('LordHunt', 'lord hunt', plus(combat, 'Siege', 'Hunt', 'GroupMove'), 'Combat')
-  optional('AllyRelief', 'ally relief', {'AICLayout', 'Layout', 'Army', 'Groups', 'Market', 'Siege', 'Allies', 'GroupMove'},
+  optional('AllyRelief', 'ally relief', {'AICLayout', 'Layout', 'Army', 'Groups', 'Market', 'Siege', 'Allies', 'GroupMove',
+    'Tiles'},
     'Combat')
   optional('AllyGoods', 'ally goods', {'AICLayout', 'Layout', 'Market', 'Allies'}, 'Combat', 'Raids')
   optional('AllyGates', 'relief gate opening', {'Layout', 'Gate'}, 'AllyRelief')
