@@ -242,9 +242,11 @@ bool targetPolicyActive(int player)
         || config->combat.targeting.commitment != DefaultCommitment);
 }
 
+// A commitment counts only while the target policy is on; a save can restore
+// one for an AI whose policy is now off.
 bool committedAttackActive(int player)
 {
-    return player >= 1 && player <= 8 && targetStates[player].attackActive != 0;
+    return player >= 1 && player <= 8 && targetStates[player].attackActive != 0 && targetPolicyActive(player);
 }
 
 bool readTargetContext(int player, TargetContext& context)
@@ -314,7 +316,13 @@ int __fastcall observedFireDamage(void* units, void*, int victim, int owner, int
 int __cdecl commitOpponent(int player)
 {
     if (!offensiveActionsAllowed(player)) return 0;
-    if (!targetPolicyActive(player)) { noteArmyLaunch(player); return 1; }
+    if (!targetPolicyActive(player)) {
+        // A commitment restored from a save ends with the native choice.
+        std::memset(&targetStates[player], 0, sizeof(TargetState));
+        targetLifecycle[player] = 0;
+        noteArmyLaunch(player);
+        return 1;
+    }
     TargetContext context;
     if (!readTargetContext(player, context)) return 0;
     const CharacterConfiguration* config = configuration(player);

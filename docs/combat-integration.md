@@ -175,15 +175,18 @@ configuration, census snapshots, incidents, commitments,
 reserve/raid identities and scheduler cursors. All payload fields validate before
 state writes.
 
-A save made with other AIC settings loads. A player whose AI has its saved
-settings (its compiled configuration, native AIC values and siege choices, and
-the settings for all AIs) keeps every record. For a player whose settings changed,
-the attack target commitment and the siege harassment plan start again, and the
-reserve becomes a returning reserve: its groups join the native attack groups
-through the handover below, also when the AI no longer uses `DuringAttack`.
-Detached groups, lord hunts, patrol routes, raids, ally help, incidents and census
-snapshots stay for every player; their owners apply the current settings at the
-next decision. The UCP log names the changed players.
+A save made with other AIC settings loads, and every player keeps every record;
+the current settings apply from each record's next decision. A reserve stays the
+next-wave reserve while its AI uses `DuringAttack`; otherwise it becomes a
+returning reserve whose groups join the native attack groups through the handover
+below. An attack target commitment holds for the attack under way, and the next
+target choice follows the current policy; with the target policy now off it ends
+at the next native launch. A siege harassment plan is checked against the live
+target and lord at its next decision and uses the current minimum and maximum.
+A record that fails its check is left out with a WARNING in the UCP log naming
+it; an unreadable reserve record still hands its groups back. Detached groups,
+lord hunts, patrol routes and ally help are checked together, as they refer to
+each other.
 
 Map Extensions 1.1.0 adds required-provider admission and read-only
 capture; the dependent recorder change carries those entries through its existing

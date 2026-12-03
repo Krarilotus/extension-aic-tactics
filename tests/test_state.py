@@ -123,12 +123,14 @@ def test_larger_force_policy_is_part_of_saved_identity():
     ''')
 
 
-def test_bad_payload_does_not_write_and_changed_settings_reset_only_their_players():
+def test_bad_payload_does_not_write_and_changed_settings_keep_every_player():
     state().execute('''
-      -- Player 1 plays AI 4 and player 2 AI 9; both have a deployed reserve
-      -- group and an attack target.
+      -- Player 1 plays AI 4 and player 2 AI 9; both prepare during attacks and
+      -- have a deployed reserve group, an attack target and a siege plan.
       memory[native.game.players+0x2300+0x39F4]=5
       memory[native.game.players+0x2300+2*0x39F4]=10
+      memory[native.configuration+4*352+316]=1
+      memory[native.configuration+9*352+316]=1
       for player=1,2 do
         memory[native.reserves+player*196]=1
         memory[native.reserves+player*196+20]=40+player
@@ -144,29 +146,29 @@ def test_bad_payload_does_not_write_and_changed_settings_reset_only_their_player
       assert(not pcall(state.restore,bad) and writes==0)
       local function kept(player)
         return memory[native.reserves+player*196]==1 and memory[native.reserves+player*196+4]==0
+          and memory[native.reserves+player*196+20]==40+player
           and memory[native.targetStates+player*12]==3 and memory[native.targetLifecycle+player*4]==1
           and memory[native.siegeHarassPlans+player*36]==3
       end
-      local function handedBack(player)
-        return memory[native.reserves+player*196]==0 and memory[native.reserves+player*196+4]==1
-          and memory[native.reserves+player*196+20]==40+player
-          and memory[native.targetStates+player*12]==0 and memory[native.targetLifecycle+player*4]==0
-          and memory[native.siegeHarassPlans+player*36]==0
-      end
-      -- Changed settings or AIC values of AI 4 reset only player 1.
+      -- Changed settings or AIC values of AI 4, or a changed setting for all
+      -- AIs, keep every player's records.
       for _,change in ipairs({{native.configuration+4*352+280,0},{native.configuration+4*352+284,800},
-          {0x23FC8E8+676+3*676+0x184,24},{native.siegeHarassPolicy+4*4,1}}) do
+          {0x23FC8E8+676+3*676+0x184,24},{native.siegeHarassPolicy+4*4,1},{0x4D34B1,800}}) do
         local saved=memory[change[1]]
         memory[change[1]]=change[2]
-        assert(#state.restore(bytes)==1 and handedBack(1) and kept(2))
+        state.restore(bytes)
+        assert(kept(1) and kept(2))
         memory[change[1]]=saved
       end
-      -- A changed setting for all AIs resets every player.
-      memory[0x4D34B1]=800
-      assert(#state.restore(bytes)==8 and handedBack(1) and handedBack(2))
-      memory[0x4D34B1]=0
-      assert(#require('state').new(native,false,version).restore(bytes)==8)
-      assert(#state.restore(bytes)==0 and kept(1) and kept(2))
+      require('state').new(native,false,version).restore(bytes)
+      assert(kept(1) and kept(2))
+      -- AI 4 no longer prepares during attacks: only its reserve is handed
+      -- back to the native attack groups.
+      memory[native.configuration+4*352+316]=0
+      state.restore(bytes)
+      assert(memory[native.reserves+196]==0 and memory[native.reserves+196+4]==1
+        and memory[native.reserves+196+20]==41)
+      assert(memory[native.targetStates+12]==3 and memory[native.siegeHarassPlans+36]==3 and kept(2))
     ''')
 
 
@@ -274,6 +276,23 @@ def test_invalid_late_state_rejected_before_any_write():
       local captured
       state.callbacks:capture({put=function(_,_,data)captured=data end})
       assert(captured==bytes and writes==0)
+      -- On load an unreadable record alone is left out with a WARNING; an
+      -- unreadable reserve record hands its groups back.
+      local warnings={}
+      WARNING=2
+      log=function(level,text) if level==WARNING then warnings[#warnings+1]=text end end
+      memory[native.reserves+196+20]=41
+      memory[native.reserves+196]=1
+      memory[native.incidents+2632]=1
+      memory[native.reserves+196+12]=22
+      local invalid=state.capture()
+      state.callbacks:initialize({kind='map'})
+      local reader={exists=function()return true end,get=function()return invalid end}
+      state.callbacks:deserialize(reader)
+      assert(#warnings==1 and warnings[1]:find('invalid saved reserve state; its groups rejoin the attack groups',1,true))
+      assert(memory[native.reserves+196]==0 and memory[native.reserves+196+4]==1
+        and memory[native.reserves+196+12]==0 and memory[native.reserves+196+20]==41)
+      assert(memory[native.incidents+2632]==1)
     ''')
 
 

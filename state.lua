@@ -112,52 +112,24 @@ function M.new(native, legacyInterval, version)
     end
     return false
   end
-  -- The saved identity in order: a word for all AIs, or {address, bytes} of
-  -- one entry for each of the AIs 1 to 16.
-  local function identityParts()
-    local interval, target = legacyIdentity()
-    return {word(interval), word(core.readInteger(native.game.initialDefenseTicks)), word(target),
-      word(core.readInteger(native.safePlacementFallback)),
-      word(core.readInteger(native.engineerRoleFallback)),
-      word(core.readInteger(native.siegePaymentFallback)), {native.siegePaymentPolicy + 4, 4},
-      word(core.readInteger(native.siegeHarassFallback)),
-      word(core.readInteger(native.siegeHarassMinimumFallback)),
-      {native.siegeHarassPolicy + 4, 4}, {native.siegeHarassMinimum + 4, 4},
-      word(core.readInteger(native.largeSiegeFallback)),
-      word(core.readInteger(native.siegeForceMaximumFallback)),
-      {native.largeSiegePolicy + 4, 4}, {native.siegeForceMaximum + 4, 4},
-      {native.configuration + 352, configurationBytes / 16}, {native.game.aicRecords, aicBytes / 16}}
-  end
   local function identity()
-    local result = {header}
-    for _, part in ipairs(identityParts()) do
-      result[#result + 1] = type(part) == 'string' and part or core.readString(part[1], 16 * part[2])
-    end
-    return table.concat(result)
-  end
-  -- Which players' saved records were made with their current settings: the
-  -- words for all AIs, and for an AI player its own entries, are unchanged.
-  local function compatiblePlayers(bytes)
-    local shared, ais, offset = true, {}, #header
-    for _, part in ipairs(identityParts()) do
-      if type(part) == 'string' then
-        shared = shared and bytes:sub(offset + 1, offset + 4) == part
-        offset = offset + 4
-      else
-        for ai = 1, 16 do
-          local start = offset + (ai - 1) * part[2]
-          ais[ai] = ais[ai] ~= false
-            and bytes:sub(start + 1, start + part[2]) == core.readString(part[1] + (ai - 1) * part[2], part[2])
-        end
-        offset = offset + 16 * part[2]
-      end
-    end
-    local result = {}
-    for player = 1, 8 do
-      local ai = army.character(player) - 1
-      result[player] = shared and (ai < 1 or ai > 16 or ais[ai])
-    end
-    return result
+    local interval, target = legacyIdentity()
+    return header .. word(interval) .. word(core.readInteger(native.game.initialDefenseTicks))
+      .. word(target)
+      .. word(core.readInteger(native.safePlacementFallback))
+      .. word(core.readInteger(native.engineerRoleFallback))
+      .. word(core.readInteger(native.siegePaymentFallback))
+      .. core.readString(native.siegePaymentPolicy + 4, 16 * 4)
+      .. word(core.readInteger(native.siegeHarassFallback))
+      .. word(core.readInteger(native.siegeHarassMinimumFallback))
+      .. core.readString(native.siegeHarassPolicy + 4, 16 * 4)
+      .. core.readString(native.siegeHarassMinimum + 4, 16 * 4)
+      .. word(core.readInteger(native.largeSiegeFallback))
+      .. word(core.readInteger(native.siegeForceMaximumFallback))
+      .. core.readString(native.largeSiegePolicy + 4, 16 * 4)
+      .. core.readString(native.siegeForceMaximum + 4, 16 * 4)
+      .. core.readString(native.configuration + 352, configurationBytes)
+      .. core.readString(native.game.aicRecords, aicBytes)
   end
   -- Multiplayer peers must also agree on settings that keep no saved state.
   -- Those settings stay out of save admission: a save reloads with changed
@@ -249,114 +221,112 @@ function M.new(native, legacyInterval, version)
     result[#result + 1] = bytes:sub(records + routeBytes16 + 1)
     return table.concat(result)
   end
-  local function validate(bytes)
+  -- Reads the saved records. An unknown format is an error. A record that
+  -- fails its check is left out and listed in `problems` with its error and
+  -- what happens instead. Detached groups, lord hunts, patrol routes and ally
+  -- help refer to each other and are checked together.
+  local function read(bytes)
     assert(type(bytes) == 'string', 'AIC Tactics: missing saved recruitment state')
-    local expected = identity()
     local size = payloadSize()
     bytes = upgrade(bytes)
     -- Earlier saves carry a 64-character package fingerprint after the header.
     if #bytes == size + 64 and bytes:sub(#header + 1, #header + 64):match('^%x+$') then bytes = bytes:sub(1, #header) .. bytes:sub(#header + 65) end
     assert(#bytes == size and bytes:sub(1, #header) == header, 'AIC Tactics: unknown saved policy state format')
-    local offset = #expected + 1
-    local tick, valid = number(bytes, offset), number(bytes, offset + 4)
-    assert(valid <= 1, 'AIC Tactics: invalid saved defense census')
-    local counts, total = {}, 0
-    for index = 0, censusWords - 1 do
-      local count = number(bytes, offset + 8 + index * 4)
-      assert(count <= native.game.unitCapacity and (index >= 80 and index % 80 ~= 0 or count == 0),
-        'AIC Tactics: invalid saved defender count')
-      counts[index + 1], total = count, total + count
+    local position = #identity() + 1
+    local function words(count)
+      local values = {}
+      for index = 0, count - 1 do values[index + 1] = number(bytes, position + index * 4) end
+      position = position + count * 4
+      return values
     end
-    assert(total <= native.game.unitCapacity, 'AIC Tactics: saved defender count exceeds the native pool')
-    local combatValues = {}
-    for index = 0, combat.wordCount - 1 do
-      combatValues[index + 1] = number(bytes, offset + 8 + (censusWords + index) * 4)
+    local records, problems = {}, {}
+    for _, block in ipairs({{'census', 2 + censusWords}, {'combat', combat.wordCount}, {'army', army.wordCount},
+        {'raids', raids.wordCount}, {'plans', harassWords}, {'groups', groups.wordCount},
+        {'hunts', hunts.wordCount}, {'routes', routes.wordCount}, {'allies', allies.wordCount}}) do
+      records[block[1]] = words(block[2])
     end
-    combat.validate(combatValues)
-    local armyValues = {}
-    for index = 0, army.wordCount - 1 do
-      armyValues[index + 1] = number(bytes, offset + 8 + (censusWords + combat.wordCount + index) * 4)
+    local reserves = records.army
+    local function check(names, test, outcome)
+      local ok, err = pcall(test)
+      if ok then return end
+      for _, name in ipairs(names) do records[name] = nil end
+      problems[#problems + 1] = {tostring(err), outcome or '; that state starts empty'}
     end
-    army.validate(armyValues)
-    local raidValues = {}
-    for index = 0, raids.wordCount - 1 do
-      raidValues[index + 1] = number(bytes, offset + 8 + (censusWords + combat.wordCount + army.wordCount + index) * 4)
-    end
-    raids.validate(raidValues)
-    local planValues = {}
-    local planOffset = offset + 8 + (censusWords + combat.wordCount + army.wordCount + raids.wordCount) * 4
-    for index = 0, harassWords - 1 do
-      planValues[index + 1] = number(bytes, planOffset + index * 4)
-    end
-    for player = 0, 8 do
-      local start = player * 9 + 1
-      -- Phases 0 and 1 start a new plan. The last three words are unused.
-      assert(planValues[start] <= 8 and planValues[start + 4] <= 7 and planValues[start + 5] <= 3,
-        'AIC Tactics: invalid saved siege harassment plan')
-    end
-    local groupValues = {}
-    local groupOffset = planOffset + harassWords * 4
-    for index = 0, groups.wordCount - 1 do
-      groupValues[index + 1] = number(bytes, groupOffset + index * 4)
-    end
-    groups.validate(groupValues)
-    local huntValues = {}
-    local huntOffset = groupOffset + groups.wordCount * 4
-    for index = 0, hunts.wordCount - 1 do
-      huntValues[index + 1] = number(bytes, huntOffset + index * 4)
-    end
-    hunts.validate(huntValues, groupValues)
-    local routeValues = {}
-    local routeOffset = huntOffset + hunts.wordCount * 4
-    for index = 0, routes.wordCount - 1 do
-      routeValues[index + 1] = number(bytes, routeOffset + index * 4)
-    end
-    routes.validate(routeValues)
-    local allyValues = {}
-    local allyOffset = routeOffset + routes.wordCount * 4
-    for index = 0, allies.wordCount - 1 do
-      allyValues[index + 1] = number(bytes, allyOffset + index * 4)
-    end
-    allies.validate(allyValues)
-    return tick, valid, counts, combatValues, armyValues, raidValues, planValues, groupValues, huntValues,
-      routeValues, allyValues, compatiblePlayers(bytes)
-  end
-  -- Records of a player whose settings changed since the save: the attack
-  -- target commitment and the siege harassment plan start again, and the
-  -- reserve rejoins the native attack groups. Detached groups, lord hunts,
-  -- patrol routes, raids, ally help, incidents and census snapshots stay; their
-  -- owners check them against the live tribes and apply the current settings
-  -- at the next decision. Returns the changed players.
-  local function restore(bytes)
-    local tick, valid, counts, combatValues, armyValues, raidValues, planValues, groupValues, huntValues,
-      routeValues, allyValues, compatible =
-      validate(bytes)
-    local changed = {}
-    for player = 1, 8 do
-      if not compatible[player] then
-        changed[#changed + 1] = player
-        combat.forgetTarget(combatValues, player)
-        army.handBack(armyValues, player)
-        for index = player * 9 + 1, player * 9 + 9 do planValues[index] = 0 end
+    check({'census'}, function()
+      local census, total = records.census, 0
+      assert(census[2] <= 1, 'AIC Tactics: invalid saved defense census')
+      for index = 0, censusWords - 1 do
+        local count = census[index + 3]
+        assert(count <= native.game.unitCapacity and (index >= 80 and index % 80 ~= 0 or count == 0),
+          'AIC Tactics: invalid saved defender count')
+        total = total + count
       end
-    end
-    -- Validate the entire payload before writing any state.
+      assert(total <= native.game.unitCapacity, 'AIC Tactics: saved defender count exceeds the native pool')
+    end)
+    check({'combat'}, function() combat.validate(records.combat) end)
+    check({'army'}, function() army.validate(records.army) end, '; its groups rejoin the attack groups')
+    check({'raids'}, function() raids.validate(records.raids) end)
+    check({'plans'}, function()
+      for player = 0, 8 do
+        local start = player * 9 + 1
+        -- Phases 0 and 1 start a new plan. The last three words are unused.
+        assert(records.plans[start] <= 8 and records.plans[start + 4] <= 7 and records.plans[start + 5] <= 3,
+          'AIC Tactics: invalid saved siege harassment plan')
+      end
+    end)
+    check({'groups', 'hunts', 'routes', 'allies'}, function()
+      groups.validate(records.groups)
+      hunts.validate(records.hunts, records.groups)
+      routes.validate(records.routes)
+      allies.validate(records.allies)
+    end)
+    -- An unreadable reserve record still names its groups; they rejoin the
+    -- native attack groups.
+    if not records.army then records.army = army.salvage(reserves) end
+    return records, problems
+  end
+  local function validate(bytes)
+    local records, problems = read(bytes)
+    assert(#problems == 0, problems[1] and problems[1][1])
+    return records
+  end
+  -- Writes the records read from a save; a record left out starts empty.
+  -- Every player keeps its records with any current settings; their owners
+  -- apply the current settings at the next decision.
+  local function write(records)
     core.writeInteger(native.defenseCensusValid, 0)
-    for index, count in ipairs(counts) do core.writeInteger(native.defenseTypeCounts + (index - 1) * 4, count) end
-    core.writeInteger(native.defenseCensusTick, tick >= 2147483648 and tick - 4294967296 or tick)
-    core.writeInteger(native.defenseCensusValid, valid)
-    combat.restore(combatValues)
-    army.restore(armyValues)
-    raids.restore(raidValues)
-    groups.restore(groupValues)
-    hunts.restore(huntValues, groupValues)
-    routes.restore(routeValues)
-    allies.restore(allyValues)
-    for index, value in ipairs(planValues) do
+    local census = records.census
+    if census then
+      for index = 0, censusWords - 1 do core.writeInteger(native.defenseTypeCounts + index * 4, census[index + 3]) end
+      core.writeInteger(native.defenseCensusTick, census[1] >= 2147483648 and census[1] - 4294967296 or census[1])
+      core.writeInteger(native.defenseCensusValid, census[2])
+    else
+      core.setMemory(native.defenseTypeCounts, 0, censusWords * 4)
+      core.writeInteger(native.defenseCensusTick, 0)
+    end
+    if records.combat then combat.restore(records.combat) else combat.initialize() end
+    army.restore(records.army)
+    if records.raids then raids.restore(records.raids) else raids.initialize() end
+    if records.groups then
+      groups.restore(records.groups)
+      hunts.restore(records.hunts, records.groups)
+      routes.restore(records.routes)
+      allies.restore(records.allies)
+    else
+      groups.initialize()
+      hunts.initialize()
+      routes.initialize()
+      allies.initialize()
+    end
+    for index = 1, harassWords do
+      local value = records.plans and records.plans[index] or 0
       core.writeInteger(native.siegeHarassPlans + (index - 1) * 4,
         value >= 2147483648 and value - 4294967296 or value)
     end
-    return changed
+  end
+  -- Validates the entire payload before writing any state.
+  local function restore(bytes)
+    write(validate(bytes))
   end
   local function initialize()
     core.writeInteger(native.defenseCensusValid, 0)
@@ -402,16 +372,14 @@ function M.new(native, legacyInterval, version)
       deserialize = function(self, handle)
         -- A section is restored even with its features now off: the
         -- detached groups in it go back to their slots at the next AI update.
-        local ok, err = handle:exists(path) and pcall(validate, handle:get(path))
+        if not handle:exists(path) then return initialize() end
+        local ok, records, problems = pcall(read, handle:get(path))
         if ok then
-          local changed = restore(handle:get(path))
-          if #changed > 0 then
-            log(INFO, 'AIC Tactics: AI settings changed since this save for player(s) ' .. table.concat(changed, ', ')
-              .. '; their attack plans start again')
-          end
+          for _, problem in ipairs(problems) do log(WARNING, problem[1] .. problem[2]) end
+          write(records)
           return
         end
-        if err then log(INFO, 'AIC Tactics: saved policy state not restored (' .. tostring(err) .. '); starting with empty policy state') end
+        log(WARNING, 'AIC Tactics: saved policy state not restored (' .. tostring(records) .. '); starting with empty policy state')
         initialize()
       end,
     },
