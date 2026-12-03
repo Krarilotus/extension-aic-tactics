@@ -63,7 +63,9 @@ bool wallOf(int tile, int player, bool searching)
 
 int area(int tile)
 {
-    return tile > 0 && tile < TileCapacity ? at<unsigned short>(nativeBindings.areaMap + tile * 2) : 0;
+    // A detachment restored from a save can ask while the feature that resolves the map is off.
+    return nativeBindings.areaMap && tile > 0 && tile < TileCapacity
+        ? at<unsigned short>(nativeBindings.areaMap + tile * 2) : 0;
 }
 
 int openDetachedGroup(int player, int duty)

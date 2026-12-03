@@ -143,7 +143,8 @@ bool keepPosition(int player, TilePoint& position)
 
 bool playable(int x, int y)
 {
-    return x > 0 && x < 399 && y > 0 && y < 399 && at<unsigned char>(nativeBindings.playableTiles + y * 400 + x) != 0;
+    return nativeBindings.playableTiles && x > 0 && x < 399 && y > 0 && y < 399
+        && at<unsigned char>(nativeBindings.playableTiles + y * 400 + x) != 0;
 }
 
 // The packed tile when it passes the playable-map test the native move
