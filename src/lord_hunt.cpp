@@ -1,5 +1,6 @@
 #include "aic_tactics/lord_hunt.hpp"
 #include "aic_tactics/allies.hpp"
+#include "aic_tactics/combat.hpp"
 #include "aic_tactics/diagnostics.hpp"
 #include "aic_tactics/groups.hpp"
 #include "aic_tactics/runtime.hpp"
@@ -724,6 +725,8 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     if (player < 1 || player > 8) return change;
     LordHuntState& state = lordHunts[player];
     if (state.returning) returnGroups(aic, player, state);
+    // An ally order names the castle: no hunt while it stands.
+    if (allyOrder(player)) return state.origin ? finish(aic, player, state) : change;
     const int ch = character(player);
     const int phase = field(player, 0x2BA4);
     const int target = field(player, 0x2BD8);

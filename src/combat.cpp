@@ -109,16 +109,6 @@ void finishObservedDamage(DamageProbe& probe)
     observeIncident(config->combat.provocation, incidents[damage.victimOwner], input);
 }
 
-// The opponent of an accepted ally attack order (native request 1) while the
-// asker's and the opponent's lords live; 0 otherwise.
-int allyOrder(int player)
-{
-    if (playerValue(player, (nativeBindings.players + 0x384C)) != 1) return 0;
-    const int opponent = playerValue(player, (nativeBindings.players + 0x3850));
-    return hostile(player, opponent) && liveCensusLord(opponent)
-        && liveCensusLord(playerValue(player, (nativeBindings.players + 0x38E4))) ? opponent : 0;
-}
-
 // A commitment to another opponent ends: the native acceptance of the order
 // aborted that attack. An attack under way commits to the ordered opponent.
 void commitToOrder(int player, int opponent, bool attacking)
@@ -136,6 +126,16 @@ void commitToOrder(int player, int opponent, bool attacking)
     state.attackActive = 1;
 }
 } // namespace
+
+// The opponent of an accepted ally attack order (native request 1) while the
+// asker's and the opponent's lords live; 0 otherwise.
+int allyOrder(int player)
+{
+    if (playerValue(player, (nativeBindings.players + 0x384C)) != 1) return 0;
+    const int opponent = playerValue(player, (nativeBindings.players + 0x3850));
+    return hostile(player, opponent) && liveCensusLord(opponent)
+        && liveCensusLord(playerValue(player, (nativeBindings.players + 0x38E4))) ? opponent : 0;
+}
 
 void __cdecl resetCombatCensus()
 {
@@ -334,7 +334,8 @@ int __cdecl commitOpponent(int player)
         if (status != TargetSelected && status != TargetUnchanged) return 0;
     }
     if (!state.player) return 0;
-    at<int>((nativeBindings.players + 0x2BD4) + player * PlayerStride) = state.player;
+    // An ordered attack sets only the siege target, as the native order does.
+    if (!ordered) at<int>((nativeBindings.players + 0x2BD4) + player * PlayerStride) = state.player;
     at<int>((nativeBindings.players + 0x2BD8) + player * PlayerStride) = state.player;
     noteArmyLaunch(player);
     return 1;
@@ -344,8 +345,9 @@ namespace {
 // The native, Legacy or policy choice of an opponent for the monthly selection.
 void chooseOpponent(void* aic, int player)
 {
-    // The native selection applies an ally order.
-    if (!targetPolicyActive(player) || allyOrder(player)) {
+    // The native selection applies a standing ally order, and clears it once
+    // the asker's or the opponent's lord is dead.
+    if (!targetPolicyActive(player) || playerValue(player, (nativeBindings.players + 0x384C)) == 1) {
         reinterpret_cast<PlayerAction>(nativeBindings.selectAttackTarget)(aic, player);
         return;
     }
@@ -421,12 +423,19 @@ void __fastcall updateOffensiveArmy(void* aic, void*, int player)
     prepareArmyUpdate(aic, player);
     const int ordered = allyOrder(player);
     if (ordered && phase <= 6) {
-        commitToOrder(player, ordered, phase != 0);
         int& target = at<int>((nativeBindings.players + 0x2BD8) + player * PlayerStride);
-        // A rally or assault on another castle is planned again for the ordered one.
-        if (target != ordered) {
-            target = ordered;
-            if (phase != 0) phase = 1;
+        if (target != ordered && phase >= 3) {
+            // An assault on another castle ends through the native cleanup;
+            // the order launches after it.
+            commitToOrder(player, ordered, false);
+            phase = 8;
+        } else {
+            commitToOrder(player, ordered, phase != 0);
+            // A rally on another castle is planned again for the ordered one.
+            if (target != ordered) {
+                target = ordered;
+                if (phase != 0) phase = 1;
+            }
         }
     }
     const int phaseBefore = phase;
