@@ -115,13 +115,12 @@ struct SiegeHarassCensus {
 struct SiegeHarassPlan {
     int target;
     int lordUID;
-    unsigned int firstSeenTick;
+    // Gathering: start of the wait. Engaged: the advance or the last shot.
+    unsigned int phaseTick;
     unsigned int nextDecisionTick;
-    int cursor;
+    int side; // 0..7, 0 faces the attacker's keep
     int phase;
-    int issuedCount;
-    int x;
-    int y;
+    int unused[3]; // Keeps the saved nine-word layout.
 };
 extern SiegeHarassCensus siegeHarassCensus[9];
 extern SiegeHarassPlan siegeHarassPlans[9];

@@ -263,9 +263,8 @@ function M.new(native, legacyInterval, version)
     end
     for player = 0, 8 do
       local start = player * 9 + 1
-      assert(planValues[start] <= 8 and planValues[start + 4] <= 7
-          and planValues[start + 5] <= 1 and planValues[start + 6] <= 20
-          and planValues[start + 7] <= 399 and planValues[start + 8] <= 399,
+      -- Phases 0 and 1 start a new plan. The last three words are unused.
+      assert(planValues[start] <= 8 and planValues[start + 4] <= 7 and planValues[start + 5] <= 3,
         'AIC Tactics: invalid saved siege harassment plan')
     end
     local groupValues = {}

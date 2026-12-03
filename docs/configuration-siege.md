@@ -23,12 +23,26 @@ the native debit and skips the defensive path's extra gold subtraction when
 this policy is enabled. `false` retains native admission. Its module
 fallback, `actualSiegeResourcePayment`, is OFF.
 
-`CoordinatedSiegeHarassment` is an optional boolean. `true` gathers mobile
-catapults and fire ballistas before sending them to separate reachable firing
-positions using their current native target ranges. Its module fallback is OFF. `SiegeHarassMinEngines` is an optional
-integer from 0 to 20; it defaults to the module fallback of 3. The AI waits for
-that many ready engines, then permits a reachable pair after one game month (800
-ticks). Zero or one permits a single ready engine. The existing
+`CoordinatedSiegeHarassment` is an optional boolean. `true` makes mobile
+catapults and fire ballistas attack a castle together from one side. Its module
+fallback is OFF. `SiegeHarassMinEngines` is an optional integer from 0 to 20; it
+defaults to the module fallback of 3.
+
+- **One side per castle.** The engines attack from the side facing the AI's own
+  keep. They try the next side only when they cannot reach their firing places
+  there, or when no engine has fired from it for one game month (800 ticks).
+- **Firing engines stay.** An engine that aims or fires gets no new order, also
+  when other engines are built or lost. This includes an engine that fires from
+  where it was built.
+- **New engines join.** While an engine fires or a group advances, new engines
+  go straight to a free firing place on that side.
+- **A new group waits behind the line.** Otherwise the engines wait 10
+  tiles behind their firing places. When `SiegeHarassMinEngines` engines wait
+  there, they all advance at once. After one game month a waiting pair may
+  advance; zero or one lets a single engine go.
+
+Firing places stand at three quarters of the shorter engine range from the
+target keep, using the current native target ranges. The existing
 `HarassingSiegeEnginesMax` remains the total limit; it can already exceed eight
 without enlarging the eight-entry AIC composition array. These two fields are
 independent of payment.
