@@ -28,9 +28,10 @@ catapults and fire ballistas attack a castle together from one side. Its module
 fallback is OFF. `SiegeHarassMinEngines` is an optional integer from 0 to 20; it
 defaults to the module fallback of 3.
 
-- **One side per castle.** The engines attack from the side facing the AI's own
-  keep. They try the next side only when they cannot reach their firing places
-  there, or when no engine has fired from it for one game month (800 ticks).
+- **One side per castle.** The engines attack from the compass direction
+  nearest to the AI's own keep. They try the next side only when they cannot
+  reach their firing places there, or when no engine has fired from it for one
+  game month (800 ticks).
 - **Firing engines stay.** An engine that aims or fires gets no new order, also
   when other engines are built or lost. This includes an engine that fires from
   where it was built.
@@ -38,8 +39,9 @@ defaults to the module fallback of 3.
   go straight to a free firing place on that side.
 - **A new group waits behind the line.** Otherwise the engines wait 10
   tiles behind their firing places. When `SiegeHarassMinEngines` engines wait
-  there, they all advance at once. After one game month a waiting pair may
-  advance; zero or one lets a single engine go.
+  there, they all advance at once; if the game accepts fewer advance orders,
+  they wait again. After one game month a waiting pair may advance; zero or one
+  lets a single engine go.
 
 Firing places stand at three quarters of the shorter engine range from the
 target keep, using the current native target ranges. The existing

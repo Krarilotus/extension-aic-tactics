@@ -103,8 +103,9 @@ int main()
     put<int>(players + 1 * 0x39F4, 0x2300, 2);
     put<int>(players + 2 * 0x39F4, 0x2300, 3);
     put<int>(players + 1 * 0x39F4, 0x2BD8, 2);
+    // The attacker's keep lies west of the target keep.
     put<int>(players + 1 * 0x39F4, 0x98, 50);
-    put<int>(players + 1 * 0x39F4, 0x9C, 50);
+    put<int>(players + 1 * 0x39F4, 0x9C, 100);
     put<int>(players + 2 * 0x39F4, 0x98, 100);
     put<int>(players + 2 * 0x39F4, 0x9C, 100);
     put<int>(aic, 0x1EC, 10);

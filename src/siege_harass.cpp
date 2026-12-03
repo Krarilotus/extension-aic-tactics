@@ -1,4 +1,6 @@
 #include "aic_tactics/runtime.hpp"
+#include "aic_tactics/groups.hpp"
+#include "aic_tactics/patrol_geometry.hpp"
 #include <cstring>
 
 namespace AicTactics {
@@ -106,16 +108,9 @@ bool slotPoint(const Side& side, int slot, int type, int back, int& x, int& y)
 }
 int distance(unsigned int unit, int x, int y)
 {
-    int dx = at<short>(unit + 0xC4) - x;
-    int dy = at<short>(unit + 0xC6) - y;
-    if (dx < 0) dx = -dx;
-    if (dy < 0) dy = -dy;
-    return dx > dy ? dx : dy;
-}
-int tileAt(int x, int y)
-{
-    const int tile = at<int>(nativeBindings.mapRows + y * 12) + x;
-    return tile > 0 && tile < 160000 ? tile : 0;
+    const TilePoint position = {at<short>(unit + 0xC4), at<short>(unit + 0xC6)};
+    const TilePoint slot = {x, y};
+    return patrolDistance(position, slot);
 }
 }
 
@@ -237,27 +232,29 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
         plan.phase = Gathering;
         plan.phaseTick = now;
     }
-    const int sideX = ownX < targetX ? -1 : 1;
-    const int sideY = ownY < targetY ? -1 : 1;
-    const int directionX[8] = {sideX, sideX, 0, -sideX, -sideX, -sideX, 0, sideX};
-    const int directionY[8] = {0, sideY, sideY, sideY, 0, -sideY, -sideY, -sideY};
-    const int choice = plan.side & 7;
-    const Side side = {targetX, targetY, directionX[choice], directionY[choice],
-        directionX[choice] && directionY[choice] ? radius * 3 / 4 : radius,
+    // Side 0 is the compass direction nearest to the attacker's keep; the
+    // next sides follow clockwise.
+    const int home = patrolOctant(ownX - targetX, ownY - targetY);
+    const int choice = ((home < 0 ? 0 : home) + plan.side) & 7;
+    int directionX, directionY;
+    patrolOctantVector(choice, directionX, directionY);
+    const Side side = {targetX, targetY, directionX, directionY,
+        directionX && directionY ? radius * 3 / 4 : radius,
         radius, census.count < 5 ? census.count : 5};
-    // A firing engine standing on a slot takes it.
+    // Each firing engine takes the nearest free slot it stands on.
     bool taken[20] = {};
     for (int index = 0; index < census.count; ++index) {
         if (!firing[index]) continue;
         const SiegeHarassEngine& engine = census.engines[index];
         const unsigned int unit = nativeBindings.unitRecords + engine.unit * 0x490;
+        int nearest = -1, nearestDistance = SlotTiles + 1;
         for (int slot = 0; slot < 20; ++slot) {
             int x, y;
-            if (slotPoint(side, slot, engine.type, 0, x, y) && distance(unit, x, y) <= SlotTiles) {
-                taken[slot] = true;
-                break;
-            }
+            if (taken[slot] || !slotPoint(side, slot, engine.type, 0, x, y)) continue;
+            const int away = distance(unit, x, y);
+            if (away < nearestDistance) { nearest = slot; nearestDistance = away; }
         }
+        if (nearest >= 0) taken[nearest] = true;
     }
     // Firing engines get no order. While one fires, the others join the
     // firing line; otherwise they gather on the waiting slots behind it.
@@ -282,7 +279,7 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
         const bool waiting = !engaged && distance(unit, waitX, waitY) <= SlotTiles;
         const int goalX = engaged || waiting ? x : waitX;
         const int goalY = engaged || waiting ? y : waitY;
-        const int tile = tileAt(goalX, goalY);
+        const int tile = tileIndex(goalX, goalY);
         if (!tile || !reinterpret_cast<Path>(nativeBindings.tribePath)(aic, engine.tribe, tile)) continue;
         ++reachable;
         if (waiting) {
@@ -297,12 +294,18 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
         const bool timedOut = now - plan.phaseTick >= 800;
         const int required = desired > 1 ? 2 : 1;
         if (ready >= desired || (timedOut && ready >= required)) {
+            // The group is engaged only when enough advance orders were
+            // accepted; after a partial advance it gathers again.
+            int advanced = 0;
             for (int index = 0; index < ready; ++index)
-                if (moveGroup(readyTribe[index], readyX[index], readyY[index])) ++issued;
-            plan.phase = Engaged;
-            plan.phaseTick = now;
+                if (moveGroup(readyTribe[index], readyX[index], readyY[index])) ++advanced;
+            issued += advanced;
+            if (advanced >= desired || (timedOut && advanced >= required)) {
+                plan.phase = Engaged;
+                plan.phaseTick = now;
+            }
         } else if (idle && (!reachable || (timedOut && reachable < required && reachable < idle))) {
-            plan.side = (choice + 1) & 7;
+            plan.side = (plan.side + 1) & 7;
             plan.phaseTick = now;
         }
     }
