@@ -25,6 +25,12 @@ function M.new(native)
     return values
   end
   return {wordCount = count, validate = validate,
+    holdsGroups = function(values)
+      for index = 0, players * groups - 1 do
+        if values[index * words + 3] ~= 0 then return true end
+      end
+      return false
+    end,
     capture = function()
       local values = {}
       for index = 0, count - 1 do values[#values + 1] = core.readInteger(native.detachedGroups + index * 4) end

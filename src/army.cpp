@@ -33,8 +33,8 @@ bool enabled(int player)
         && configurations[character - 1].preparation == PrepareDuringAttack;
 }
 
-// A reserve handed back on load keeps its owner until it has rejoined the
-// native attack groups, also when its AI no longer prepares during attacks.
+// A returning reserve keeps its owner while any of its groups has members,
+// also when its AI no longer prepares during attacks.
 bool owned(int player)
 {
     return enabled(player) || (player >= 1 && player <= 8 && reserves[player].returning);
@@ -138,9 +138,12 @@ bool destinationRoom(void* aic, int player, int role)
     return room;
 }
 
+// A reserve whose AI no longer prepares during attacks drains into the native
+// attack groups regardless of the current role and army quotas.
 void transferReturningReserve(void* aic, int player)
 {
     ReserveState& state = reserves[player];
+    const bool drain = !enabled(player);
     int moved = 0, inspectedWords = 0;
     // Only the native groups' member bitsets are walked. The saved cursors keep
     // dense and empty groups within the same work budget on every peer.
@@ -158,7 +161,7 @@ void transferReturningReserve(void* aic, int player)
         }
         const int current = field(player, (nativeBindings.players + 0x2BA8) + (role - 10) * 4);
         const int combat = field(player, (nativeBindings.players + 0x30F0)) - field(player, (nativeBindings.players + 0x2BA8));
-        if (current >= roleLimit(aic, player, role) || (role != 10 && combat >= combatLimit(aic, player))) {
+        if (!drain && (current >= roleLimit(aic, player, role) || (role != 10 && combat >= combatLimit(aic, player)))) {
             state.transferSlot = (index + 1) % 22;
             state.transferWord = 0;
             ++inspectedWords;
@@ -185,8 +188,8 @@ void transferReturningReserve(void* aic, int player)
             ++field(player, (nativeBindings.players + 0x2BA8) + (role - 10) * 4);
             ++field(player, (nativeBindings.players + 0x30F0));
             ++moved;
-            if (moved == 16 || field(player, (nativeBindings.players + 0x2BA8) + (role - 10) * 4) >= roleLimit(aic, player, role)
-                || (role != 10 && field(player, (nativeBindings.players + 0x30F0)) - field(player, (nativeBindings.players + 0x2BA8)) >= combatLimit(aic, player))) {
+            if (moved == 16 || !drain && (field(player, (nativeBindings.players + 0x2BA8) + (role - 10) * 4) >= roleLimit(aic, player, role)
+                || (role != 10 && field(player, (nativeBindings.players + 0x30F0)) - field(player, (nativeBindings.players + 0x2BA8)) >= combatLimit(aic, player)))) {
                 wordFinished = false;
                 break;
             }

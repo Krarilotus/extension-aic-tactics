@@ -170,28 +170,40 @@ simulation state. Preset weights and maximum group count still need measured fix
 
 ## Save, replay and performance gates
 
-Configuration ABI is 344 bytes per character. State format 7 includes native AIC
+Configuration ABI is 352 bytes per character. State format 17 includes native AIC
 configuration, census snapshots, incidents, commitments,
 reserve/raid identities and scheduler cursors. All payload fields validate before
 state writes.
 
+Formats 14 to 16 (AIC Tactics up to 0.0.28) are upgraded on load, one format at a
+time: format 14 gains each ally record's relief size, format 15 each lord hunt's
+shelter tick and host (an attack that had turned back from a hiding castle checks
+the hiding again), and format 16 an empty patrol route for native slot 15 and the
+leader position in place of the best distance. The 64-character package
+fingerprint after the header of earlier saves is dropped. The reader takes the
+identity's size from the format, not from the current settings.
+
 A save made with other AIC settings loads, and every player keeps every record;
 the current settings apply from each record's next decision. A reserve stays the
 next-wave reserve while its AI uses `DuringAttack`; otherwise it becomes a
-returning reserve whose groups join the native attack groups through the handover
-below. An attack target commitment holds for the attack under way, and the next
-target choice follows the current policy; with the target policy now off it ends
-at the next native launch. A siege harassment plan is checked against the live
+returning reserve. While the army is idle, its members move into the native attack
+groups found by the game, at most 16 per AI update and regardless of the current
+role and army quotas; the reserve keeps its groups until they are empty. An
+attack target commitment holds for the attack under way, and the next target
+choice follows the current policy; with the target policy now off it ends at the
+next native launch. A siege harassment plan is checked against the live
 target and lord at its next decision and uses the current minimum and maximum.
 A record that fails its check is left out with a WARNING in the UCP log naming
-it; an unreadable reserve record still hands its groups back. Detached groups,
-lord hunts, patrol routes and ally help are checked together, as they refer to
-each other.
+it; an unreadable reserve row hands back the groups it names, and the other
+players' reserves stay. Detached groups, lord hunts, patrol routes and ally help
+are checked together, as they refer to each other. Restored reserve or detached
+groups, or a restored commitment, install the combat hooks on load, also with
+every AIC Tactics feature now off.
 
 Map Extensions 1.1.0 adds required-provider admission and read-only
 capture; the dependent recorder change carries those entries through its existing
-custom ZIP and native restore path. Existing recordings require their exact original
-artifacts; this development format does not upgrade older policy saves silently.
+custom ZIP and native restore path. Recordings require their exact original
+artifacts and are not upgraded.
 
 No hashes, logging, files or dynamic allocation run in native policy callbacks.
 Fixed memory/work bounds are implementation properties, **not measured speed or

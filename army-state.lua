@@ -2,25 +2,26 @@ local M = {}
 function M.new(native)
   assert(native.reserveSize == 196, 'AIC Tactics: incompatible reserve state ABI')
   local count = 9 * 49
+  local function range(value, maximum)
+    assert(value >= 0 and value <= maximum, 'AIC Tactics: invalid saved reserve state')
+  end
+  local function validateRow(values, player)
+    local start = player * 49 + 1
+    range(values[start], 1)
+    range(values[start + 1], 1)
+    assert(values[start] + values[start + 1] <= 1, 'AIC Tactics: inconsistent saved army lifecycle')
+    range(values[start + 2], 4)
+    range(values[start + 3], 21)
+    range(values[start + 4], native.game.tribeMemberWords - 1)
+    for group = 0, 21 do
+      local index = start + 5 + group * 2
+      range(values[index], 1249)
+      if values[index] == 0 then range(values[index + 1], 0) end
+    end
+  end
   local function validate(values)
     assert(#values == count, 'AIC Tactics: invalid reserve state size')
-    local function range(value, maximum)
-      assert(value >= 0 and value <= maximum, 'AIC Tactics: invalid saved reserve state')
-    end
-    for player = 0, 8 do
-      local start = player * 49 + 1
-      range(values[start], 1)
-      range(values[start + 1], 1)
-      assert(values[start] + values[start + 1] <= 1, 'AIC Tactics: inconsistent saved army lifecycle')
-      range(values[start + 2], 4)
-      range(values[start + 3], 21)
-      range(values[start + 4], native.game.tribeMemberWords - 1)
-      for group = 0, 21 do
-        local index = start + 5 + group * 2
-        range(values[index], 1249)
-        if values[index] == 0 then range(values[index + 1], 0) end
-      end
-    end
+    for player = 0, 8 do validateRow(values, player) end
     return values
   end
   -- A player's AI, 1 to 16, or 0.
@@ -31,28 +32,22 @@ function M.new(native)
   local function prepares(ai)
     return core.readInteger(native.configuration + ai * native.configurationSize + 316) == 1
   end
-  -- The player's reserve groups rejoin the native attack groups through the
-  -- returning reserve's transfer (src/army.cpp).
+  -- Marks the player's reserve as returning. src/army.cpp moves the members of
+  -- its live groups into the native attack groups.
   local function handBack(values, player)
     local start, groups = player * 49 + 1, 0
     for index = start + 5, start + 47, 2 do groups = groups + values[index] end
     values[start], values[start + 1] = 0, groups > 0 and 1 or 0
   end
-  -- A valid record from an unreadable one: every group it names rejoins the
-  -- native attack groups once src/army.cpp has checked it against its tribe.
-  local function salvage(values)
-    local result = {}
-    for index = 1, count do result[index] = 0 end
-    for player = 1, 8 do
-      local start = player * 49 + 1
-      for index = start + 5, start + 47, 2 do
-        if values[index] >= 1 and values[index] <= 1249 then
-          result[index], result[index + 1] = values[index], values[index + 1]
-        end
-      end
-      handBack(result, player)
+  -- An unreadable row keeps only the group references in range and hands them
+  -- back. src/army.cpp checks each against its tribe before use.
+  local function salvage(values, player)
+    local start = player * 49 + 1
+    for index = start, start + 4 do values[index] = 0 end
+    for index = start + 5, start + 47, 2 do
+      if player == 0 or values[index] < 1 or values[index] > 1249 then values[index], values[index + 1] = 0, 0 end
     end
-    return result
+    handBack(values, player)
   end
   local function rebuildIndex()
     core.setMemory(native.reserveGroupOwner, 0, 1250 * 4)
@@ -60,7 +55,7 @@ function M.new(native)
     if not native.game.players then return end
     for player = 1, 8 do
       local ai = aiOf(player)
-      -- A returning reserve keeps its owner until its groups have rejoined (src/army.cpp owned).
+      -- A returning reserve keeps its owner while its groups have members (src/army.cpp owned).
       if ai > 0 and prepares(ai) or core.readInteger(native.reserves + player * 196 + 4) == 1 then
         for group = 0, 21 do
           local address = native.reserves + player * 196 + 20 + group * 8
@@ -77,7 +72,18 @@ function M.new(native)
       end
     end
   end
-  return {wordCount = count, validate = validate, salvage = salvage,
+  -- Whether a player's reserve names a group.
+  local function holdsGroups(values)
+    for player = 1, 8 do
+      local start = player * 49 + 1
+      for index = start + 5, start + 47, 2 do
+        if values[index] ~= 0 then return true end
+      end
+    end
+    return false
+  end
+  return {wordCount = count, validate = validate, validateRow = validateRow, salvage = salvage,
+    holdsGroups = holdsGroups,
     capture = function()
       local values = {}
       for index = 0, count - 1 do values[index + 1] = core.readInteger(native.reserves + index * 4) end

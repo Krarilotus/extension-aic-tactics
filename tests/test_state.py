@@ -40,7 +40,8 @@ def state():
         raidStateSize=96,raidStates=80000,raidGroupCensus=81000,
         raidUnitPower=90000,raidStaticDefenses=130000,raidBuildingCensusTick=170000,
         raidBuildingCensusValid=170004,captureIntegrityWithIdentity=180000,
-        observeIntegrityBoundaryWithIdentity=180008,integrityDigest=180004}
+        observeIntegrityBoundaryWithIdentity=180008,integrityDigest=180004,
+        activateCombat=function()combatActivations=(combatActivations or 0)+1 end}
       version='0.0.20'
       core={readInteger=function(a)return memory[a] or 0 end,
         readString=function(a,n)
@@ -277,22 +278,34 @@ def test_invalid_late_state_rejected_before_any_write():
       state.callbacks:capture({put=function(_,_,data)captured=data end})
       assert(captured==bytes and writes==0)
       -- On load an unreadable record alone is left out with a WARNING; an
-      -- unreadable reserve record hands its groups back.
+      -- unreadable reserve row hands its groups back, the other rows stay, and
+      -- the combat hooks are installed for the handover.
       local warnings={}
       WARNING=2
       log=function(level,text) if level==WARNING then warnings[#warnings+1]=text end end
       memory[native.reserves+196+20]=41
       memory[native.reserves+196]=1
+      memory[native.reserves+2*196+20]=42
+      memory[native.reserves+2*196]=1
       memory[native.incidents+2632]=1
       memory[native.reserves+196+12]=22
       local invalid=state.capture()
       state.callbacks:initialize({kind='map'})
+      combatActivations=0
       local reader={exists=function()return true end,get=function()return invalid end}
       state.callbacks:deserialize(reader)
-      assert(#warnings==1 and warnings[1]:find('invalid saved reserve state; its groups rejoin the attack groups',1,true))
+      assert(#warnings==1 and warnings[1]:find('invalid saved reserve state; player 1 hands its reserve groups back',1,true))
       assert(memory[native.reserves+196]==0 and memory[native.reserves+196+4]==1
         and memory[native.reserves+196+12]==0 and memory[native.reserves+196+20]==41)
-      assert(memory[native.incidents+2632]==1)
+      assert(memory[native.reserves+2*196]==1 and memory[native.reserves+2*196+4]==0
+        and memory[native.reserves+2*196+20]==42)
+      assert(memory[native.incidents+2632]==1 and combatActivations==1)
+      -- The reader does not need the current identity.
+      local saved=native.game.aicRecords
+      native.game.aicRecords=nil
+      state.callbacks:deserialize(reader)
+      native.game.aicRecords=saved
+      assert(#warnings==2 and memory[native.reserves+2*196+20]==42)
     ''')
 
 

@@ -14,6 +14,9 @@ local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntSwitch', 'lord
 local huntFallbacks = {'lordHuntRetargetFallback', 'lordHuntSiegeFallback', 'lordHuntSwitchFallback',
   'lordHuntShareFallback', 'lordHuntSplitFallback'}
 local configurationBytes, aicBytes, censusWords, harassWords = 16 * 352, 16 * 676, 9 * 80, 9 * 9
+-- The saved identity: the header, 10 words for all AIs, 5 words for each of
+-- the AIs 1 to 16, and the configuration and AIC records of the AIs 1 to 16.
+local identityBytes = #header + 10 * 4 + 5 * 16 * 4 + configurationBytes + aicBytes
 -- Per-AI ally settings: one word per setting and character.
 local allyBytes = #require('config.allies').settings * 4
 
@@ -168,7 +171,7 @@ function M.new(native, legacyInterval, version)
     return table.concat(result)
   end
   local function payloadSize()
-    return #identity() + 8 + (censusWords + combat.wordCount + army.wordCount + raids.wordCount + harassWords
+    return identityBytes + 8 + (censusWords + combat.wordCount + army.wordCount + raids.wordCount + harassWords
       + groups.wordCount + hunts.wordCount + routes.wordCount + allies.wordCount) * 4
   end
   -- A format-14 payload as format 15: each ally record gains reliefSize 0.
@@ -232,7 +235,7 @@ function M.new(native, legacyInterval, version)
     -- Earlier saves carry a 64-character package fingerprint after the header.
     if #bytes == size + 64 and bytes:sub(#header + 1, #header + 64):match('^%x+$') then bytes = bytes:sub(1, #header) .. bytes:sub(#header + 65) end
     assert(#bytes == size and bytes:sub(1, #header) == header, 'AIC Tactics: unknown saved policy state format')
-    local position = #identity() + 1
+    local position = identityBytes + 1
     local function words(count)
       local values = {}
       for index = 0, count - 1 do values[index + 1] = number(bytes, position + index * 4) end
@@ -245,10 +248,9 @@ function M.new(native, legacyInterval, version)
         {'hunts', hunts.wordCount}, {'routes', routes.wordCount}, {'allies', allies.wordCount}}) do
       records[block[1]] = words(block[2])
     end
-    local reserves = records.army
     local function check(names, test, outcome)
       local ok, err = pcall(test)
-      if ok then return end
+      if ok then return true end
       for _, name in ipairs(names) do records[name] = nil end
       problems[#problems + 1] = {tostring(err), outcome or '; that state starts empty'}
     end
@@ -264,7 +266,13 @@ function M.new(native, legacyInterval, version)
       assert(total <= native.game.unitCapacity, 'AIC Tactics: saved defender count exceeds the native pool')
     end)
     check({'combat'}, function() combat.validate(records.combat) end)
-    check({'army'}, function() army.validate(records.army) end, '; its groups rejoin the attack groups')
+    -- An unreadable reserve row keeps the groups it names and hands them back.
+    for player = 0, 8 do
+      if not check({}, function() army.validateRow(records.army, player) end,
+          '; player ' .. player .. ' hands its reserve groups back') then
+        army.salvage(records.army, player)
+      end
+    end
     check({'raids'}, function() raids.validate(records.raids) end)
     check({'plans'}, function()
       for player = 0, 8 do
@@ -280,9 +288,6 @@ function M.new(native, legacyInterval, version)
       routes.validate(records.routes)
       allies.validate(records.allies)
     end)
-    -- An unreadable reserve record still names its groups; they rejoin the
-    -- native attack groups.
-    if not records.army then records.army = army.salvage(reserves) end
     return records, problems
   end
   local function validate(bytes)
@@ -377,6 +382,12 @@ function M.new(native, legacyInterval, version)
         if ok then
           for _, problem in ipairs(problems) do log(WARNING, problem[1] .. problem[2]) end
           write(records)
+          -- The combat hooks hand back restored reserves and detached groups and
+          -- end commitments, also with every feature now off.
+          if army.holdsGroups(records.army) or records.groups and groups.holdsGroups(records.groups)
+              or records.combat and combat.commits(records.combat) then
+            native.activateCombat()
+          end
           return
         end
         log(WARNING, 'AIC Tactics: saved policy state not restored (' .. tostring(records) .. '); starting with empty policy state')
