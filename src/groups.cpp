@@ -10,9 +10,15 @@ DetachedGroup detachedGroups[9][DetachedGroupsPerPlayer];
 
 unsigned int tribeAddress(int tribe) { return nativeBindings.tribes + tribe * nativeBindings.tribeStride; }
 unsigned int unitAddress(int unit) { return nativeBindings.unitRecords + unit * 0x490; }
+unsigned int buildingAddress(int building) { return nativeBindings.buildings + 0x14 + building * 0x32C; }
 
 namespace {
 template<class T> T& at(unsigned int address) { return *reinterpret_cast<T*>(address); }
+// Tile map building layer (OpenSHC Map/TileMapState.hpp).
+const unsigned int BuildingLayer = 0x2029B0;
+// Logic layer: wall or gatehouse (OpenSHC Logic1); with 0x2 as well not attacked as a wall.
+const int WallFlag = 0x100;
+const int NotWallFlag = 0x2;
 typedef int (__thiscall *CreateTribe)(void*, int);
 typedef void (__thiscall *TribeAction)(void*, int, int);
 typedef int (__thiscall *FindGroup)(void*, int, int, int);
@@ -34,6 +40,33 @@ bool member(int player, int unit, int tribe)
         && at<unsigned int>(address + 0x2E4) == at<unsigned int>(tribeAddress(tribe) + 0x34);
 }
 } // namespace
+
+int tileIndex(int x, int y)
+{
+    if (x < 0 || y < 0 || x >= 400 || y >= 400) return 0;
+    const int tile = at<int>(nativeBindings.mapRows + y * 12) + x;
+    return tile > 0 && tile < TileCapacity ? tile : 0;
+}
+
+int tileBuilding(int tile)
+{
+    return tile >= 0 && tile < TileCapacity ? at<unsigned short>(nativeBindings.siegeTileMap + BuildingLayer + tile * 2) : 0;
+}
+
+bool wallOf(int tile, int player, bool searching)
+{
+    if (tile <= 0 || tile >= TileCapacity) return false;
+    const int flags = at<int>(nativeBindings.tileLogic + tile * 4);
+    if (!(flags & WallFlag) || (searching && (flags & NotWallFlag))) return false;
+    return (at<unsigned char>(nativeBindings.tileWallOwner + tile) & 7) + 1 == player;
+}
+
+int area(int tile)
+{
+    // A detachment restored from a save can ask while the feature that resolves the map is off.
+    return nativeBindings.areaMap && tile > 0 && tile < TileCapacity
+        ? at<unsigned short>(nativeBindings.areaMap + tile * 2) : 0;
+}
 
 int openDetachedGroup(int player, int duty)
 {

@@ -36,10 +36,6 @@ int allyAllowance(int stock, int givenThisMonth, int givePercent);
 // lately, never more than the receiver can store or the allowance allows.
 int allyGoodsAmount(const AllyGoodsOffer& offer);
 
-// Gold sent for an ask: all of it while the giver keeps `keep`, else up to
-// half to a weak ally going down to half of `keep`; within the allowance.
-int allyGoldAmount(int gold, int keep, int amount, int receiverWeak, int allowance);
-
 // Unasked gold added to a goods gift: sharePercent of the gold above `keep`,
 // only to a poorer ally. A share of 0 never adds gold.
 int allyGoldShare(int gold, int keep, int receiverGold, int sharePercent, int allowance);

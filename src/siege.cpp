@@ -1,4 +1,5 @@
 #include "aic_tactics/runtime.hpp"
+#include "aic_tactics/groups.hpp"
 
 namespace AicTactics {
 namespace SHC141 {
@@ -333,9 +334,9 @@ int __cdecl siegeTentCandidateAllowed(int tribe, int point)
         const int row = *reinterpret_cast<const int*>(nativeBindings.mapRows + (y + dy) * 12);
         for (int dx = -1; dx <= 1; ++dx) {
             const int tile = row + x + dx;
-            if (tile < 0 || tile >= 80400) return 0;
+            if (tile < 0 || tile >= TileCapacity) return 0;
             if (*reinterpret_cast<const short*>(tileMap + nativeBindings.siegeTileOccupancyOffset + tile * 2)
-                || *reinterpret_cast<const short*>(tileMap + 0x2029B0 + tile * 2)) return 0;
+                || tileBuilding(tile)) return 0;
         }
     }
     return 1;

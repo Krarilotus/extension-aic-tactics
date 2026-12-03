@@ -13,6 +13,7 @@ unsigned int combatCensusTick;
 int combatCensusValid;
 int censusLord[9];
 int liveCensusLord(int player) { return player >= 1 && player <= 8 ? censusLord[player] : 0; }
+int allyOrder(int) { return 0; }
 bool allyReliefAway(int) { return false; }
 }}
 

@@ -2,8 +2,8 @@ patrolOrders: Támadó járőrcsoportok
 patrolOrders_descr: Mindkét csoportot rohamra küldi, ha az MI rendelkezik második járőrcsoporttal.
 patrolOrders_all: Mindkét támadó járőrcsoport bevetése
 patrolOrders_native: Játék alapértelmezése
-patrolFormation: Második járőr útvonala
-patrolFormation_descr: Válaszd ki, merre induljon a második járőrcsoport támadáskor.
+patrolFormation: Járőrök útvonala
+patrolFormation_descr: Válaszd ki, merre induljanak a járőrcsoportok támadáskor.
 patrolFormation_wing: "Az első csoport mellett"
 patrolFormation_mirror: A vár túloldala
 patrolFormation_native: Játék alapértelmezése

@@ -14,7 +14,7 @@ namespace SHC141 {
 // patrolSpacing the wing distance in tiles
 // (stored as the value itself); patrolExtraGroups the detached groups split off
 // the native patrol slots; patrolMinSize the smallest group a split may leave;
-// patrolRadius the ring's walking distance from the target castle;
+// patrolRadius the ring's walking distance from the target castle's defences;
 // siegeScreen 1 native rally, 2 engine approach; siegeScreenForward tiles;
 // siegeScreenExtraGroups the detached groups split off the native
 // siege-defence slots while the engine approach is on.

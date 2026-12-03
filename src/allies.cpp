@@ -29,17 +29,15 @@ const unsigned int Keep = 0x94, KeyX = 0x98, KeyY = 0x9C, KeepTile = 0x1E0, Camp
 const unsigned int Resources = 0x4D0, TotalFood = 0x209C, AivID = 0x22FC, Character = 0x2300;
 const unsigned int ToAcquire = 0x2A70, StrengthState = 0x2B74, Phase = 0x2BA4, AttackEngineers = 0x2BA8;
 const unsigned int AttackTroops = 0x30F0, StrengthFeeling = 0x30F4, Nervous = 0x3820;
-const unsigned int HelpRequest = 0x384C, RequestDelay = 0x3898, WaveExtra = 0x38A0, HelpAsker = 0x38E4;
-const int RequestHelp = 2, WeakFeeling = 1;
-// Native building fields (record = buildings + 0x14 + id * 0x32C).
-const unsigned int BuildingStride = 0x32C, BuildingLife = 0xD0, BuildingType = 0xD2, BuildingOwner = 0xD6;
+const unsigned int RequestDelay = 0x3898, WaveExtra = 0x38A0;
+const int WeakFeeling = 1;
+// Further native building fields (buildingAddress).
 const unsigned int BuildingX = 0xEE, BuildingY = 0xF0, BuildingSize = 0xF8, GateLink = 0x2A2, GateState = 0x2A3;
 const int GateClosed = 2, GateOpening = 0xB;
 // Tiles beyond a gatehouse's edge that count as at its door.
 const int GateReach = 5;
 // Doors tried per order: the nearest first, each with one path query.
 const int DoorAttempts = 3;
-const int TileCapacity = 80400;
 // Unit state (unit +0x2C0) while walking to its ordered destination.
 const short WalkingState = 101;
 // AIC record fields (AIC Loader field index * 4).
@@ -245,13 +243,6 @@ int goodsAmount(void* aic, int giver, int receiver, int resource, int wanted)
     return allyGoodsAmount(offer);
 }
 
-int goldAmount(int giver, int receiver, int amount)
-{
-    if (!castleDone(giver)) return 0;
-    return allyGoldAmount(gold(giver), setting(giver, AllyGoldKeep), amount, weak(receiver),
-        allowance(giver, AllyGold, gold(giver)));
-}
-
 void shareGold(int giver, int receiver)
 {
     if (!castleDone(giver)) return;
@@ -272,21 +263,18 @@ struct Want { int resource; int amount; int priority; };
 
 // The native purchase routine asks only human allies for what the AI cannot
 // afford. Here the asker offers those wants to its AI allies directly, by
-// the native request rules, and asks for the gold it is still short: from
-// AI allies, else from human allies with the native request.
+// the native request rules.
 void askAllies(void* aic, int receiver)
 {
     AllyState& state = allyStates[receiver];
     if (field(receiver, RequestDelay) > 0 || now() < state.nextAskTick) return;
     Want wants[AllyResourceCount];
-    int count = 0, total = 0, cheapest = -1;
+    int count = 0;
     for (int resource = 0; resource < AllyResourceCount; ++resource) {
         const int want = field(receiver, ToAcquire + resource * 4);
         if (want <= 0 || resource == AllyGold) continue;
         const int price = reinterpret_cast<ThreeQuery>(allyBindings.buyPrice)(
             reinterpret_cast<void*>(nativeBindings.gameState), receiver, resource, want);
-        total = price > 0x7FFFFFFF - total ? 0x7FFFFFFF : total + (price > 0 ? price : 0);
-        if (cheapest < 0 || price < cheapest) cheapest = price;
         if (gold(receiver) < price) {
             Want entry = {resource, want, 0};
             wants[count++] = entry;
@@ -321,21 +309,6 @@ void askAllies(void* aic, int receiver)
             break;
         }
     }
-    if (cheapest >= 0 && gold(receiver) < cheapest) {
-        int amount = total - gold(receiver);
-        if (amount > AllyGoldAskMaximum) amount = AllyGoldAskMaximum;
-        if (amount > 0) {
-            bool given = false;
-            for (int giver = 0; giver < available && !given; ++giver) {
-                const int send = goldAmount(list[giver], receiver, amount);
-                if (send <= 0) continue;
-                sendGold(list[giver], receiver, send);
-                given = accepted = true;
-            }
-            // Human allies see it on their ally screen.
-            if (!given) reinterpret_cast<ThreeAction>(allyBindings.requestGoods)(aic, receiver, AllyGold, amount);
-        }
-    }
     if (accepted) {
         const int delay = playerAicValue(aic, receiver, AicRequestDelay);
         field(receiver, RequestDelay) = delay > 0 ? delay : 0;
@@ -344,10 +317,11 @@ void askAllies(void* aic, int receiver)
     }
 }
 
-// A weak or threatened lord that cannot pay its recruits gets gold up to its
-// recruit line (AIC RecruitGoldThreshold plus its buffer) from a better-off
-// ally's gold above that ally's floor.
-void recruitGold(void* aic, int receiver)
+// A weak or threatened lord that cannot pay its recruits asks gold up to its
+// recruit line (AIC RecruitGoldThreshold plus its buffer): from a better-off AI
+// ally's gold above that ally's floor, else from human allies with the native
+// request, at most once per refused-ask wait (`askHumans`).
+void recruitGold(void* aic, int receiver, bool askHumans)
 {
     if (field(receiver, RequestDelay) > 0 || !(weak(receiver) || nervous(receiver))) return;
     const int threshold = playerAicValue(aic, receiver, AicRecruitGold);
@@ -365,6 +339,11 @@ void recruitGold(void* aic, int receiver)
         field(receiver, RequestDelay) = delay > 0 ? delay : 0;
         return;
     }
+    if (!askHumans) return;
+    // Human allies see it on their ally screen.
+    reinterpret_cast<ThreeAction>(allyBindings.requestGoods)(aic, receiver, AllyGold,
+        need < AllyGoldAskMaximum ? need : AllyGoldAskMaximum);
+    allyStates[receiver].nextAskTick = now() + RetryTicks;
 }
 
 // ---- relief ----
@@ -474,14 +453,12 @@ bool move(void* aic, int tribe, int x, int y)
     return reachable(aic, tribe, point) && moveGroup(tribe, x, y);
 }
 
-unsigned int buildingAddress(int building) { return nativeBindings.buildings + 0x14 + building * BuildingStride; }
 bool building(int id) { return id > 0 && id < static_cast<int>(nativeBindings.buildingCapacity); }
 bool gatehouse(unsigned int record)
 {
     const int type = at<short>(record + BuildingType);
     return type >= 45 && type <= 48;
 }
-int area(int tile) { return tile > 0 && tile < TileCapacity ? at<unsigned short>(nativeBindings.areaMap + tile * 2) : 0; }
 // The ground inside the player's walls: the area map is built with every gate shut.
 int keepArea(int player) { return hasKeep(player) ? area(field(player, KeepTile)) : 0; }
 
@@ -626,7 +603,7 @@ bool orderRelief(void* aic, int helper, DetachedGroup& group, bool joined)
 
 bool requestStands(int helper, int ally)
 {
-    return field(helper, HelpRequest) == RequestHelp && field(helper, HelpAsker) == ally;
+    return field(helper, AllyRequest) == AllyHelpRequest && field(helper, AllyRequestAsker) == ally;
 }
 
 // Home, or for troops shut inside the ally's walls the inside door of its
@@ -649,7 +626,7 @@ void endRelief(void* aic, int helper, int index, int reason)
         "switched off", "no route"};
     diagnostic("player %d stops helping player %d (%s)", helper, group.target,
         reason > 0 && reason <= ReliefNoRoute ? reasons[reason] : "");
-    if (state.reliefRequested && requestStands(helper, group.target)) field(helper, HelpRequest) = 0;
+    if (state.reliefRequested && requestStands(helper, group.target)) field(helper, AllyRequest) = 0;
     state.reliefRequested = 0;
     state.reliefSize = 0;
     state.reliefPauseUntil = reason == ReliefAttack ? 0 : now() + months(helper, AllyReliefPauseMonths);
@@ -670,8 +647,8 @@ void endRelief(void* aic, int helper, int index, int reason)
 int reliefTarget(void* aic, int helper, int& requested)
 {
     requested = 0;
-    const int asker = field(helper, HelpAsker);
-    if (field(helper, HelpRequest) == RequestHelp && helpable(helper, asker)) {
+    const int asker = field(helper, AllyRequestAsker);
+    if (field(helper, AllyRequest) == AllyHelpRequest && helpable(helper, asker)) {
         requested = 1;
         return asker;
     }
@@ -719,7 +696,7 @@ void updateRelief(void* aic, int helper)
     // A character with relief on but no army share sends no troops, also
     // when asked; its accepted request is dropped.
     if (setting(helper, AllyRelief) && setting(helper, AllyArmyShare) == 0
-        && field(helper, HelpRequest) == RequestHelp) field(helper, HelpRequest) = 0;
+        && field(helper, AllyRequest) == AllyHelpRequest) field(helper, AllyRequest) = 0;
     // A relief that ends for the AI's own attack leaves no pause; one that
     // stays out keeps its pause through the attack.
     if (field(helper, Phase) != 0 && (setting(helper, AllyReliefEnds) & ReliefEndsWaveReady))
@@ -793,8 +770,10 @@ void updateAllies(void* aic, int player)
     if (!allyBindings.lordAlive) return;
     if (!isAI(player) || !character(player) || !lordAlive(player)) return;
     if (setting(player, AllyGoods) && team(player) != 0) {
+        // Goods and gold asks share the wait after a refused ask.
+        const bool askDue = now() >= allyStates[player].nextAskTick;
         askAllies(aic, player);
-        recruitGold(aic, player);
+        recruitGold(aic, player, askDue);
     }
     updateRelief(aic, player);
 }
@@ -827,9 +806,9 @@ void resetAllyBuildingCensus()
 void countAllyBuilding(int building)
 {
     if (building <= 0 || building >= 2000) return;
-    const unsigned int address = nativeBindings.buildings + 0x14 + building * 0x32C;
-    const int type = at<short>(address + 0xD2), owner = at<short>(address + 0xD6);
-    if (owner < 1 || owner > 8 || at<short>(address + 0xD0) != 2) return;
+    const unsigned int address = buildingAddress(building);
+    const int type = at<short>(address + BuildingType), owner = at<short>(address + BuildingOwner);
+    if (owner < 1 || owner > 8 || at<short>(address + BuildingLife) != 2) return;
     for (int index = 0; index < AllyKeyBuildingCount; ++index)
         if (KeyBuildings[index] == type) ++keyCounts[owner][index];
 }
@@ -847,15 +826,19 @@ void completeAllyBuildingCensus()
 
 AllyUpdate::AllyUpdate(void* aicState, int aiPlayer) : aic(aicState), player(aiPlayer), hidden(0)
 {
-    if (character(player) && setting(player, AllyRelief) && field(player, HelpRequest) == RequestHelp) {
-        field(player, HelpRequest) = 0;
-        hidden = 1;
-    }
+    if (character(player) && setting(player, AllyRelief)) holdHelpRequest();
+}
+
+void AllyUpdate::holdHelpRequest()
+{
+    if (field(player, AllyRequest) != AllyHelpRequest) return;
+    field(player, AllyRequest) = 0;
+    hidden = 1;
 }
 
 AllyUpdate::~AllyUpdate()
 {
-    if (hidden && field(player, HelpRequest) == 0) field(player, HelpRequest) = RequestHelp;
+    if (hidden && field(player, AllyRequest) == 0) field(player, AllyRequest) = AllyHelpRequest;
     updateAllies(aic, player);
 }
 

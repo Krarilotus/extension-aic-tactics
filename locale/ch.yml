@@ -2,8 +2,8 @@ patrolOrders: 进攻巡逻编组
 patrolOrders_descr: 当 AI 拥有第二支巡逻队时，命令两支队伍一同发起进攻。
 patrolOrders_all: 出动全部两支进攻巡逻队
 patrolOrders_native: 游戏默认
-patrolFormation: 第二支巡逻队路线
-patrolFormation_descr: 选择第二支巡逻队在进攻时的行进方向。
+patrolFormation: 巡逻队路线
+patrolFormation_descr: 选择巡逻队在进攻时的行进方向。
 patrolFormation_wing: "第一支队伍旁边"
 patrolFormation_mirror: 城堡另一侧
 patrolFormation_native: 游戏默认

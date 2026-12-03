@@ -2,8 +2,8 @@ patrolOrders: گروه‌های گشت حمله
 patrolOrders_descr: هنگامی که هوش مصنوعی گروه گشت دومی دارد، به هر دو گروه فرمان یورش می‌دهد.
 patrolOrders_all: استفاده از هر دو گروه گشت حمله
 patrolOrders_native: پیش‌فرض بازی
-patrolFormation: مسیر گروه گشت دوم
-patrolFormation_descr: انتخاب کنید گروه گشت دوم هنگام حمله به کدام سو برود.
+patrolFormation: مسیر گروه‌های گشت
+patrolFormation_descr: انتخاب کنید گروه‌های گشت هنگام حمله به کدام سو بروند.
 patrolFormation_wing: "کنار گروه نخست"
 patrolFormation_mirror: سمت مقابل قلعه
 patrolFormation_native: پیش‌فرض بازی

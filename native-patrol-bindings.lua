@@ -35,6 +35,16 @@ local rallyMove = 0x127
 local callerPrefix = {0x56, 0x8B, 0xCB}
 local scanLength = 0xA00
 
+-- The playable map the group move tests first.
+function M.resolvePlayable(game)
+  local move = game.siegeGroupMove
+  context.verify(move + 0x5B, 'group move playable map check', playableSignature)
+  local playable = core.readInteger(move + 0x66)
+  assert(playable > 0 and core.readInteger(move + 0xC1) == game.mapRows,
+    'AIC Tactics: inconsistent native group move map layout')
+  return {playableTiles = playable}
+end
+
 function M.resolve(game)
   local read = core.readInteger
   local site = context.find('attack patrol dispatch', dispatcherSignature)
@@ -57,11 +67,7 @@ function M.resolve(game)
       and read(destination + 57) == game.unitRecords + 0xC4
       and troopValueState > 0,
     'AIC Tactics: inconsistent native attack patrol destination')
-  local move = game.siegeGroupMove
-  context.verify(move + 0x5B, 'group move playable map check', playableSignature)
-  local playable = read(move + 0x66)
-  assert(playable > 0 and read(move + 0xC1) == game.mapRows,
-    'AIC Tactics: inconsistent native group move map layout')
+  local playable = M.resolvePlayable(game).playableTiles
   -- Every native caller lies inside the AI state update. Require all three.
   local owner = game.updateAIPlayerState
   local function callsTo(target)

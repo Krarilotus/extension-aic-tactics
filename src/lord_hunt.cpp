@@ -1,5 +1,6 @@
 #include "aic_tactics/lord_hunt.hpp"
 #include "aic_tactics/allies.hpp"
+#include "aic_tactics/combat.hpp"
 #include "aic_tactics/diagnostics.hpp"
 #include "aic_tactics/groups.hpp"
 #include "aic_tactics/runtime.hpp"
@@ -24,18 +25,12 @@ int lordHuntUnits[9];
 
 namespace {
 const unsigned int PlayerStride = 0x39F4;
-// Packed isometric tile count of a 400x400 map (OpenSHC Map/TileMapState.hpp).
-const int TileCapacity = 80400;
 const int LordType = 55;
 // UnitInstructionType values of the native group order.
 const int OrderAttackUnit = 4;
 const int OrderAttackBuilding = 9;
 const int OrderAttackWall = 23;
 const short AggressiveStance = 2;      // UnitStanceEnum
-// Logic layer: wall or gatehouse (OpenSHC Logic1); tiles with 0x2 as well are
-// not attacked as walls.
-const int WallFlag = 0x100;
-const int NotWallFlag = 0x2;
 const unsigned int ClosedTicks = 200;  // the way to the lord shut this long ends a hunt
 const unsigned int ReorderTicks = 80;  // hunters off the lord get the order again
 const int WallSearch = 30;             // tiles around the split troops searched for walls
@@ -65,7 +60,6 @@ int breachNoted[9];
 
 unsigned int playerAddress(int player) { return nativeBindings.players + player * PlayerStride; }
 int field(int player, unsigned int offset) { return at<int>(playerAddress(player) + offset); }
-unsigned int buildingAddress(int building) { return nativeBindings.buildings + 0x14 + building * 0x32C; }
 
 // Marks the tribes of the player's army slots as the player's, from the game's records.
 void markOwners(int player)
@@ -106,18 +100,6 @@ bool enabled(int ch)
 // PlayerData.aiType is zero for a human player on every peer.
 bool human(int player) { return player >= 1 && player <= 8 && field(player, 0x2300) == 0; }
 int team(int player) { return at<int>(nativeBindings.teams + player * 4); }
-
-int area(int tile)
-{
-    return tile > 0 && tile < TileCapacity ? at<unsigned short>(nativeBindings.areaMap + tile * 2) : 0;
-}
-
-int tileAt(int x, int y)
-{
-    if (x < 0 || y < 0 || x >= 400 || y >= 400) return 0;
-    const int tile = at<int>(nativeBindings.mapRows + y * 12) + x;
-    return tile > 0 && tile < TileCapacity ? tile : 0;
-}
 
 // Area of the keep tile, as the AI's own breach test reads it.
 int keepArea(int player)
@@ -224,14 +206,6 @@ bool leftAlone(int type)
 // Archers, crossbowmen, Arabian archers, slingers and horse archers walk with
 // the split troops and shoot what they meet instead of attacking buildings.
 bool ranged(int type) { return type == 22 || type == 23 || type == 70 || type == 72 || type == 74; }
-
-bool wallOf(int tile, int player, bool searching)
-{
-    if (tile <= 0 || tile >= TileCapacity) return false;
-    const int flags = at<int>(nativeBindings.tileLogic + tile * 4);
-    if (!(flags & WallFlag) || (searching && (flags & NotWallFlag))) return false;
-    return (at<unsigned char>(nativeBindings.tileWallOwner + tile) & 7) + 1 == player;
-}
 
 struct Candidate { int first; int second; int unit; };
 
@@ -468,7 +442,7 @@ bool nearestBuilding(Reach& memo, int castle, int fromArea, int x, int y, int& b
         if (at<short>(address + 0xD0) == 0 || at<short>(address + 0xD6) != castle) continue;
         int ex = 0, ey = 0;
         buildingTile(address, ex, ey);
-        if (!tileAt(ex, ey)) continue;
+        if (!tileIndex(ex, ey)) continue;
         const Candidate candidate = {distance(ex, ey, x, y), id, id};
         insert(list, listed, candidate);
     }
@@ -476,7 +450,7 @@ bool nearestBuilding(Reach& memo, int castle, int fromArea, int x, int y, int& b
         const unsigned int address = buildingAddress(list[index].unit);
         int ex = 0, ey = 0;
         buildingTile(address, ex, ey);
-        if (!reaches(memo, fromArea, area(tileAt(ex, ey)))) continue;
+        if (!reaches(memo, fromArea, area(tileIndex(ex, ey)))) continue;
         building = list[index].unit;
         uid = at<unsigned int>(address + 0xD8);
         bx = ex;
@@ -492,12 +466,12 @@ bool nearestWall(Reach& memo, int castle, int fromArea, int x, int y, int& wall,
     int best = -1;
     for (int ty = y - WallSearch < 0 ? 0 : y - WallSearch; ty <= y + WallSearch && ty < 400; ++ty)
         for (int tx = x - WallSearch < 0 ? 0 : x - WallSearch; tx <= x + WallSearch && tx < 400; ++tx) {
-            const int tile = tileAt(tx, ty);
+            const int tile = tileIndex(tx, ty);
             if (!wallOf(tile, castle, true)) continue;
             const int d = distance(tx, ty, x, y);
             if (best >= 0 && d >= best) continue;
             for (int side = 0; side < 4; ++side) {
-                if (!reaches(memo, fromArea, area(tileAt(tx + sides[side][0], ty + sides[side][1])))) continue;
+                if (!reaches(memo, fromArea, area(tileIndex(tx + sides[side][0], ty + sides[side][1])))) continue;
                 best = d;
                 wall = tile;
                 wx = tx;
@@ -742,6 +716,11 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     if (player < 1 || player > 8) return change;
     LordHuntState& state = lordHunts[player];
     if (state.returning) returnGroups(aic, player, state);
+    // An ally order names the castle: no hunt and no retarget while it stands.
+    if (allyOrder(player)) {
+        if (state.origin) finish(aic, player, state);
+        return change;
+    }
     const int ch = character(player);
     const int phase = field(player, 0x2BA4);
     const int target = field(player, 0x2BD8);

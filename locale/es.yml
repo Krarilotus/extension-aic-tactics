@@ -2,8 +2,8 @@ patrolOrders: Grupos de patrulla de ataque
 patrolOrders_descr: Ordena a ambos grupos atacar cuando la IA dispone de un segundo grupo de patrulla.
 patrolOrders_all: Usar ambos grupos de patrulla de ataque
 patrolOrders_native: Predeterminado del juego
-patrolFormation: Ruta de la segunda patrulla
-patrolFormation_descr: Elige adónde se dirige el segundo grupo de patrulla durante un ataque.
+patrolFormation: Ruta de las patrullas
+patrolFormation_descr: Elige adónde se dirigen los grupos de patrulla durante un ataque.
 patrolFormation_wing: "Junto al primer grupo"
 patrolFormation_mirror: Lado opuesto del castillo
 patrolFormation_native: Predeterminado del juego
