@@ -118,9 +118,10 @@ struct SiegeHarassPlan {
     // Gathering: start of the wait. Engaged: the advance or the last shot.
     unsigned int phaseTick;
     unsigned int nextDecisionTick;
-    int side; // 0..7, 0 faces the attacker's keep
+    int side; // Side number of a saved plan without a compass octant, else 0.
     int phase;
-    int unused[3]; // Keeps the saved nine-word layout.
+    int compass; // 1..8: the side's compass octant + 1.
+    int unused[2]; // Keeps the saved nine-word layout.
 };
 extern SiegeHarassCensus siegeHarassCensus[9];
 extern SiegeHarassPlan siegeHarassPlans[9];

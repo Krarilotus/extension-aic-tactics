@@ -39,8 +39,8 @@ defaults to the module fallback of 3.
   go straight to a free firing place on that side.
 - **A new group waits behind the line.** Otherwise the engines wait 10
   tiles behind their firing places. When `SiegeHarassMinEngines` engines wait
-  there, they all advance at once; if the game accepts fewer advance orders,
-  they wait again. After one game month a waiting pair may advance; zero or one
+  there, they all advance at once; engines already firing count toward them.
+  If the game accepts fewer advance orders, they wait again. After one game month a waiting pair may advance; zero or one
   lets a single engine go.
 
 Firing places stand at three quarters of the shorter engine range from the

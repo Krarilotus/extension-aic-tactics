@@ -112,6 +112,28 @@ int distance(unsigned int unit, int x, int y)
     const TilePoint slot = {x, y};
     return patrolDistance(position, slot);
 }
+// The firing and waiting slots of one engine type on the chosen side.
+struct Layout {
+    int x[20], y[20], waitX[20], waitY[20];
+    bool onMap[20], taken[20];
+};
+void buildLayout(const Side& side, int type, Layout& layout)
+{
+    for (int slot = 0; slot < 20; ++slot) {
+        layout.onMap[slot] = slotPoint(side, slot, type, 0, layout.x[slot], layout.y[slot]);
+        slotPoint(side, slot, type, WaitTiles, layout.waitX[slot], layout.waitY[slot]);
+        layout.taken[slot] = false;
+    }
+}
+// A claimed slot also takes the other type's slots on the same tile.
+void claim(Layout layouts[2], int type, int slot)
+{
+    const int x = layouts[type].x[slot], y = layouts[type].y[slot];
+    for (int other = 0; other < 2; ++other)
+        for (int index = 0; index < 20; ++index)
+            if (layouts[other].x[index] == x && layouts[other].y[index] == y) layouts[other].taken[index] = true;
+    layouts[type].taken[slot] = true;
+}
 }
 
 void __cdecl resetSiegeHarassCensus()
@@ -176,12 +198,28 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
         return;
     }
     const int lordUID = combatCensus[target].lordUID;
+    const int targetX = playerValue(target, 0x98);
+    const int targetY = playerValue(target, 0x9C);
+    const int ownX = playerValue(player, 0x98);
+    const int ownY = playerValue(player, 0x9C);
     if (plan.target != target || plan.lordUID != lordUID
         || (plan.phase != Gathering && plan.phase != Engaged)) {
         std::memset(&plan, 0, sizeof(plan));
         plan.target = target;
         plan.lordUID = lordUID;
         plan.phase = Gathering;
+        // A new plan starts on the compass direction nearest to the attacker's keep.
+        const int home = patrolOctant(ownX - targetX, ownY - targetY);
+        plan.compass = (home < 0 ? 0 : home) + 1;
+    } else if (!plan.compass) {
+        // A plan without a compass octant numbers its sides from the axis
+        // toward the attacker's keep.
+        const int sideX = ownX < targetX ? -1 : 1;
+        const int sideY = ownY < targetY ? -1 : 1;
+        const int directionX[8] = {sideX, sideX, 0, -sideX, -sideX, -sideX, 0, sideX};
+        const int directionY[8] = {0, sideY, sideY, sideY, 0, -sideY, -sideY, -sideY};
+        plan.compass = patrolOctant(directionX[plan.side & 7], directionY[plan.side & 7]) + 1;
+        plan.side = 0;
     }
     const int characterID = character(player);
     const int nativeMaximum = at<int>(nativeBindings.aicRecords
@@ -195,10 +233,6 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
     if (plan.phaseTick == 0) plan.phaseTick = now ? now : 1;
     if (static_cast<int>(now - plan.nextDecisionTick) < 0) return;
     const int desired = clamp(minimum(characterID), 1, clamp(nativeMaximum, 1, 20));
-    const int targetX = playerValue(target, 0x98);
-    const int targetY = playerValue(target, 0x9C);
-    const int ownX = playerValue(player, 0x98);
-    const int ownY = playerValue(player, 0x9C);
     if (targetX < 8 || targetX >= 392 || targetY < 8 || targetY >= 392) {
         plan.nextDecisionTick = now + 400;
         return;
@@ -222,39 +256,39 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
             && (at<int>(unit + 0x3BC) > 0 || at<short>(unit + 0x39C) == 9);
         if (firing[index]) ++firingCount;
     }
-    if (firingCount) {
-        plan.phase = Engaged;
+    // Shots keep an engaged plan engaged. A gathering plan engages only when
+    // its required advance is met.
+    if (plan.phase == Engaged && firingCount) {
         plan.phaseTick = now;
     } else if (plan.phase == Engaged && now - plan.phaseTick >= 800) {
         // A month after the advance or the last shot, no engine fires from
         // this side.
-        plan.side = (plan.side + 1) & 7;
+        plan.compass = (plan.compass & 7) + 1;
         plan.phase = Gathering;
         plan.phaseTick = now;
     }
-    // Side 0 is the compass direction nearest to the attacker's keep; the
-    // next sides follow clockwise.
-    const int home = patrolOctant(ownX - targetX, ownY - targetY);
-    const int choice = ((home < 0 ? 0 : home) + plan.side) & 7;
     int directionX, directionY;
-    patrolOctantVector(choice, directionX, directionY);
+    patrolOctantVector(plan.compass - 1, directionX, directionY);
     const Side side = {targetX, targetY, directionX, directionY,
         directionX && directionY ? radius * 3 / 4 : radius,
         radius, census.count < 5 ? census.count : 5};
+    Layout layouts[2];
+    buildLayout(side, 39, layouts[0]);
+    buildLayout(side, 77, layouts[1]);
     // Each firing engine takes the nearest free slot it stands on.
-    bool taken[20] = {};
     for (int index = 0; index < census.count; ++index) {
         if (!firing[index]) continue;
         const SiegeHarassEngine& engine = census.engines[index];
         const unsigned int unit = nativeBindings.unitRecords + engine.unit * 0x490;
+        const int type = engine.type == 77;
+        const Layout& layout = layouts[type];
         int nearest = -1, nearestDistance = SlotTiles + 1;
         for (int slot = 0; slot < 20; ++slot) {
-            int x, y;
-            if (taken[slot] || !slotPoint(side, slot, engine.type, 0, x, y)) continue;
-            const int away = distance(unit, x, y);
+            if (layout.taken[slot] || !layout.onMap[slot]) continue;
+            const int away = distance(unit, layout.x[slot], layout.y[slot]);
             if (away < nearestDistance) { nearest = slot; nearestDistance = away; }
         }
-        if (nearest >= 0) taken[nearest] = true;
+        if (nearest >= 0) claim(layouts, type, nearest);
     }
     // Firing engines get no order. While one fires, the others join the
     // firing line; otherwise they gather on the waiting slots behind it.
@@ -263,14 +297,18 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
     int readyTribe[20], readyX[20], readyY[20];
     for (int index = 0; index < census.count; ++index) {
         if (!member[index] || firing[index]) continue;
-        while (slot < 20 && taken[slot]) ++slot;
+        const SiegeHarassEngine& engine = census.engines[index];
+        const int type = engine.type == 77;
+        const Layout& layout = layouts[type];
+        while (slot < 20 && layout.taken[slot]) ++slot;
         if (slot == 20) break;
         ++idle;
-        const SiegeHarassEngine& engine = census.engines[index];
         const unsigned int unit = nativeBindings.unitRecords + engine.unit * 0x490;
-        int x, y, waitX, waitY;
-        const bool onMap = slotPoint(side, slot, engine.type, 0, x, y);
-        slotPoint(side, slot++, engine.type, WaitTiles, waitX, waitY);
+        const int x = layout.x[slot], y = layout.y[slot];
+        const int waitX = layout.waitX[slot], waitY = layout.waitY[slot];
+        const bool onMap = layout.onMap[slot];
+        if (onMap) claim(layouts, type, slot);
+        ++slot;
         if (!onMap) continue;
         if (engaged && distance(unit, x, y) <= SlotTiles) {
             ++reachable;
@@ -291,21 +329,23 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
     if (!engaged) {
         // After the timeout, advance a smaller group, but not a lone engine
         // when a group was requested. Explicit minimum 0/1 allows one.
+        // Engines already firing count toward the advance.
         const bool timedOut = now - plan.phaseTick >= 800;
         const int required = desired > 1 ? 2 : 1;
-        if (ready >= desired || (timedOut && ready >= required)) {
+        if (ready + firingCount >= desired || (timedOut && ready + firingCount >= required)) {
             // The group is engaged only when enough advance orders were
             // accepted; after a partial advance it gathers again.
             int advanced = 0;
             for (int index = 0; index < ready; ++index)
                 if (moveGroup(readyTribe[index], readyX[index], readyY[index])) ++advanced;
             issued += advanced;
+            advanced += firingCount;
             if (advanced >= desired || (timedOut && advanced >= required)) {
                 plan.phase = Engaged;
                 plan.phaseTick = now;
             }
         } else if (idle && (!reachable || (timedOut && reachable < required && reachable < idle))) {
-            plan.side = (plan.side + 1) & 7;
+            plan.compass = (plan.compass & 7) + 1;
             plan.phaseTick = now;
         }
     }

@@ -127,7 +127,7 @@ int main()
     updateSiegeHarassment(aic, 1);
     assert(pathCalls == 2 && moveCalls == 2);
     assert(moveX[1] == 46 && moveX[2] == 51);
-    assert(siegeHarassPlans[1].phase == 2 && siegeHarassPlans[1].side == 0);
+    assert(siegeHarassPlans[1].phase == 2 && siegeHarassPlans[1].compass == 5);
     setupEngine(3, 39);
     tick = combatCensusTick = 1400;
     census(3);
@@ -141,7 +141,7 @@ int main()
     assert(moveX[1] == 56 && moveX[2] == 61 && moveX[3] == 56);
     assert(moveX[1] != moveX[2] || moveY[1] != moveY[2]);
     assert(moveX[1] != moveX[3] || moveY[1] != moveY[3]);
-    assert(siegeHarassPlans[1].phase == 3 && siegeHarassPlans[1].side == 0);
+    assert(siegeHarassPlans[1].phase == 3 && siegeHarassPlans[1].compass == 5);
     // Firing engines get no order, also one firing away from its slot. An idle
     // engine joins a free firing slot on the same side.
     place(1, moveX[1], moveY[1]);
@@ -153,7 +153,7 @@ int main()
     updateSiegeHarassment(aic, 1);
     assert(moveCalls == 9 && moveX[1] == 0 && moveX[2] == 0);
     assert(moveX[3] == 56 && moveY[3] == 100);
-    assert(siegeHarassPlans[1].side == 0);
+    assert(siegeHarassPlans[1].compass == 5);
     siegeHarassPolicy[1] = 2;
     assert(suppressNativeSiegeHarassMove(0x490) == 0);
     tick = combatCensusTick = 2600;
@@ -166,7 +166,7 @@ int main()
     tick = combatCensusTick = 3000;
     census(3);
     updateSiegeHarassment(aic, 1);
-    assert(siegeHarassPlans[1].side == 1 && siegeHarassPlans[1].phase == 2);
+    assert(siegeHarassPlans[1].compass == 6 && siegeHarassPlans[1].phase == 2);
     assert(moveCalls == 12);
     siegeHarassMinimum[1] = 1; // Explicit zero: launch any ready engine.
     std::memset(&siegeHarassPlans[1], 0, sizeof(SiegeHarassPlan));
@@ -221,6 +221,6 @@ int main()
     tick = combatCensusTick = 6800;
     updateSiegeHarassment(aic, 1);
     // Timeout must not launch a lone engine; the side yields too few slots.
-    assert(moveCalls == beforeSolo + 1 && siegeHarassPlans[1].side == 1);
+    assert(moveCalls == beforeSolo + 1 && siegeHarassPlans[1].compass == 6);
     return 0;
 }
