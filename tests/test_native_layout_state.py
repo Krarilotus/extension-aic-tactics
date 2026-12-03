@@ -35,20 +35,21 @@ def test_extreme_cursor_past_native_membership_is_rejected_before_writes():
     ''')
 
 
-def test_army_restore_uses_resolved_player_and_tribe_roots_and_stride():
+def test_army_restore_hands_reconciliation_to_the_native_owner():
     state().execute('''
-      native.game.players=200000;native.game.tribes=900000
-      native.game.unitCapacity=10000;native.game.tribeMemberWords=625;native.game.tribeStride=0x688
-      memory[native.game.players+0x39F4+0x2300]=5
-      memory[native.configuration+4*352+316]=1
+      native.restoreReserves=190900
+      local calls=0
+      core.exposeCode=function(address)
+        return function()
+          if address==native.restoreReserves then
+            assert(memory[native.reserves+196+20]==1249 and memory[native.reserves+196+24]==123)
+            calls=calls+1
+          end
+        end
+      end
+      local owner=require('state').new(native,true,version)
       memory[native.reserves+196+20]=1249
       memory[native.reserves+196+24]=123
-      local tribe=native.game.tribes+1249*0x688
-      memory[tribe+0x34]=123;memory[tribe+0x2C]=1;memory[tribe+0x40]=2
-      state.restore(state.capture())
-      assert(memory[native.reserveGroupOwner+1249*4]==1)
-      assert(memory[native.reserveGroupUID+1249*4]==123)
-      memory[tribe+0x34]=456
-      state.restore(state.capture())
-      assert(memory[native.reserveGroupOwner+1249*4]==0)
+      owner.restore(owner.capture())
+      assert(calls==1)
     ''')

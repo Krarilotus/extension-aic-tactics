@@ -140,10 +140,9 @@ bool destinationRoom(void* aic, int player, int role)
 
 // A reserve whose AI no longer prepares during attacks drains into the native
 // attack groups regardless of the current role and army quotas.
-void transferReturningReserve(void* aic, int player)
+void transferReturningReserve(void* aic, int player, bool drain)
 {
     ReserveState& state = reserves[player];
-    const bool drain = !enabled(player);
     int moved = 0, inspectedWords = 0;
     // Only the native groups' member bitsets are walked. The saved cursors keep
     // dense and empty groups within the same work budget on every peer.
@@ -159,13 +158,15 @@ void transferReturningReserve(void* aic, int player)
             ++inspectedWords;
             continue;
         }
-        const int current = field(player, (nativeBindings.players + 0x2BA8) + (role - 10) * 4);
-        const int combat = field(player, (nativeBindings.players + 0x30F0)) - field(player, (nativeBindings.players + 0x2BA8));
-        if (!drain && (current >= roleLimit(aic, player, role) || (role != 10 && combat >= combatLimit(aic, player)))) {
-            state.transferSlot = (index + 1) % 22;
-            state.transferWord = 0;
-            ++inspectedWords;
-            continue;
+        if (!drain) {
+            const int current = field(player, (nativeBindings.players + 0x2BA8) + (role - 10) * 4);
+            const int combat = field(player, (nativeBindings.players + 0x30F0)) - field(player, (nativeBindings.players + 0x2BA8));
+            if (current >= roleLimit(aic, player, role) || (role != 10 && combat >= combatLimit(aic, player))) {
+                state.transferSlot = (index + 1) % 22;
+                state.transferWord = 0;
+                ++inspectedWords;
+                continue;
+            }
         }
         unsigned int bits = at<unsigned short>(Tribes + source.id * nativeBindings.tribeStride + 0x60 + state.transferWord * 2);
         ++inspectedWords;
@@ -248,6 +249,23 @@ void resetReserveCensus()
     std::memset(reserveGroupUID, 0, sizeof(reserveGroupUID));
     std::memset(excludedCounts, 0, sizeof(excludedCounts));
     for (int player = 1; player <= 8; ++player) if (owned(player)) indexGroups(player);
+}
+
+// After a save is restored: the reserve of an AI that no longer prepares during
+// attacks becomes a returning reserve while it names a group. Then the group
+// index is rebuilt for the reserves this module owns. Before any feature has
+// published the native bindings, no hook reads the reserves.
+void __cdecl restoreReserves()
+{
+    if (!nativeBindings.players) return;
+    for (int player = 1; player <= 8; ++player) {
+        if (enabled(player)) continue;
+        ReserveState& state = reserves[player];
+        state.deployed = 0;
+        state.returning = 0;
+        for (int index = 0; index < 22; ++index) if (state.groups[index].id) state.returning = 1;
+    }
+    resetReserveCensus();
 }
 
 void countReserveUnit(int unit)
@@ -335,10 +353,12 @@ int __fastcall reserveRecruitType(void* aic, void*, int player, int role)
 
 void prepareArmyUpdate(void* aic, int player)
 {
-    if (!owned(player)) return;
+    if (player < 1 || player > 8) return;
+    const bool prepares = enabled(player);
     ReserveState& state = reserves[player];
-    if (state.returning && field(player, (nativeBindings.players + 0x2BA4)) == 0) transferReturningReserve(aic, player);
-    if (enabled(player)) return;
+    if (!prepares && !state.returning) return;
+    if (state.returning && field(player, (nativeBindings.players + 0x2BA4)) == 0) transferReturningReserve(aic, player, !prepares);
+    if (prepares) return;
     for (int index = 0; index < 22; ++index) if (size(state.groups[index], player) > 0) return;
     std::memset(&state, 0, sizeof(state));
 }

@@ -23,6 +23,7 @@ bool reserveRoleAvailable(void* aic, int player, int role);
 // the native attack army census and tunneller cleanup leave it alone.
 int __cdecl isReserveUnit(int unit);
 void resetReserveCensus();
+void __cdecl restoreReserves();
 void countReserveUnit(int unit);
 void completeReserveCensus();
 void prepareArmyUpdate(void* aic, int player);
