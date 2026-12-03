@@ -134,6 +134,13 @@ They never borrow defenders, assault troops or reserve troops. A group needs a
 combatant; utility units only join a group whose census contains combatants.
 New groups wait for the next native census before selecting a target.
 
+While no group holds a target and the raid troops are below the native raid size
+(`RaidUnitsBase` plus the current random part), the native raid update runs:
+group members return to the native raid groups, which gather at home as in the
+game. At the native raid size the groups form and raid. A group whose target is
+lost keeps the raid under way until its next decision retargets it or sends it
+home.
+
 Each group reserves one building ID/UID. Other groups skip it; excess groups wait
 when no distinct safe target is available. Invalid/reused buildings, allies and
 retiring groups release reservations. Fewer troops produce fewer groups; excess

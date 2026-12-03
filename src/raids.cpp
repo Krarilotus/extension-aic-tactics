@@ -461,9 +461,10 @@ bool joinRaidSlot(void* aic, int player, int id, int source, int& freeGroups)
     return true;
 }
 
-// Split raid groups of an AI whose raid policy is now native, for example from
-// a save: each group returns home, and its members join the native raid slots,
-// at most 16 per update. The group stays the player's until it is empty.
+// Split raid groups that the native raid update takes over (raid policy now
+// native, or raiders gathering): each group returns home, and its members join
+// the native raid slots, at most 16 per update. The group stays the player's
+// until it is empty.
 void returnSplitRaiders(void* aic, int player)
 {
     RaidState& state = raidStates[player];
@@ -596,22 +597,30 @@ bool updateSplitRaids(void* aic, int player)
         return false;
     }
     RaidState& state = raidStates[player];
+    bool raiding = false;
     for (int index = 0; index < 4; ++index) {
         RaidGroup& group = state.groups[index];
         if (!validGroup(group.tribe, player)) {
             std::memset(&group, 0, sizeof(group));
             std::memset(&raidGroupCensus[player][index], 0, sizeof(RaidGroupCensus));
-        } else if (group.building && !validBuilding(player, *config, group.building, group.buildingUID)) {
-            returnHome(aic, player, group);
-            if (config->policy != RandomNearbyRaid) group.pathCursor = 0;
+        } else if (group.building) {
+            raiding = true;
         }
     }
-    int desired = field(player, (nativeBindings.players + 0x30EC)) / config->minimumSize;
+    // A group keeps a lost target until its decision retargets it or sends it
+    // home. While no group holds a target, the native raid update gathers the
+    // raiders until they reach the native raid size.
+    const int raiders = field(player, (nativeBindings.players + 0x30EC));
+    const int character = field(player, (nativeBindings.players + 0x2300));
+    if (!raiding && raiders < reinterpret_cast<TwoQuery>(nativeBindings.raidMaximum)(aic, character - 1, player)) {
+        returnSplitRaiders(aic, player);
+        return false;
+    }
+    int desired = raiders / config->minimumSize;
     if (desired < 0) desired = 0;
     if (desired > config->groups) desired = config->groups;
     fillGroups(aic, player, desired, *config);
     int& timer = field(player, (nativeBindings.players + 0x2B78));
-    const int character = field(player, (nativeBindings.players + 0x2300));
     const int interval = *reinterpret_cast<int*>(static_cast<unsigned char*>(aic) + (character - 1) * 0x2A4 + 0x1F0);
     if (interval <= 1 || timer < 0 || timer >= interval - 1) timer = 0;
     else ++timer;
