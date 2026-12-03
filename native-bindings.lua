@@ -54,6 +54,7 @@ local owners = {
   Queries = {'native-aic-queries'},
   Market = {'native-combat-bindings', 'resolveMarket'},
   Combat = {'native-combat-bindings'},
+  RaidPhase = {'native-combat-bindings', 'resolveRaidPhase'},
   Siege = {'native-siege-bindings'},
   GroupMove = {'native-siege-bindings', 'resolveGroupMove'},
   Engineer = {'native-role-bindings'},

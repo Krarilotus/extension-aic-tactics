@@ -42,18 +42,23 @@ bool raidPoliciesEnabled();
 void rejoinStrayRaiders(void* aic, int player);
 void resetRaidUnitCensus();
 void countRaidUnit(int unit, int power);
+// The native raid census of an AI with a raid policy counts only the raiders
+// in its raid slots.
+void completeRaidUnitCensus();
 void __cdecl resetRaidBuildingCensus();
 void __cdecl countRaidBuilding(int building);
 void __cdecl completeRaidBuildingCensus();
-// The native activity check before a raid slot group's raid order or raid
-// move. For an AI with a raid policy, an idle slot group in the native raid
-// phase gets no native order: the split groups take the raid slots' troops.
-int __fastcall divertRaidPhase(void* aic, void*, int group, int slot, int engaged);
+// The native raid order of a raid slot group. For an AI with a raid policy
+// whose raiders have a split group to join, the slot is released to the split
+// groups instead; the native update keeps its target and countdown writes.
+void __fastcall orderRaidSlot(void* units, void*, int group, int order, int building, unsigned int uid, int queued);
+// The native activity check before a moving raid slot's raid move. An idle
+// slot is released to the split groups as at the raid order and gets no move.
+int __fastcall divertRaidMove(void* aic, void*, int group, int slot, int engaged);
 // Hands back the split raid groups of an AI that now raids natively.
 void returnNativeRaidGroups(void* aic, int player);
-// After the native raid update: moves the raid slots' troops into the split
-// groups when the native raid phase was reached, and runs one group's target
-// decision.
+// After the native raid update: moves the troops of the released raid slots
+// into the split groups and runs one group's target decision.
 void updateSplitRaids(void* aic, int player);
 
 } // namespace SHC141

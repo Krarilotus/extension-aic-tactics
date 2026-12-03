@@ -702,14 +702,14 @@ handled:
   function native.activateAllyRelief() native.activateCombat() end
   function native.preflightAllyGoods()
     native.preflightCombat()
-    native.preflightRaids()
+    native.preflightBuildingCensus()
     allyBindings.preflight(game, allyGoldHooks)
   end
   function native.activateAllyGoods()
     if allyGoldHooks then return end
     native.preflightAllyGoods()
     native.activateCombat()
-    native.activateRaids()
+    native.activateBuildingCensus()
     allyGoldHooks = allyBindings.install(game, native.allyGoldRequestAllowed, native.allyGoldRequestCommand)
   end
   -- The keep order installs nothing; it runs in relief's hooks.
@@ -812,7 +812,7 @@ handled:
   optional('Recruitment', 'weighted recruitment', recruitment)
   optional('Composition', 'defender composition', recruitment, 'Recruitment')
   optional('Combat', 'attack control', combat)
-  optional('Raids', 'raid targeting', plus(combat, 'Siege'), 'Combat')
+  optional('Raids', 'raid targeting', plus(combat, 'Siege', 'RaidPhase'), 'Combat')
   optional('SafePlacement', 'safe siege placement', siege)
   optional('SiegePayment', 'siege resource payment', siege, 'SafePlacement')
   optional('SiegeHarassment', 'coordinated siege harassment', plus(siege, 'GroupMove'), 'SafePlacement',
@@ -826,7 +826,7 @@ handled:
   optional('AllyRelief', 'ally relief', {'AICLayout', 'Layout', 'Army', 'Groups', 'Market', 'Siege', 'Allies', 'GroupMove',
     'Playable', 'Area'},
     'Combat')
-  optional('AllyGoods', 'ally goods', {'AICLayout', 'Layout', 'Market', 'Allies'}, 'Combat', 'Raids')
+  optional('AllyGoods', 'ally goods', {'AICLayout', 'Layout', 'Market', 'Allies'}, 'Combat')
   optional('AllyGates', 'relief gate opening', {'Layout', 'Gate'}, 'AllyRelief')
   optional('AllyReliefKeep', 'relief on the keep', {'Layout', 'Keep'}, 'AllyRelief')
   optional('TowerCrew', 'siege tower crews', {'Grace', table.unpack(siege)})

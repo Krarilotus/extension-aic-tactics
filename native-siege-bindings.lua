@@ -250,7 +250,7 @@ function M.resolve(game)
     siegeRangeSelection = harassTargeting + 0x1f2,
     siegeCatapultSelector = core.readInteger(catapultCase + 1),
     siegeFireRange = harassTargeting + 0x1ec,
-    siegeCatapultPathGate = catapultGate,
+    siegeCatapultUpdate = catapultUpdate, siegeCatapultPathGate = catapultGate,
     siegeCatapultPathExit = catapultExit, siegeFirePathGate = fireGate,
     siegeFirePathExit = fireExit}
 end

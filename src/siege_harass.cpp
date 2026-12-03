@@ -275,7 +275,9 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
     Layout layouts[2];
     buildLayout(side, 39, layouts[0]);
     buildLayout(side, 77, layouts[1]);
-    // Each firing engine takes the nearest free slot it stands on.
+    // Each firing engine takes the nearest free slot it stands on. Only those
+    // on this side's firing line count toward its advance.
+    int sideFiring = 0;
     for (int index = 0; index < census.count; ++index) {
         if (!firing[index]) continue;
         const SiegeHarassEngine& engine = census.engines[index];
@@ -288,7 +290,7 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
             const int away = distance(unit, layout.x[slot], layout.y[slot]);
             if (away < nearestDistance) { nearest = slot; nearestDistance = away; }
         }
-        if (nearest >= 0) claim(layouts, type, nearest);
+        if (nearest >= 0) { claim(layouts, type, nearest); ++sideFiring; }
     }
     // Firing engines get no order. While one fires, the others join the
     // firing line; otherwise they gather on the waiting slots behind it.
@@ -329,17 +331,17 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
     if (!engaged) {
         // After the timeout, advance a smaller group, but not a lone engine
         // when a group was requested. Explicit minimum 0/1 allows one.
-        // Engines already firing count toward the advance.
+        // Engines already firing from this side count toward the advance.
         const bool timedOut = now - plan.phaseTick >= 800;
         const int required = desired > 1 ? 2 : 1;
-        if (ready + firingCount >= desired || (timedOut && ready + firingCount >= required)) {
+        if (ready + sideFiring >= desired || (timedOut && ready + sideFiring >= required)) {
             // The group is engaged only when enough advance orders were
             // accepted; after a partial advance it gathers again.
             int advanced = 0;
             for (int index = 0; index < ready; ++index)
                 if (moveGroup(readyTribe[index], readyX[index], readyY[index])) ++advanced;
             issued += advanced;
-            advanced += firingCount;
+            advanced += sideFiring;
             if (advanced >= desired || (timedOut && advanced >= required)) {
                 plan.phase = Engaged;
                 plan.phaseTick = now;

@@ -134,17 +134,27 @@ They never borrow defenders, assault troops or reserve troops. A group needs a
 combatant before utility units join it.
 
 The native raid update runs on every AI update and keeps its timer, countdown,
-slot checks and gathering. Where it would give a raid slot group its raid order,
-the troops of the six raid slots move into the split groups instead: up to
-`RaidGroupCount` groups, one for each `RaidMinGroupSize` raid troops and at least
-one. New groups wait for the next native census and until the raid slots are
-empty before they select their first targets.
+slot checks, gathering and target bookkeeping. Where it gives a raid slot group
+its raid order (or, for the two moving slots, its raid move), that slot's troops
+move into the split groups instead. Only slots the native update releases are
+taken. The raid's full strength is the native raid maximum, divided into up to
+`RaidGroupCount` groups of at least `RaidMinGroupSize` and at least one. Raiding
+groups below that size take the released troops first; the rest go to the
+smallest group, and new groups form while free group records last. Without a
+group to join, the slot raids natively. New groups wait for the next native
+census and until the slots released in that update are empty before they select
+their first targets.
+
+The native raid census counts only the raid troops in the raid slots, so the
+game recruits and gathers the next raid at home while split groups are out.
+Once a released raid has left the raid slots, the native raid phase ends as when
+no raider is left.
 
 A group raids until it is destroyed. A lost target is replaced at the group's
-next decision; a group stays where it is when its path checks fail. A group that
-finds no target goes home and its troops join the native raid slots. Raid troops
-recruited during a raid gather in the native raid slots. When the native raid
-update would send them out, they join the groups still raiding.
+next decision; a group stays where it is when its path checks fail. When every
+candidate is too exposed or taken by another group, the group keeps its current
+order and decides again later. A group goes home and its troops join the native
+raid slots only when its scope has no raidable building left.
 
 Each group reserves one building ID/UID. Other groups skip it; excess groups wait
 when no distinct safe target is available. Invalid/reused buildings, allies and
@@ -154,7 +164,7 @@ Selection reads at most seven native 100-building lists and keeps eight candidat
 One group receives at most two native area-path checks per AI update. Round-robin
 decisions and saved pending flags service every group after `RaidRetargetDelay`;
 no competing clock is added. Troops move into the groups within the same
-64-word/16-unit budget as reserves; a group without a target returns at once. Group state 3 is pending deletion and cannot receive troops.
+64-word/16-unit budget as reserves; a group whose scope has no raidable building left returns at once. Group state 3 is pending deletion and cannot receive troops.
 
 Candidates are economic/service buildings in these explicit categories:
 
@@ -176,7 +186,7 @@ Risk uses the surrounding 3×3 cells of a 16-tile grid, filled during the game's
 existing censuses. Danger is hostile mobile combat power plus 25 per nearby static
 defense. Static defenses deal damage: killing pits, pitch ditches, tower engines
 and each dog in a war dog cage. Gatehouses and towers do not count by themselves;
-troops standing on them count twice. The game gives cage dogs no combat value,
+troops standing up on an intact one count twice. The game gives cage dogs no combat value,
 so each caged dog uses the static-defense weight; a full cage counts 100.
 Low permits danger up to one quarter of group power and excludes static defenses;
 Medium permits one half; High permits twice its power. High still requires native

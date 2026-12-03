@@ -1,7 +1,7 @@
 local M = {}
 
 function M.attach(native)
-  local installed, raidsInstalled = false, false
+  local installed, censusInstalled, raidsInstalled = false, false, false
   local game = native.game
   local sites, originals, calls = game.combatSites, game.combatOriginals, game.combatCalls
   local function loadSites()
@@ -21,15 +21,20 @@ function M.attach(native)
     end
   end
 
-  function native.preflightRaids()
-    if raidsInstalled then return end
+  function native.preflightBuildingCensus()
+    if censusInstalled then return end
     loadSites()
     for _, name in ipairs({'buildingReset','buildingCount','buildingComplete'}) do
       context.verify(sites[name],name,originals[name])
     end
-    for _, name in ipairs({'raidOrderCheck','raidMoveCheck'}) do
-      assert(context.call(sites[name],name)==game.raidActivity, 'AIC Tactics: native raid phase was replaced')
-    end
+  end
+
+  function native.preflightRaids()
+    if raidsInstalled then return end
+    native.preflightBuildingCensus()
+    assert(context.call(game.raidOrderCall,'raid order')==game.relayRaidOrder
+        and context.call(game.raidMoveCheck,'raid move check')==game.raidActivity,
+      'AIC Tactics: native raid phase was replaced')
   end
 
   local function jump(site, target, length)
@@ -48,9 +53,10 @@ function M.attach(native)
     jump(site, entry, length)
   end
 
-  function native.activateRaids()
-    if raidsInstalled then return end
-    native.preflightRaids()
+  -- The building census serves raid targeting and ally goods.
+  function native.activateBuildingCensus()
+    if censusInstalled then return end
+    native.preflightBuildingCensus()
     local reset = core.allocateAssembly([[
       pushfd
       pushad
@@ -85,8 +91,15 @@ function M.attach(native)
     jump(sites.buildingReset, reset, 5)
     jump(sites.buildingCount, count, 8)
     jump(sites.buildingComplete, complete, 8)
-    call(sites.raidOrderCheck, native.divertRaidPhase)
-    call(sites.raidMoveCheck, native.divertRaidPhase)
+    censusInstalled = true
+  end
+
+  function native.activateRaids()
+    if raidsInstalled then return end
+    native.preflightRaids()
+    native.activateBuildingCensus()
+    call(game.raidOrderCall, native.orderRaidSlot)
+    call(game.raidMoveCheck, native.divertRaidMove)
     raidsInstalled = true
   end
 

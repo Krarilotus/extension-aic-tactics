@@ -189,6 +189,7 @@ void __cdecl countCombatUnit(int unit)
 void __cdecl completeCombatCensus()
 {
     completeReserveCensus();
+    completeRaidUnitCensus();
     configurationLocked = 1;
     combatCensusTick = at<unsigned int>(nativeBindings.gameTick);
     combatCensusValid = 1;
