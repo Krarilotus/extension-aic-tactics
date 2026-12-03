@@ -564,24 +564,12 @@ bool updateSplitRaids(void* aic, int player)
             if (config->policy != RandomNearbyRaid) group.pathCursor = 0;
         }
     }
-    // The native raid update gathers raiders at home until the force reaches the
-    // native raid size. A raid stays under way while a group holds a target and
-    // for the native countdown after its last target.
-    const int raiders = field(player, (nativeBindings.players + 0x30EC));
-    const int character = field(player, (nativeBindings.players + 0x2300));
-    int& countdown = field(player, (nativeBindings.players + 0x390C));
-    bool targeted = false;
-    for (int index = 0; index < 4; ++index) if (state.groups[index].building) targeted = true;
-    if (raiders == 0) countdown = 0;
-    else if (targeted || raiders >= reinterpret_cast<TwoQuery>(nativeBindings.raidMaximum)(aic, character - 1, player))
-        countdown = 100;
-    else if (countdown > 0) --countdown;
-    if (countdown == 0) return false;
-    int desired = raiders / config->minimumSize;
+    int desired = field(player, (nativeBindings.players + 0x30EC)) / config->minimumSize;
     if (desired < 0) desired = 0;
     if (desired > config->groups) desired = config->groups;
     fillGroups(aic, player, desired, *config);
     int& timer = field(player, (nativeBindings.players + 0x2B78));
+    const int character = field(player, (nativeBindings.players + 0x2300));
     const int interval = *reinterpret_cast<int*>(static_cast<unsigned char*>(aic) + (character - 1) * 0x2A4 + 0x1F0);
     if (interval <= 1 || timer < 0 || timer >= interval - 1) timer = 0;
     else ++timer;
