@@ -52,6 +52,15 @@ function M.new(native)
     return values
   end
   return {wordCount = count, validate = validate,
+    -- Whether a player has a split raid group.
+    holdsGroups = function(values)
+      for player = 1, 8 do
+        for group = 0, 3 do
+          if values[player * 24 + 5 + group * 5] ~= 0 then return true end
+        end
+      end
+      return false
+    end,
     capture = function()
       local values = {}
       for _, block in ipairs(blocks) do

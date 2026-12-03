@@ -163,13 +163,6 @@ def test_bad_payload_does_not_write_and_changed_settings_keep_every_player():
       end
       require('state').new(native,false,version).restore(bytes)
       assert(kept(1) and kept(2))
-      -- AI 4 no longer prepares during attacks: only its reserve is handed
-      -- back to the native attack groups.
-      memory[native.configuration+4*352+316]=0
-      state.restore(bytes)
-      assert(memory[native.reserves+196]==0 and memory[native.reserves+196+4]==1
-        and memory[native.reserves+196+20]==41)
-      assert(memory[native.targetStates+12]==3 and memory[native.siegeHarassPlans+36]==3 and kept(2))
     ''')
 
 
@@ -277,35 +270,28 @@ def test_invalid_late_state_rejected_before_any_write():
       local captured
       state.callbacks:capture({put=function(_,_,data)captured=data end})
       assert(captured==bytes and writes==0)
-      -- On load an unreadable record alone is left out with a WARNING; an
-      -- unreadable reserve row hands its groups back, the other rows stay, and
-      -- the combat hooks are installed for the handover.
-      local warnings={}
-      WARNING=2
-      log=function(level,text) if level==WARNING then warnings[#warnings+1]=text end end
-      memory[native.reserves+196+20]=41
-      memory[native.reserves+196]=1
-      memory[native.reserves+2*196+20]=42
-      memory[native.reserves+2*196]=1
-      memory[native.incidents+2632]=1
+      -- Admission refuses an invalid save before any module restores.
       memory[native.reserves+196+12]=22
       local invalid=state.capture()
-      state.callbacks:initialize({kind='map'})
-      combatActivations=0
+      memory[native.reserves+196+12]=0
+      writes=0
       local reader={exists=function()return true end,get=function()return invalid end}
+      assert(not pcall(state.callbacks.validate,state.callbacks,reader) and writes==0)
+      -- With every feature off, a reserve or split raid group still requires
+      -- this module, and its restore installs the combat hooks.
+      memory[native.configuration+4*352]=0
+      assert(not state.callbacks.isRequired())
+      memory[native.raidStates+96+16]=7
+      assert(state.callbacks.isRequired())
+      memory[native.raidStates+96+16]=0
+      memory[native.reserves+196+20]=41
+      assert(state.callbacks.isRequired())
+      local valid=state.capture()
+      reader.get=function()return valid end
+      combatActivations=0
+      state.callbacks:validate(reader)
       state.callbacks:deserialize(reader)
-      assert(#warnings==1 and warnings[1]:find('invalid saved reserve state; player 1 hands its reserve groups back',1,true))
-      assert(memory[native.reserves+196]==0 and memory[native.reserves+196+4]==1
-        and memory[native.reserves+196+12]==0 and memory[native.reserves+196+20]==41)
-      assert(memory[native.reserves+2*196]==1 and memory[native.reserves+2*196+4]==0
-        and memory[native.reserves+2*196+20]==42)
-      assert(memory[native.incidents+2632]==1 and combatActivations==1)
-      -- The reader does not need the current identity.
-      local saved=native.game.aicRecords
-      native.game.aicRecords=nil
-      state.callbacks:deserialize(reader)
-      native.game.aicRecords=saved
-      assert(#warnings==2 and memory[native.reserves+2*196+20]==42)
+      assert(combatActivations==1 and state.capture()==valid)
     ''')
 
 
