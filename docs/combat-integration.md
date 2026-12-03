@@ -173,7 +173,19 @@ simulation state. Preset weights and maximum group count still need measured fix
 Configuration ABI is 344 bytes per character. State format 7 includes native AIC
 configuration, census snapshots, incidents, commitments,
 reserve/raid identities and scheduler cursors. All payload fields validate before
-state writes. Map Extensions 1.1.0 adds required-provider admission and read-only
+state writes.
+
+A save made with other AIC settings loads. A player whose AI has its saved
+settings (its compiled configuration, native AIC values and siege choices, and
+the settings for all AIs) keeps every record. For a player whose settings changed,
+the attack target commitment and the siege harassment plan start again, and the
+reserve becomes a returning reserve: its groups join the native attack groups
+through the handover below, also when the AI no longer uses `DuringAttack`.
+Detached groups, lord hunts, patrol routes, raids, ally help, incidents and census
+snapshots stay for every player; their owners apply the current settings at the
+next decision. The UCP log names the changed players.
+
+Map Extensions 1.1.0 adds required-provider admission and read-only
 capture; the dependent recorder change carries those entries through its existing
 custom ZIP and native restore path. Existing recordings require their exact original
 artifacts; this development format does not upgrade older policy saves silently.

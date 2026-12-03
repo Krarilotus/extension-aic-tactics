@@ -23,14 +23,26 @@ function M.new(native)
     end
     return values
   end
+  -- A player's native character: 2 to 17 for an AI.
+  local function character(player)
+    return native.game.players and core.readInteger((native.game.players + 0x2300) + player * 0x39F4) or 0
+  end
+  -- A reserve with settings that changed since the save: its groups rejoin
+  -- the native attack groups through the returning reserve's transfer.
+  local function handBack(values, player)
+    local start, groups = player * 49 + 1, 0
+    for index = start + 5, start + 47, 2 do groups = groups + values[index] end
+    values[start], values[start + 1] = 0, groups > 0 and 1 or 0
+  end
   local function rebuildIndex()
     core.setMemory(native.reserveGroupOwner, 0, 1250 * 4)
     core.setMemory(native.reserveGroupUID, 0, 1250 * 4)
     if not native.game.players then return end
     for player = 1, 8 do
-      local character = core.readInteger((native.game.players + 0x2300) + player * 0x39F4)
-      if character >= 2 and character <= 17
-          and core.readInteger(native.configuration + (character - 1) * native.configurationSize + 316) == 1 then
+      local ai = character(player) - 1
+      -- A returning reserve keeps its owner until its groups have rejoined (src/army.cpp owned).
+      if ai >= 1 and ai <= 16 and core.readInteger(native.configuration + ai * native.configurationSize + 316) == 1
+          or core.readInteger(native.reserves + player * 196 + 4) == 1 then
         for group = 0, 21 do
           local address = native.reserves + player * 196 + 20 + group * 8
           local id, uid = core.readInteger(address), core.readInteger(address + 4)
@@ -46,7 +58,7 @@ function M.new(native)
       end
     end
   end
-  return {wordCount = count, validate = validate,
+  return {wordCount = count, validate = validate, character = character, handBack = handBack,
     capture = function()
       local values = {}
       for index = 0, count - 1 do values[index + 1] = core.readInteger(native.reserves + index * 4) end

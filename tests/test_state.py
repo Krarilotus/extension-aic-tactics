@@ -123,27 +123,50 @@ def test_larger_force_policy_is_part_of_saved_identity():
     ''')
 
 
-def test_bad_payload_and_configuration_do_not_write():
+def test_bad_payload_does_not_write_and_changed_settings_reset_only_their_players():
     state().execute('''
+      -- Player 1 plays AI 4 and player 2 AI 9; both have a deployed reserve
+      -- group and an attack target.
+      memory[native.game.players+0x2300+0x39F4]=5
+      memory[native.game.players+0x2300+2*0x39F4]=10
+      for player=1,2 do
+        memory[native.reserves+player*196]=1
+        memory[native.reserves+player*196+20]=40+player
+        memory[native.targetStates+player*12]=3
+        memory[native.targetLifecycle+player*4]=1
+        memory[native.siegeHarassPlans+player*36]=3
+      end
       local bytes=state.capture()
       for _,bad in ipairs({bytes:sub(2),bytes..'x','bad'}) do
         assert(not pcall(state.restore,bad) and writes==0)
       end
-      memory[native.configuration+4*352+280]=0
-      assert(not pcall(state.restore,bytes) and writes==0)
-      memory[native.configuration+4*352+280]=1
-      memory[0x23FC8E8+676+0x184]=24
-      assert(not pcall(state.restore,bytes) and writes==0)
-      memory[0x23FC8E8+676+0x184]=0
-      assert(not pcall(require('state').new(native,false,version).restore,bytes) and writes==0)
-      memory[0x4D34B1]=800
-      assert(not pcall(state.restore,bytes) and writes==0)
-      memory[0x4D34B1]=0
-      memory[native.configuration+4*352+284]=800
-      assert(not pcall(state.restore,bytes) and writes==0)
-      memory[native.configuration+4*352+284]=0
       local bad=bytes:sub(1,#bytes-4)..string.char(255,255,255,127)
       assert(not pcall(state.restore,bad) and writes==0)
+      local function kept(player)
+        return memory[native.reserves+player*196]==1 and memory[native.reserves+player*196+4]==0
+          and memory[native.targetStates+player*12]==3 and memory[native.targetLifecycle+player*4]==1
+          and memory[native.siegeHarassPlans+player*36]==3
+      end
+      local function handedBack(player)
+        return memory[native.reserves+player*196]==0 and memory[native.reserves+player*196+4]==1
+          and memory[native.reserves+player*196+20]==40+player
+          and memory[native.targetStates+player*12]==0 and memory[native.targetLifecycle+player*4]==0
+          and memory[native.siegeHarassPlans+player*36]==0
+      end
+      -- Changed settings or AIC values of AI 4 reset only player 1.
+      for _,change in ipairs({{native.configuration+4*352+280,0},{native.configuration+4*352+284,800},
+          {0x23FC8E8+676+3*676+0x184,24},{native.siegeHarassPolicy+4*4,1}}) do
+        local saved=memory[change[1]]
+        memory[change[1]]=change[2]
+        assert(#state.restore(bytes)==1 and handedBack(1) and kept(2))
+        memory[change[1]]=saved
+      end
+      -- A changed setting for all AIs resets every player.
+      memory[0x4D34B1]=800
+      assert(#state.restore(bytes)==8 and handedBack(1) and handedBack(2))
+      memory[0x4D34B1]=0
+      assert(#require('state').new(native,false,version).restore(bytes)==8)
+      assert(#state.restore(bytes)==0 and kept(1) and kept(2))
     ''')
 
 
@@ -263,7 +286,7 @@ def test_native_only_optional_state_does_not_impose_new_package_requirement():
       other.callbacks:validate(reader)
       assert(writes==0)
       reader.required=true
-      -- A save made with other AIC settings loads with empty policy state.
+      -- A save made with other AIC settings is admitted.
       other.callbacks:validate(reader)
       assert(writes==0)
       reader.exists=function()return false end
@@ -386,7 +409,7 @@ def test_saved_hunt_split_and_census_survive_exactly():
       state.restore(old)
       assert(memory[hunt+16]==6 and memory[hunt+68]==0 and memory[hunt+72]==0 and memory[hunt+64]==6050)
       local ok,err=pcall(state.restore,old:sub(1,100))
-      assert(not ok and tostring(err):find('original AIC configuration'))
+      assert(not ok and tostring(err):find('unknown saved policy state format'))
     ''')
 
 

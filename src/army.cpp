@@ -33,6 +33,13 @@ bool enabled(int player)
         && configurations[character - 1].preparation == PrepareDuringAttack;
 }
 
+// A reserve handed back on load keeps its owner until it has rejoined the
+// native attack groups, also when its AI no longer prepares during attacks.
+bool owned(int player)
+{
+    return enabled(player) || (player >= 1 && player <= 8 && reserves[player].returning);
+}
+
 int playerAicValue(void* aic, int player, int offset)
 {
     const int character = field(player, (nativeBindings.players + 0x2300));
@@ -202,7 +209,7 @@ int __cdecl isReserveUnit(int unit)
     const int group = at<short>(address + 0x2D8);
     if (group <= 0 || group >= 1250) return 0;
     const int player = reserveGroupOwner[group];
-    if (!enabled(player) || at<short>(address + 0x96) != player
+    if (!owned(player) || at<short>(address + 0x96) != player
         || at<unsigned int>(address + 0x2E4) != reserveGroupUID[group]) return 0;
     ReserveGroup identity = {group, reserveGroupUID[group]};
     if (!validGroup(identity, player)) return 0;
@@ -237,7 +244,7 @@ void resetReserveCensus()
     std::memset(reserveGroupOwner, 0, sizeof(reserveGroupOwner));
     std::memset(reserveGroupUID, 0, sizeof(reserveGroupUID));
     std::memset(excludedCounts, 0, sizeof(excludedCounts));
-    for (int player = 1; player <= 8; ++player) if (enabled(player)) indexGroups(player);
+    for (int player = 1; player <= 8; ++player) if (owned(player)) indexGroups(player);
 }
 
 void countReserveUnit(int unit)
@@ -325,9 +332,12 @@ int __fastcall reserveRecruitType(void* aic, void*, int player, int role)
 
 void prepareArmyUpdate(void* aic, int player)
 {
-    if (!enabled(player)) return;
+    if (!owned(player)) return;
     ReserveState& state = reserves[player];
     if (state.returning && field(player, (nativeBindings.players + 0x2BA4)) == 0) transferReturningReserve(aic, player);
+    if (enabled(player)) return;
+    for (int index = 0; index < 22; ++index) if (size(state.groups[index], player) > 0) return;
+    std::memset(&state, 0, sizeof(state));
 }
 
 void finishArmyUpdate(int player, int phaseBefore)

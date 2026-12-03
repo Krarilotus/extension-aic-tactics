@@ -68,7 +68,13 @@ function M.new(native)
       end
     end
   end
-  return {wordCount = size, capture = capture, validate = validate, restore = restore,
+  -- Clears a player's attack target commitment and its lifecycle.
+  local function forgetTarget(values, player)
+    local target = 3 + 9 * 12 + player * 3
+    values[target], values[target + 1], values[target + 2] = 0, 0, 0
+    values[3 + 9 * 12 + 9 * 3 + player] = 0
+  end
+  return {wordCount = size, capture = capture, validate = validate, restore = restore, forgetTarget = forgetTarget,
     initialize = function()
       for _, block in ipairs(blocks) do core.setMemory(block[1], 0, block[2] * 4) end
     end}
