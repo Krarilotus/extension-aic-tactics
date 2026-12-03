@@ -69,6 +69,8 @@ only after readiness, so a provisional native opponent cannot discount a random 
 
 Reserve recruitment temporarily supplies its own 22 group references, counts and
 roster cursor to the original recruitment call, then restores the deployed values.
+When no open attack subrole can be hired for the reserve, it hires from the main
+roster within the same role and total limits; missing equipment is still requested.
 Both sets of groups are ordinary native tribes allocated within the player's
 existing partition. Native membership operations maintain unit IDs/UIDs, group
 sizes, bitsets and movement speeds. The reserve is excluded from active-army

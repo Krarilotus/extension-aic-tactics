@@ -280,7 +280,9 @@ int attackCandidates(Probe& native, void* aic, int character,
         const int unitType = reinterpret_cast<TwoIntQuery>(nativeBindings.attackRecruitType)(aic, player, behaviour);
         if (eligible(native, player, unitType, behaviour, -1, results[count])) ++count;
     }
-    if ((!openSubrole || static_cast<__int64>(playerValue(player, (nativeBindings.players + 0x2BD0))) + recruited[10] < aicValue(aic, character, 0x298))
+    // A reserve with no eligible subrole candidate fills from the main roster.
+    if ((!openSubrole || (!count && reserveRecruitmentActive(player))
+            || static_cast<__int64>(playerValue(player, (nativeBindings.players + 0x2BD0))) + recruited[10] < aicValue(aic, character, 0x298))
         && rosterCandidate(native, aic, character, player, 0x288,
             playerValue(player, (nativeBindings.players + 0x3108)), 4, 20, results[count])) ++count;
     return count;
