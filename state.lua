@@ -239,6 +239,8 @@ function M.new(native, legacyInterval, version)
   -- Reads and checks every saved record; any invalid record is an error.
   local function validate(bytes)
     assert(type(bytes) == 'string', 'AIC Tactics: missing saved recruitment state')
+    -- The records are checked against the native pool sizes of the Layout owner.
+    require('native-bindings').requireBindings(native.game, {'Layout'})
     local size = payloadSize()
     bytes = upgrade(bytes)
     -- Earlier saves carry a 64-character package fingerprint after the header.
@@ -268,8 +270,11 @@ function M.new(native, legacyInterval, version)
     raids.validate(records.raids)
     for player = 0, 8 do
       local start = player * 9 + 1
-      -- Phases 0 and 1 start a new plan. The last three words are unused.
-      assert(records.plans[start] <= 8 and records.plans[start + 4] <= 7 and records.plans[start + 5] <= 3,
+      -- Phases 0 and 1 start a new plan. In phases 2 and 3, word 7 is the
+      -- side's compass octant + 1, or 0 for a plan that numbers its side.
+      local phase = records.plans[start + 5]
+      assert(records.plans[start] <= 8 and records.plans[start + 4] <= 7 and phase <= 3
+          and (phase < 2 or records.plans[start + 6] <= 8),
         'AIC Tactics: invalid saved siege harassment plan')
     end
     groups.validate(records.groups)

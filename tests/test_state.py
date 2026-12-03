@@ -32,7 +32,8 @@ def state():
         siegeScreenExtraGroups=192400,siegeScreenExtraGroupsFallback=192320,
         patrolRoutes=210000,patrolRouteSize=40,
         allySettings=220000,allyFallback=221000,allyStates=221100,allyStateSize=264,
-        game={gameTick=0x1FE7DA8,initialDefenseTicks=0x4D34B1,aicRecords=0x23FC8E8+676,unitCapacity=2500,buildingCapacity=2000,tribeMemberWords=157,players=0x115BDF8,tribes=0x1667F78,tribeStride=0x334},
+        game={gameTick=0x1FE7DA8,initialDefenseTicks=0x4D34B1,aicRecords=0x23FC8E8+676,unitCapacity=2500,buildingCapacity=2000,tribeMemberWords=157,players=0x115BDF8,tribes=0x1667F78,tribeStride=0x334,
+          resolved={Layout=true}},
         defenseCensusTick=23000,defenseCensusValid=23004, legacyTargetPolicy=23008,
         incidentSize=2632,combatCensusTick=24000,combatCensusValid=24004,
         combatCensus=25000,targetStates=26000,targetLifecycle=27000,incidents=30000,
@@ -289,7 +290,13 @@ def test_invalid_late_state_rejected_before_any_write():
       local valid=state.capture()
       reader.get=function()return valid end
       combatActivations=0
+      -- A fresh process validates before any feature has resolved the Layout owner.
+      local pools={unitCapacity=2500,buildingCapacity=2000,tribeMemberWords=157}
+      for name in pairs(pools) do native.game[name]=nil end
+      native.game.resolved={}
+      package.loaded['native-layout']={resolve=function()return pools end}
       state.callbacks:validate(reader)
+      assert(native.game.resolved.Layout==true and native.game.unitCapacity==2500)
       state.callbacks:deserialize(reader)
       assert(combatActivations==1 and state.capture()==valid)
     ''')
