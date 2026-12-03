@@ -29,6 +29,11 @@ struct AllyBindings {
 };
 extern AllyBindings allyBindings;
 
+// The native ally request (PlayerData): its kind, the ordered opponent and the asker.
+const unsigned int AllyRequest = 0x384C, AllyRequestOpponent = 0x3850, AllyRequestAsker = 0x38E4;
+// Request kinds: an accepted attack order, a help request.
+const int AllyAttackOrder = 1, AllyHelpRequest = 2;
+
 enum AllySetting {
     AllyRelief = 0,            // boolean
     AllyGoods = 1,             // boolean
@@ -82,14 +87,15 @@ void countAllyBuilding(int building);
 void completeAllyBuildingCensus();
 
 // One per-AI update inside updateOffensiveArmy. While the scope lives, a
-// help request that relief serves is hidden from the native state update,
-// which would otherwise send every attack troop and skip the rest of the
-// update. At scope end, after the native update and reserve bookkeeping,
-// the request is restored and the ally duties run.
+// help request that relief serves, or that holdHelpRequest holds, is hidden
+// from the native state update, which would otherwise send every attack troop
+// and skip the rest of the update. At scope end, after the native update and
+// reserve bookkeeping, the hidden request is restored and the ally duties run.
 class AllyUpdate {
 public:
     AllyUpdate(void* aic, int player);
     ~AllyUpdate();
+    void holdHelpRequest();
 private:
     void* aic;
     int player;

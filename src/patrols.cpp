@@ -37,9 +37,6 @@ const int FirstSiegeDefenceSlot = 190;
 const int SecondSiegeDefenceSlot = 191;
 const int PatrolRole = 16;
 const int SiegeDefenceRole = 19;
-// Packed isometric tile count of a 400x400 map (OpenSHC Map/TileMapState.hpp),
-// also the size of one distance layer.
-const int TileCapacity = 80400;
 // Per-player pathing state stride holding each AI's distance layer index.
 const unsigned int DistanceLayerPlayerStride = 0x177BC;
 // Unit field the native siege-defence rally reads as "busy fighting" when <= 0x60.
@@ -49,8 +46,6 @@ const int FightRange = 0x60;
 const unsigned int PatrolStepTicks = 1600;
 const int PatrolArrived = 5;
 const int PatrolRingSlack = 6;
-// Tile map building layer (OpenSHC Map/TileMapState.hpp), as siege.cpp reads it.
-const unsigned int BuildingLayer = 0x2029B0;
 // Logic flags the native distance fill does not walk on from: sea, border,
 // border edge, river (OpenSHC Logic1).
 const int NoWalkFlags = 0x100031;
@@ -146,19 +141,15 @@ bool keepPosition(int player, TilePoint& position)
     return position.x > 0 && position.x < 399 && position.y > 0 && position.y < 399;
 }
 
-bool playable(TilePoint point)
+bool playable(int x, int y)
 {
-    return point.x > 0 && point.x < 399 && point.y > 0 && point.y < 399
-        && at<unsigned char>(nativeBindings.playableTiles + point.y * 400 + point.x) != 0;
+    return x > 0 && x < 399 && y > 0 && y < 399 && at<unsigned char>(nativeBindings.playableTiles + y * 400 + x) != 0;
 }
 
-// The same playable-map test the native move instruction applies first.
-int stationTile(TilePoint station)
-{
-    if (!playable(station)) return 0;
-    const int tile = at<int>(nativeBindings.mapRows + station.y * 12) + station.x;
-    return tile > 0 && tile < TileCapacity ? tile : 0;
-}
+// The packed tile when it passes the playable-map test the native move
+// instruction applies first; 0 otherwise.
+int playableTile(int x, int y) { return playable(x, y) ? tileIndex(x, y) : 0; }
+int stationTile(TilePoint station) { return playableTile(station.x, station.y); }
 
 void nativeDestination(int tribe)
 {
@@ -220,6 +211,7 @@ bool stationGroup(void* aic, int player, int ai, int formation, const Group* gro
     return false;
 }
 
+// A distance layer holds one byte per packed tile.
 unsigned int distanceLayer(int player)
 {
     const int index = at<int>(nativeBindings.distanceLayerIndex + player * DistanceLayerPlayerStride);
@@ -228,18 +220,10 @@ unsigned int distanceLayer(int player)
 
 bool onMap(TilePoint point) { return point.x >= 0 && point.x < 400 && point.y >= 0 && point.y < 400; }
 
-int tileAt(int x, int y)
-{
-    TilePoint point;
-    point.x = x;
-    point.y = y;
-    return stationTile(point);
-}
-
 // A standing lookout, turret or tower of `player` on the tile.
 bool towerOf(int tile, int player)
 {
-    const int id = at<unsigned short>(nativeBindings.siegeTileMap + BuildingLayer + tile * 2);
+    const int id = tileBuilding(tile);
     if (id <= 0 || id >= static_cast<int>(nativeBindings.buildingCapacity)) return false;
     const unsigned int record = buildingAddress(id);
     const int type = at<short>(record + BuildingType);
@@ -260,14 +244,24 @@ struct DefenceField {
 DefenceField defenceField;
 int fieldQueue[TileCapacity];
 
-// Every defence tile of the target into fieldQueue (as y * 400 + x); returns their count.
-int defenceTiles(int target)
+// The field's seeds into fieldQueue (as y * 400 + x): every defence tile of
+// the target, else every castle area tile (the distance layer's value 1).
+// Returns their count.
+int fieldSeeds(int target, unsigned int layer, bool& defences)
 {
     int count = 0;
+    defences = false;
     for (int y = 1; y < 399; ++y)
         for (int x = 1; x < 399; ++x) {
-            const int tile = tileAt(x, y);
-            if (tile && defenceOf(tile, target)) fieldQueue[count++] = y * 400 + x;
+            const int tile = playableTile(x, y);
+            if (!tile) continue;
+            if (defenceOf(tile, target)) {
+                if (!defences) count = 0;
+                defences = true;
+                fieldQueue[count++] = y * 400 + x;
+            } else if (!defences && at<unsigned char>(layer + tile) == 1) {
+                fieldQueue[count++] = y * 400 + x;
+            }
         }
     return count;
 }
@@ -279,16 +273,16 @@ void fillDistance(int count, int bound)
     DefenceField& field = defenceField;
     std::memset(field.distance, 0, sizeof(field.distance));
     for (int index = 0; index < count; ++index)
-        field.distance[tileAt(fieldQueue[index] % 400, fieldQueue[index] / 400)] = 1;
+        field.distance[playableTile(fieldQueue[index] % 400, fieldQueue[index] / 400)] = 1;
     static const int sides[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     for (int head = 0; head < count; ++head) {
         const int x = fieldQueue[head] % 400, y = fieldQueue[head] / 400;
-        const int tile = tileAt(x, y);
+        const int tile = playableTile(x, y);
         const int value = field.distance[tile];
         if (value > bound) continue;
         if (value > 1 && (at<int>(nativeBindings.tileLogic + tile * 4) & NoWalkFlags)) continue;
         for (int side = 0; side < 4; ++side) {
-            const int next = tileAt(x + sides[side][0], y + sides[side][1]);
+            const int next = playableTile(x + sides[side][0], y + sides[side][1]);
             if (!next || field.distance[next]) continue;
             field.distance[next] = static_cast<unsigned char>(value + 1);
             fieldQueue[count++] = (y + sides[side][1]) * 400 + x + sides[side][0];
@@ -301,7 +295,8 @@ void fillDistance(int count, int bound)
 void buildDefenceField(int target, TilePoint keep, unsigned int layer, int bound)
 {
     DefenceField& field = defenceField;
-    int count = defenceTiles(target);
+    bool defences;
+    const int count = fieldSeeds(target, layer, defences);
     for (int direction = 0; direction < PatrolRingDirections; ++direction) {
         int outer = 0, area = 0;
         for (int step = 1;; ++step) {
@@ -309,17 +304,11 @@ void buildDefenceField(int target, TilePoint keep, unsigned int layer, int bound
             if (!onMap(ray)) break;
             const int tile = stationTile(ray);
             if (!tile) continue;
-            if (count && defenceOf(tile, target)) outer = step;
+            if (defences && defenceOf(tile, target)) outer = step;
             if (at<unsigned char>(layer + tile) == 1) area = step;
         }
         field.start[direction] = outer ? outer : area;
     }
-    if (!count)
-        for (int y = 1; y < 399; ++y)
-            for (int x = 1; x < 399; ++x) {
-                const int tile = tileAt(x, y);
-                if (tile && at<unsigned char>(layer + tile) == 1) fieldQueue[count++] = y * 400 + x;
-            }
     fillDistance(count, bound);
 }
 
@@ -435,6 +424,10 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         visited = 1U << routeDirection(kind, front, route.point);
         nextRoutePoint(kind, route.point, route.step);
         route.x = route.y = 0;
+    }
+    if (budget.paths <= 0 || budget.orders <= 0) {
+        route = held;
+        return;
     }
     const int radius = setting(patrolRadius, ai, patrolRadiusFallback);
     if (!budget.field) buildDefenceField(target, keep, layer, radius + PatrolRingSlack);

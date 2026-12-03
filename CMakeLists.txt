@@ -72,7 +72,7 @@ if(AIC_TACTICS_BUILD_SHC141_PROBE)
   endif()
   # Requires a private licensed reference image and runs through its hash-checking
   # Python wrapper. It is deliberately not a public CI gameplay test.
-  add_executable(siege_tile_tests tests/siege_tile_tests.cpp src/siege.cpp)
+  add_executable(siege_tile_tests tests/siege_tile_tests.cpp src/siege.cpp src/groups.cpp src/shc141_groups.cpp)
   target_include_directories(siege_tile_tests PRIVATE include)
   target_compile_options(siege_tile_tests PRIVATE /W4 /WX /UNDEBUG)
   set_target_properties(siege_tile_tests PROPERTIES CXX_STANDARD 98 CXX_STANDARD_REQUIRED YES)

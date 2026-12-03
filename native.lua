@@ -423,6 +423,9 @@ coordinated:
     require('native-patrol-bindings').install(game, native.dispatchAttackPatrols)
     patrolCallsInstalled = true
   end
+  -- Routes read the target's walls, towers and path areas; they install no hooks of their own.
+  function native.preflightPatrolRoutes() native.preflightAttackPatrols() end
+  function native.activatePatrolRoutes() native.activateAttackPatrols() end
   local siegeScreenInstalled = false
   function native.preflightSiegeScreen()
     require('native-patrol-bindings').preflightScreen(game,
@@ -437,6 +440,11 @@ coordinated:
   function native.configureAttackPatrols(orders, formation, spacing, extra, minimum, radius, screen, forward,
       screenExtra)
     if not native.enableOptional('AttackPatrols', orders == 1) then orders = 0 end
+    -- Without route bindings the groups search as the game does.
+    if orders == 1 and formation == require('config.attacks').formations.Routes
+        and not native.enableOptional('PatrolRoutes', true) then
+      formation = 0
+    end
     if not native.enableOptional('SiegeScreen', screen == 1) then screen = 0 end
     -- Extra siege-defence groups are handed back from the per-AI attack update.
     if not native.enableOptional('Combat', screenExtra > 0) then screenExtra = 0 end
@@ -811,11 +819,12 @@ handled:
     'Combat')
   optional('LargerSiegeForce', 'larger siege forces', {'AICLayout', table.unpack(siege)}, 'SafePlacement')
   optional('EngineerRoles', 'engineer role counting', {'Layout', 'Engineer'})
-  optional('AttackPatrols', 'attack patrol orders', plus(patrol, 'Tiles'), 'Combat')
+  optional('AttackPatrols', 'attack patrol orders', patrol, 'Combat')
+  optional('PatrolRoutes', 'patrol routes', plus(patrol, 'Area', 'Walls'), 'AttackPatrols')
   optional('SiegeScreen', 'siege escorts', patrol)
   optional('LordHunt', 'lord hunt', plus(combat, 'Siege', 'Hunt', 'GroupMove'), 'Combat')
   optional('AllyRelief', 'ally relief', {'AICLayout', 'Layout', 'Army', 'Groups', 'Market', 'Siege', 'Allies', 'GroupMove',
-    'Patrol', 'Tiles'},
+    'Playable', 'Area'},
     'Combat')
   optional('AllyGoods', 'ally goods', {'AICLayout', 'Layout', 'Market', 'Allies'}, 'Combat', 'Raids')
   optional('AllyGates', 'relief gate opening', {'Layout', 'Gate'}, 'AllyRelief')

@@ -79,7 +79,8 @@ struct SiegeRetarget {
 void resetLordHuntCensus();
 // Called by the combat census for every living unit of players 1..8.
 void countLordHuntUnit(int unit, int player, int type);
-// Runs after the native attack state update of an AI player.
+// Runs after the native attack state update of an AI player. Under an ally
+// order it ends a hunt and returns no change.
 SiegeRetarget updateLordHunt(void* aic, int player);
 // The castle an attack on `opponent` sieges: the hiding castle while a
 // redirect for that opponent is active, otherwise the opponent's own.

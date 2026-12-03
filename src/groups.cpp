@@ -14,8 +14,8 @@ unsigned int buildingAddress(int building) { return nativeBindings.buildings + 0
 
 namespace {
 template<class T> T& at(unsigned int address) { return *reinterpret_cast<T*>(address); }
-// Packed isometric tile count of a 400x400 map (OpenSHC Map/TileMapState.hpp).
-const int TileCapacity = 80400;
+// Tile map building layer (OpenSHC Map/TileMapState.hpp).
+const unsigned int BuildingLayer = 0x2029B0;
 // Logic layer: wall or gatehouse (OpenSHC Logic1); with 0x2 as well not attacked as a wall.
 const int WallFlag = 0x100;
 const int NotWallFlag = 0x2;
@@ -40,6 +40,18 @@ bool member(int player, int unit, int tribe)
         && at<unsigned int>(address + 0x2E4) == at<unsigned int>(tribeAddress(tribe) + 0x34);
 }
 } // namespace
+
+int tileIndex(int x, int y)
+{
+    if (x < 0 || y < 0 || x >= 400 || y >= 400) return 0;
+    const int tile = at<int>(nativeBindings.mapRows + y * 12) + x;
+    return tile > 0 && tile < TileCapacity ? tile : 0;
+}
+
+int tileBuilding(int tile)
+{
+    return tile >= 0 && tile < TileCapacity ? at<unsigned short>(nativeBindings.siegeTileMap + BuildingLayer + tile * 2) : 0;
+}
 
 bool wallOf(int tile, int player, bool searching)
 {

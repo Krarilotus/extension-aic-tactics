@@ -5,11 +5,17 @@ namespace AicTactics {
 namespace SHC141 {
 
 const int TribeCapacity = 1250;
+// Packed isometric tile count of a 400x400 map (OpenSHC Map/TileMapState.hpp).
+const int TileCapacity = 80400;
 unsigned int tribeAddress(int tribe);
 unsigned int unitAddress(int unit);
 // A native building record: buildings + 0x14 + id * 0x32C. Life 2 = standing.
 unsigned int buildingAddress(int building);
 const unsigned int BuildingLife = 0xD0, BuildingType = 0xD2, BuildingOwner = 0xD6;
+// The packed tile at map coordinates (the map's row table); 0 off the map.
+int tileIndex(int x, int y);
+// The building id on a packed tile (tile map building layer); 0 none.
+int tileBuilding(int tile);
 // A wall or gatehouse tile of `player` (towers lack the flag): logic flag 0x100 and the wall
 // owner byte (& 7) + 1. `searching` also excludes tiles with logic flag 0x2,
 // which are not attacked as walls.

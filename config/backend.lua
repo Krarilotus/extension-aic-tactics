@@ -1,6 +1,7 @@
 local personality = require('config.personality')
 local lordHunt = require('config.lord-hunt')
 local patrolArrays = require('config.attacks').arrays
+local routesFormation = require('config.attacks').formations.Routes
 local M = {}
 local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntSwitch', 'lordHuntShare', 'lordHuntSplit'}
 -- Per-AI ally settings: one word per setting and character (src/allies.cpp allySettings).
@@ -140,6 +141,11 @@ function M.new(native)
     if envelope.siege[2] == 1 then native.preflightSiegePayment() end
     if envelope.siege[3] == 1 then native.preflightSiegeHarassment() end
     if attacks[1] == 2 then native.preflightAttackPatrols() end
+    -- A patrolling AI on Routes, its own or the module's formation.
+    local onRoutes = (attacks[1] == 2 or attacks[1] == 0 and core.readInteger(native.patrolOrdersFallback) == 1)
+      and (attacks[2] == routesFormation + 1
+        or attacks[2] == 0 and core.readInteger(native.patrolFormationFallback) == routesFormation)
+    if onRoutes then native.preflightPatrolRoutes() end
     if lordHunt.enables(hunt) then native.preflightLordHunt() end
     if attacks[7] == 2 then native.preflightSiegeScreen() end
     if allies[1] == 2 then native.preflightAllyRelief() end
@@ -164,6 +170,8 @@ function M.new(native)
       if off[key] then envelope.siege[index] = 0 end
     end
     if off.AttackPatrols then attacks[1] = 0 end
+    -- Without route bindings the groups search as the game does.
+    if onRoutes and off.PatrolRoutes then attacks[2] = 1 end
     if off.SiegeScreen then attacks[7] = 0 end
     if off.Combat or off.SiegeScreen then attacks[9] = 0 end
     if off.LordHunt then hunt[1], hunt[4] = 0, 0 end
@@ -212,6 +220,7 @@ function M.new(native)
       if envelope.siege[3] == 1 then native.activateSiegeHarassment() end
       if envelope.siege[5] == 1 then native.activateLargerSiegeForce() end
       if attacks[1] == 2 then native.activateAttackPatrols() end
+      if onRoutes and not off.PatrolRoutes then native.activatePatrolRoutes() end
       if lordHunt.enables(hunt) then native.activateLordHunt() end
       if attacks[7] == 2 then native.activateSiegeScreen() end
       if allies[1] == 2 then native.activateAllyRelief() end

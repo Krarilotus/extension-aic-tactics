@@ -29,8 +29,8 @@ const unsigned int Keep = 0x94, KeyX = 0x98, KeyY = 0x9C, KeepTile = 0x1E0, Camp
 const unsigned int Resources = 0x4D0, TotalFood = 0x209C, AivID = 0x22FC, Character = 0x2300;
 const unsigned int ToAcquire = 0x2A70, StrengthState = 0x2B74, Phase = 0x2BA4, AttackEngineers = 0x2BA8;
 const unsigned int AttackTroops = 0x30F0, StrengthFeeling = 0x30F4, Nervous = 0x3820;
-const unsigned int HelpRequest = 0x384C, RequestDelay = 0x3898, WaveExtra = 0x38A0, HelpAsker = 0x38E4;
-const int RequestHelp = 2, WeakFeeling = 1;
+const unsigned int RequestDelay = 0x3898, WaveExtra = 0x38A0;
+const int WeakFeeling = 1;
 // Further native building fields (buildingAddress).
 const unsigned int BuildingX = 0xEE, BuildingY = 0xF0, BuildingSize = 0xF8, GateLink = 0x2A2, GateState = 0x2A3;
 const int GateClosed = 2, GateOpening = 0xB;
@@ -38,7 +38,6 @@ const int GateClosed = 2, GateOpening = 0xB;
 const int GateReach = 5;
 // Doors tried per order: the nearest first, each with one path query.
 const int DoorAttempts = 3;
-const int TileCapacity = 80400;
 // Unit state (unit +0x2C0) while walking to its ordered destination.
 const short WalkingState = 101;
 // AIC record fields (AIC Loader field index * 4).
@@ -604,7 +603,7 @@ bool orderRelief(void* aic, int helper, DetachedGroup& group, bool joined)
 
 bool requestStands(int helper, int ally)
 {
-    return field(helper, HelpRequest) == RequestHelp && field(helper, HelpAsker) == ally;
+    return field(helper, AllyRequest) == AllyHelpRequest && field(helper, AllyRequestAsker) == ally;
 }
 
 // Home, or for troops shut inside the ally's walls the inside door of its
@@ -627,7 +626,7 @@ void endRelief(void* aic, int helper, int index, int reason)
         "switched off", "no route"};
     diagnostic("player %d stops helping player %d (%s)", helper, group.target,
         reason > 0 && reason <= ReliefNoRoute ? reasons[reason] : "");
-    if (state.reliefRequested && requestStands(helper, group.target)) field(helper, HelpRequest) = 0;
+    if (state.reliefRequested && requestStands(helper, group.target)) field(helper, AllyRequest) = 0;
     state.reliefRequested = 0;
     state.reliefSize = 0;
     state.reliefPauseUntil = reason == ReliefAttack ? 0 : now() + months(helper, AllyReliefPauseMonths);
@@ -648,8 +647,8 @@ void endRelief(void* aic, int helper, int index, int reason)
 int reliefTarget(void* aic, int helper, int& requested)
 {
     requested = 0;
-    const int asker = field(helper, HelpAsker);
-    if (field(helper, HelpRequest) == RequestHelp && helpable(helper, asker)) {
+    const int asker = field(helper, AllyRequestAsker);
+    if (field(helper, AllyRequest) == AllyHelpRequest && helpable(helper, asker)) {
         requested = 1;
         return asker;
     }
@@ -697,7 +696,7 @@ void updateRelief(void* aic, int helper)
     // A character with relief on but no army share sends no troops, also
     // when asked; its accepted request is dropped.
     if (setting(helper, AllyRelief) && setting(helper, AllyArmyShare) == 0
-        && field(helper, HelpRequest) == RequestHelp) field(helper, HelpRequest) = 0;
+        && field(helper, AllyRequest) == AllyHelpRequest) field(helper, AllyRequest) = 0;
     // A relief that ends for the AI's own attack leaves no pause; one that
     // stays out keeps its pause through the attack.
     if (field(helper, Phase) != 0 && (setting(helper, AllyReliefEnds) & ReliefEndsWaveReady))
@@ -807,9 +806,9 @@ void resetAllyBuildingCensus()
 void countAllyBuilding(int building)
 {
     if (building <= 0 || building >= 2000) return;
-    const unsigned int address = nativeBindings.buildings + 0x14 + building * 0x32C;
-    const int type = at<short>(address + 0xD2), owner = at<short>(address + 0xD6);
-    if (owner < 1 || owner > 8 || at<short>(address + 0xD0) != 2) return;
+    const unsigned int address = buildingAddress(building);
+    const int type = at<short>(address + BuildingType), owner = at<short>(address + BuildingOwner);
+    if (owner < 1 || owner > 8 || at<short>(address + BuildingLife) != 2) return;
     for (int index = 0; index < AllyKeyBuildingCount; ++index)
         if (KeyBuildings[index] == type) ++keyCounts[owner][index];
 }
@@ -827,15 +826,19 @@ void completeAllyBuildingCensus()
 
 AllyUpdate::AllyUpdate(void* aicState, int aiPlayer) : aic(aicState), player(aiPlayer), hidden(0)
 {
-    if (character(player) && setting(player, AllyRelief) && field(player, HelpRequest) == RequestHelp) {
-        field(player, HelpRequest) = 0;
-        hidden = 1;
-    }
+    if (character(player) && setting(player, AllyRelief)) holdHelpRequest();
+}
+
+void AllyUpdate::holdHelpRequest()
+{
+    if (field(player, AllyRequest) != AllyHelpRequest) return;
+    field(player, AllyRequest) = 0;
+    hidden = 1;
 }
 
 AllyUpdate::~AllyUpdate()
 {
-    if (hidden && field(player, HelpRequest) == 0) field(player, HelpRequest) = RequestHelp;
+    if (hidden && field(player, AllyRequest) == 0) field(player, AllyRequest) = AllyHelpRequest;
     updateAllies(aic, player);
 }
 
