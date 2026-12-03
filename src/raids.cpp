@@ -436,6 +436,59 @@ void fillGroups(void* aic, int player, int desired, const RaidConfiguration& con
         }
     }
 }
+
+// A raider joins its native raid slot through the native raid assignment, only
+// when the slot for its type has room or a free group record to form its group.
+// It first leaves `source`, its current group, if any. `freeGroups` caches the
+// player's free group records for one update; -1 before the first query.
+bool joinRaidSlot(void* aic, int player, int id, int source, int& freeGroups)
+{
+    const int slot = raidSlotForType(at<short>(unitAddress(id) + 0x8E));
+    if (!slot) return false;
+    const bool forms = !groupRangeAvailable(player, slot, 1, 0, false);
+    if (forms) {
+        if (freeGroups < 0) {
+            TribeAvailability available;
+            freeGroups = queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28),
+                TribeCapacity, nativeBindings.tribeStride, player, available) ? available.freeSlots : 0;
+        }
+        if (!groupRangeAvailable(player, slot, 1, freeGroups, false)) return false;
+    }
+    if (source) reinterpret_cast<TwoAction>(nativeBindings.removeUnitFromTribe)(reinterpret_cast<void*>(Tribes), id, source);
+    typedef void (__thiscall *AssignRaider)(void*, int);
+    reinterpret_cast<AssignRaider>(nativeBindings.assignRaider)(aic, id);
+    if (forms) --freeGroups;
+    return true;
+}
+
+// Split raid groups of an AI whose raid policy is now native, for example from
+// a save: each group returns home, and its members join the native raid slots,
+// at most 16 per update. The group stays the player's until it is empty.
+void returnSplitRaiders(void* aic, int player)
+{
+    RaidState& state = raidStates[player];
+    int moved = 0, freeGroups = -1;
+    for (int index = 0; index < 4; ++index) {
+        RaidGroup& group = state.groups[index];
+        if (size(group.tribe, player) <= 0) {
+            std::memset(&group, 0, sizeof(group));
+            continue;
+        }
+        if (group.building) returnHome(aic, player, group);
+        for (int word = 0; word < static_cast<int>(nativeBindings.tribeMemberWords) && moved < 16; ++word) {
+            const unsigned int bits = at<unsigned short>(Tribes + group.tribe.id * nativeBindings.tribeStride + 0x60 + word * 2);
+            for (int bit = 0; bit < 16 && bits && moved < 16; ++bit) {
+                const int id = word * 16 + bit;
+                if (!(bits & (1U << bit)) || id <= 0 || id >= static_cast<int>(nativeBindings.unitCapacity)) continue;
+                const unsigned int unit = unitAddress(id);
+                if (at<short>(unit + 0x96) != player || at<short>(unit + 0x2D8) != group.tribe.id
+                    || at<unsigned int>(unit + 0x2E4) != group.tribe.uid || at<short>(unit + 0x8C) != 2
+                    || at<short>(unit + 0x2A0) != 0 || at<int>(unit + 0x3C8) <= 0) continue;
+                if (joinRaidSlot(aic, player, id, group.tribe.id, freeGroups)) ++moved;
+            }
+        }
+    }
+}
 } // namespace
 
 bool raidPoliciesEnabled()
@@ -448,10 +501,9 @@ bool raidPoliciesEnabled()
 // The game clears a raid slot whose group it recycled, and recruitment can
 // leave a raider without a group; the raid census still counts both. While the
 // census exceeds the members of the player's raid groups, raiders without a
-// live group rejoin through the native raid assignment, each only when the
-// raid slot for its type has room or a free group record to form its group.
-// Their orders come from the native raid dispatcher. The scan depends only on
-// game state, so every machine of a match or replay repairs in the same update.
+// live group rejoin their native raid slots. Their orders come from the native
+// raid dispatcher. The scan depends only on game state, so every machine of a
+// match or replay repairs in the same update.
 void rejoinStrayRaiders(void* aic, int player)
 {
     if (player < 1 || player > 8) return;
@@ -465,20 +517,7 @@ void rejoinStrayRaiders(void* aic, int player)
         const int group = at<short>(unit + 0x2D8);
         if (group > 0 && group < TribeCapacity
             && at<unsigned int>(tribeAddress(group) + 0x34) == at<unsigned int>(unit + 0x2E4)) continue;
-        const int slot = raidSlotForType(at<short>(unit + 0x8E));
-        if (!slot) continue;
-        const bool forms = !groupRangeAvailable(player, slot, 1, 0, false);
-        if (forms) {
-            if (freeGroups < 0) {
-                TribeAvailability available;
-                freeGroups = queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28),
-                    TribeCapacity, nativeBindings.tribeStride, player, available) ? available.freeSlots : 0;
-            }
-            if (!groupRangeAvailable(player, slot, 1, freeGroups, false)) continue;
-        }
-        typedef void (__thiscall *AssignRaider)(void*, int);
-        reinterpret_cast<AssignRaider>(nativeBindings.assignRaider)(aic, id);
-        if (forms) --freeGroups;
+        joinRaidSlot(aic, player, id, 0, freeGroups);
     }
 }
 
@@ -552,7 +591,10 @@ void __cdecl completeRaidBuildingCensus()
 bool updateSplitRaids(void* aic, int player)
 {
     const RaidConfiguration* config = configuration(player);
-    if (!config) return false;
+    if (!config) {
+        if (player >= 1 && player <= 8) returnSplitRaiders(aic, player);
+        return false;
+    }
     RaidState& state = raidStates[player];
     for (int index = 0; index < 4; ++index) {
         RaidGroup& group = state.groups[index];
