@@ -244,13 +244,6 @@ int goodsAmount(void* aic, int giver, int receiver, int resource, int wanted)
     return allyGoodsAmount(offer);
 }
 
-int goldAmount(int giver, int receiver, int amount)
-{
-    if (!castleDone(giver)) return 0;
-    return allyGoldAmount(gold(giver), setting(giver, AllyGoldKeep), amount, weak(receiver),
-        allowance(giver, AllyGold, gold(giver)));
-}
-
 void shareGold(int giver, int receiver)
 {
     if (!castleDone(giver)) return;
@@ -271,21 +264,18 @@ struct Want { int resource; int amount; int priority; };
 
 // The native purchase routine asks only human allies for what the AI cannot
 // afford. Here the asker offers those wants to its AI allies directly, by
-// the native request rules, and asks for the gold it is still short: from
-// AI allies, else from human allies with the native request.
+// the native request rules.
 void askAllies(void* aic, int receiver)
 {
     AllyState& state = allyStates[receiver];
     if (field(receiver, RequestDelay) > 0 || now() < state.nextAskTick) return;
     Want wants[AllyResourceCount];
-    int count = 0, total = 0, cheapest = -1;
+    int count = 0;
     for (int resource = 0; resource < AllyResourceCount; ++resource) {
         const int want = field(receiver, ToAcquire + resource * 4);
         if (want <= 0 || resource == AllyGold) continue;
         const int price = reinterpret_cast<ThreeQuery>(allyBindings.buyPrice)(
             reinterpret_cast<void*>(nativeBindings.gameState), receiver, resource, want);
-        total = price > 0x7FFFFFFF - total ? 0x7FFFFFFF : total + (price > 0 ? price : 0);
-        if (cheapest < 0 || price < cheapest) cheapest = price;
         if (gold(receiver) < price) {
             Want entry = {resource, want, 0};
             wants[count++] = entry;
@@ -320,21 +310,6 @@ void askAllies(void* aic, int receiver)
             break;
         }
     }
-    if (cheapest >= 0 && gold(receiver) < cheapest) {
-        int amount = total - gold(receiver);
-        if (amount > AllyGoldAskMaximum) amount = AllyGoldAskMaximum;
-        if (amount > 0) {
-            bool given = false;
-            for (int giver = 0; giver < available && !given; ++giver) {
-                const int send = goldAmount(list[giver], receiver, amount);
-                if (send <= 0) continue;
-                sendGold(list[giver], receiver, send);
-                given = accepted = true;
-            }
-            // Human allies see it on their ally screen.
-            if (!given) reinterpret_cast<ThreeAction>(allyBindings.requestGoods)(aic, receiver, AllyGold, amount);
-        }
-    }
     if (accepted) {
         const int delay = playerAicValue(aic, receiver, AicRequestDelay);
         field(receiver, RequestDelay) = delay > 0 ? delay : 0;
@@ -343,10 +318,11 @@ void askAllies(void* aic, int receiver)
     }
 }
 
-// A weak or threatened lord that cannot pay its recruits gets gold up to its
-// recruit line (AIC RecruitGoldThreshold plus its buffer) from a better-off
-// ally's gold above that ally's floor.
-void recruitGold(void* aic, int receiver)
+// A weak or threatened lord that cannot pay its recruits asks gold up to its
+// recruit line (AIC RecruitGoldThreshold plus its buffer): from a better-off AI
+// ally's gold above that ally's floor, else from human allies with the native
+// request, at most once per refused-ask wait (`askHumans`).
+void recruitGold(void* aic, int receiver, bool askHumans)
 {
     if (field(receiver, RequestDelay) > 0 || !(weak(receiver) || nervous(receiver))) return;
     const int threshold = playerAicValue(aic, receiver, AicRecruitGold);
@@ -364,6 +340,11 @@ void recruitGold(void* aic, int receiver)
         field(receiver, RequestDelay) = delay > 0 ? delay : 0;
         return;
     }
+    if (!askHumans) return;
+    // Human allies see it on their ally screen.
+    reinterpret_cast<ThreeAction>(allyBindings.requestGoods)(aic, receiver, AllyGold,
+        need < AllyGoldAskMaximum ? need : AllyGoldAskMaximum);
+    allyStates[receiver].nextAskTick = now() + RetryTicks;
 }
 
 // ---- relief ----
@@ -790,8 +771,10 @@ void updateAllies(void* aic, int player)
     if (!allyBindings.lordAlive) return;
     if (!isAI(player) || !character(player) || !lordAlive(player)) return;
     if (setting(player, AllyGoods) && team(player) != 0) {
+        // Goods and gold asks share the wait after a refused ask.
+        const bool askDue = now() >= allyStates[player].nextAskTick;
         askAllies(aic, player);
-        recruitGold(aic, player);
+        recruitGold(aic, player, askDue);
     }
     updateRelief(aic, player);
 }

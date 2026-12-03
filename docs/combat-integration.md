@@ -34,6 +34,14 @@ defaults (`ThreatPower` 100, `CombatTicks` 200, `LossPower` 100, `WindowTicks` 8
 also beside `AttackTargetPolicy.Provocation`. `AttackTargetCommitment: Default` is
 accepted beside a combined `AttackTargetPolicy`.
 
+An attack order from an ally that the AI accepted (the game's own request
+and its tests) comes before the policy, a commitment and Lord Hunt's castle
+choice while it stands: the game's selection applies it, the next attack is
+committed to the ordered opponent, and a rally or assault on another castle is
+planned again for the ordered one. A cancelled order lets the attack under way
+finish; a dead asker or opponent ends it through the native cleanup. Help
+requests keep their own path.
+
 `Default` remains the authored commitment when preparation resolves it to
 `PerAttack`. Switching preparation back to `Native` therefore restores the old
 commitment unless another new target policy or explicit commitment is present.

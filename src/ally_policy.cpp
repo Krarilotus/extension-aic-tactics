@@ -35,16 +35,6 @@ int allyGoodsAmount(const AllyGoodsOffer& offer)
     return positive(send);
 }
 
-int allyGoldAmount(int gold, int keep, int amount, int receiverWeak, int allowance)
-{
-    if (amount <= 0) return 0;
-    int send = 0;
-    if (gold >= keep && amount <= gold - keep) send = amount;
-    else if (receiverWeak) send = smaller(amount / 2, gold - (positive(keep) + 1) / 2);
-    if (send > 0) send = smaller(send, allowance);
-    return positive(send);
-}
-
 int allyGoldShare(int gold, int keep, int receiverGold, int sharePercent, int allowance)
 {
     if (sharePercent <= 0 || gold < keep || gold <= receiverGold) return 0;

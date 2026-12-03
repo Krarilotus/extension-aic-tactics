@@ -65,14 +65,6 @@ void goods()
 
 void gold()
 {
-    // Asked gold: all while the giver keeps its floor.
-    assert(allyGoldAmount(3000, 1000, 2000, 0, 5000) == 2000);
-    assert(allyGoldAmount(3000, 1000, 2001, 0, 5000) == 0);
-    // A weak ally gets up to half, the giver going down to half its floor.
-    assert(allyGoldAmount(1200, 1000, 1000, 1, 5000) == 500);
-    assert(allyGoldAmount(800, 1000, 1000, 1, 5000) == 300);
-    assert(allyGoldAmount(3000, 1000, 2000, 0, 900) == 900);
-    assert(allyGoldAmount(3000, 0, 3000, 0, 5000) == 3000);
     // Unasked share: of the gold above the floor, only to a poorer ally.
     assert(allyGoldShare(3000, 1000, 500, 25, 5000) == 500);
     assert(allyGoldShare(3000, 1000, 3000, 25, 5000) == 0);

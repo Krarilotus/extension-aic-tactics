@@ -108,6 +108,33 @@ void finishObservedDamage(DamageProbe& probe)
         ? combatCensus[damage.victimOwner].homePower[damage.sourceOwner] : 0;
     observeIncident(config->combat.provocation, incidents[damage.victimOwner], input);
 }
+
+// The opponent of an accepted ally attack order (native request 1) while the
+// asker's and the opponent's lords live; 0 otherwise.
+int allyOrder(int player)
+{
+    if (playerValue(player, (nativeBindings.players + 0x384C)) != 1) return 0;
+    const int opponent = playerValue(player, (nativeBindings.players + 0x3850));
+    return hostile(player, opponent) && liveCensusLord(opponent)
+        && liveCensusLord(playerValue(player, (nativeBindings.players + 0x38E4))) ? opponent : 0;
+}
+
+// A commitment to another opponent ends: the native acceptance of the order
+// aborted that attack. An attack under way commits to the ordered opponent.
+void commitToOrder(int player, int opponent, bool attacking)
+{
+    TargetState& state = targetStates[player];
+    TargetContext context;
+    if (!targetPolicyActive(player) || (state.attackActive && state.player == opponent)
+        || !readTargetContext(player, context)) return;
+    if (state.attackActive)
+        updateTarget(configuration(player)->combat.targeting, state, FinishAttack, context, nativeRandom, 0);
+    targetLifecycle[player] &= ~2;
+    if (!attacking) return;
+    state.player = opponent;
+    state.lordUID = context.players[opponent].lordUID;
+    state.attackActive = 1;
+}
 } // namespace
 
 void __cdecl resetCombatCensus()
@@ -299,9 +326,13 @@ int __cdecl commitOpponent(int player)
         updateTarget(config->combat.targeting, state, FinishAttack, context, nativeRandom, 0);
         targetLifecycle[player] &= ~2;
     }
-    const TargetStatus status = updateTarget(config->combat.targeting, state,
-        state.attackActive ? MaintainAttack : LaunchAttack, context, nativeRandom, 0);
-    if (status != TargetSelected && status != TargetUnchanged) return 0;
+    const int ordered = allyOrder(player);
+    if (ordered) commitToOrder(player, ordered, true);
+    else {
+        const TargetStatus status = updateTarget(config->combat.targeting, state,
+            state.attackActive ? MaintainAttack : LaunchAttack, context, nativeRandom, 0);
+        if (status != TargetSelected && status != TargetUnchanged) return 0;
+    }
     if (!state.player) return 0;
     at<int>((nativeBindings.players + 0x2BD4) + player * PlayerStride) = state.player;
     at<int>((nativeBindings.players + 0x2BD8) + player * PlayerStride) = state.player;
@@ -313,7 +344,8 @@ namespace {
 // The native, Legacy or policy choice of an opponent for the monthly selection.
 void chooseOpponent(void* aic, int player)
 {
-    if (!targetPolicyActive(player)) {
+    // The native selection applies an ally order.
+    if (!targetPolicyActive(player) || allyOrder(player)) {
         reinterpret_cast<PlayerAction>(nativeBindings.selectAttackTarget)(aic, player);
         return;
     }
@@ -358,8 +390,10 @@ void chooseOpponent(void* aic, int player)
 
 // The lord hunt decision after the native state update: the castle the
 // attack targets, and a new plan or native cleanup when it changes castles.
+// An ally order keeps the ordered castle.
 void applySiegeRetarget(int player, const SiegeRetarget& change)
 {
+    if (allyOrder(player)) return;
     if (change.castle) at<int>((nativeBindings.players + 0x2BD8) + player * PlayerStride) = change.castle;
     int& phase = at<int>((nativeBindings.players + 0x2BA4) + player * PlayerStride);
     if (change.phase == 1) phase = 1;
@@ -370,6 +404,7 @@ void applySiegeRetarget(int player, const SiegeRetarget& change)
 void __fastcall selectOpponent(void* aic, void*, int player)
 {
     chooseOpponent(aic, player);
+    if (allyOrder(player)) return;
     // A redirect to the castle where the opponent's lord hides survives the
     // selection when the selection keeps that opponent.
     int& target = at<int>((nativeBindings.players + 0x2BD8) + player * PlayerStride);
@@ -382,8 +417,19 @@ void __fastcall updateOffensiveArmy(void* aic, void*, int player)
     finishAttackPatrols(aic, player);
     organizeSiegeDefence(aic, player);
     if (!offensiveActionsAllowed(player)) return;
-    const int phaseBefore = playerValue(player, (nativeBindings.players + 0x2BA4));
+    int& phase = at<int>((nativeBindings.players + 0x2BA4) + player * PlayerStride);
     prepareArmyUpdate(aic, player);
+    const int ordered = allyOrder(player);
+    if (ordered && phase <= 6) {
+        commitToOrder(player, ordered, phase != 0);
+        int& target = at<int>((nativeBindings.players + 0x2BD8) + player * PlayerStride);
+        // A rally or assault on another castle is planned again for the ordered one.
+        if (target != ordered) {
+            target = ordered;
+            if (phase != 0) phase = 1;
+        }
+    }
+    const int phaseBefore = phase;
     if (!targetPolicyActive(player)) {
         reinterpret_cast<PlayerAction>(nativeBindings.updateAIPlayerState)(aic, player);
         finishArmyUpdate(player, phaseBefore);
@@ -400,13 +446,14 @@ void __fastcall updateOffensiveArmy(void* aic, void*, int player)
         if (status == TargetNeedsCleanup) {
             if (playerValue(player, (nativeBindings.players + 0x2BA4)) != 9) at<int>((nativeBindings.players + 0x2BA4) + player * PlayerStride) = 8;
             at<int>((nativeBindings.players + 0x2BD8) + player * PlayerStride) = 0;
-        } else at<int>((nativeBindings.players + 0x2BD8) + player * PlayerStride) = lordHuntSiegeCastle(player, state.player);
+        } else at<int>((nativeBindings.players + 0x2BD8) + player * PlayerStride)
+            = ordered ? state.player : lordHuntSiegeCastle(player, state.player);
     }
     // A help request uses a separate early native dispatch path. Defer its
     // dispatch while this policy owns an army; preserve the request itself.
     int& request = at<int>((nativeBindings.players + 0x384C) + player * PlayerStride);
     const int savedRequest = request;
-    if (state.attackActive || config->combat.targeting.policy != InheritTarget) request = 0;
+    if (request == 2 && (state.attackActive || config->combat.targeting.policy != InheritTarget)) request = 0;
     reinterpret_cast<PlayerAction>(nativeBindings.updateAIPlayerState)(aic, player);
     finishArmyUpdate(player, phaseBefore);
     if (request == 0 && savedRequest != 0) request = savedRequest;

@@ -285,9 +285,8 @@ void goods(unsigned int stride)
     assert(stock(3, 4) == 40 && stock(2, 4) == 160 && field(3, 0x2A70 + 16) == 0);
     assert(received[3] == 80 && sent[2] == 80 && field(3, 0x3898) == 4);
     assert(allyStates[2].given[4] == 40 && allyStates[3].receivedMonth[4] == static_cast<int>(tick / 800) + 1);
-    // Gold above the floor is not there, and 2's gold is below its floor:
-    // the gold ask (400 - 100) goes to the human ally through the native request.
-    assert(gold(2) == 500 && requests == 1 && requestPlayer == 3 && requestAmount == 300);
+    // Goods it cannot afford are asked as goods, never as gold.
+    assert(gold(2) == 500 && requests == 0);
     // The monthly allowance counts what was given: 30% of 200 is 60, 40 given.
     field(3, 0x3898) = 0;
     field(3, 0x2A70 + 16) = 40;
@@ -304,7 +303,7 @@ void goods(unsigned int stride)
     assert(stock(3, 4) == 60 && allyStates[3].nextAskTick == tick + 800);
     // A refused ask waits a month before asking again.
     update(3);
-    assert(requests == 3);
+    assert(requests == 0);
     tick += 800;
     combatCensusTick = tick;
     update(3);
@@ -354,7 +353,7 @@ void gift(unsigned int stride)
     gold(2) = 3000;
     update(3);
     assert(gold(2) == 2500 && gold(3) == 600 && allyStates[2].given[15] == 500 && requests == 0);
-    // A share of 0 adds no gold, but asked gold is still sent.
+    // A share of 0 adds no gold.
     setup(stride);
     allySettings[2][AllyGoldShare] = 1;
     field(3, 0x2A70 + 16) = 40;
@@ -362,7 +361,7 @@ void gift(unsigned int stride)
     stock(2, 4) = 200;
     gold(2) = 3000;
     update(3);
-    assert(gold(2) == 2700 && gold(3) == 400 && requests == 0);
+    assert(gold(2) == 3000 && gold(3) == 100 && requests == 0);
     // Recruit gold: a weak lord short of its recruit line (800 + 300).
     setup(stride);
     field(3, 0x30F4) = 1;
@@ -370,7 +369,8 @@ void gift(unsigned int stride)
     gold(2) = 3000;
     update(3);
     assert(gold(3) == 1100 && gold(2) == 2500 && field(3, 0x3898) == 4);
-    // An unfinished castle plan gives no gold.
+    // An unfinished castle plan gives no gold: the recruit gold is asked from
+    // the human ally through the native request.
     setup(stride);
     allyBindings.aivState = reinterpret_cast<unsigned int>(aiv);
     field(2, 0x22FC) = 1;
@@ -382,6 +382,7 @@ void gift(unsigned int stride)
     gold(2) = 3000;
     update(3);
     assert(gold(3) == 600 && allyGoldRequestAllowed(2, 100) == 0);
+    assert(requests == 1 && requestPlayer == 3 && requestAmount == 500);
     at<int>(aiv, 0x6D98 + 0x18) = 3;
     at<short>(aiv, 0x38 + (0x922 + 2) * 12 + 2) = 32;
     assert(allyGoldRequestAllowed(2, 100) == 0);
