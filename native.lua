@@ -812,7 +812,7 @@ handled:
   optional('Recruitment', 'weighted recruitment', recruitment)
   optional('Composition', 'defender composition', recruitment, 'Recruitment')
   optional('Combat', 'attack control', combat)
-  optional('Raids', 'raid targeting', combat, 'Combat')
+  optional('Raids', 'raid targeting', plus(combat, 'Siege'), 'Combat')
   optional('SafePlacement', 'safe siege placement', siege)
   optional('SiegePayment', 'siege resource payment', siege, 'SafePlacement')
   optional('SiegeHarassment', 'coordinated siege harassment', plus(siege, 'GroupMove'), 'SafePlacement',

@@ -259,7 +259,7 @@ def test_invalid_late_state_rejected_before_any_write():
     state().execute('''
       for _,entry in ipairs({{native.reserves+196+12,22},{native.raidStates+96+12,16},
           {native.raidStates+96+16+16,8},{native.combatCensusValid,2},
-          {native.incidents+2632,2},{native.raidStaticDefenses+4096,2001}}) do
+          {native.incidents+2632,2},{native.raidStaticDefenses+4096,8001}}) do
         memory[entry[1]]=entry[2]
         local invalid=state.capture()
         memory[entry[1]]=0

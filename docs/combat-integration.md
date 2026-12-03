@@ -174,7 +174,10 @@ No current stocks, income forecasts or new price engine are involved.
 
 Risk uses the surrounding 3×3 cells of a 16-tile grid, filled during the game's
 existing censuses. Danger is hostile mobile combat power plus 25 per nearby static
-defense: gatehouses, towers, killing pits, pitch ditches and tower engines.
+defense. Static defenses deal damage: killing pits, pitch ditches, tower engines
+and each dog in a war dog cage. Gatehouses and towers do not count by themselves;
+troops standing on them count twice. The game gives cage dogs no combat value,
+so each caged dog uses the static-defense weight; a full cage counts 100.
 Low permits danger up to one quarter of group power and excludes static defenses;
 Medium permits one half; High permits twice its power. High still requires native
 path access. Distance or economic value alone cannot admit an inaccessible castle

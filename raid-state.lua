@@ -43,11 +43,12 @@ function M.new(native)
     for index = 0, 9 * 1024 - 1 do range(values[offset + index], 2147483647) end
     offset = offset + 9 * 1024
     total = 0
+    -- A war dog cage counts each of its four dogs.
     for index = 0, 9 * 1024 - 1 do
-      range(values[offset + index], native.game.buildingCapacity)
+      range(values[offset + index], 4 * native.game.buildingCapacity)
       total = total + values[offset + index]
     end
-    range(total, native.game.buildingCapacity)
+    range(total, 4 * native.game.buildingCapacity)
     range(values[count], 1)
     return values
   end

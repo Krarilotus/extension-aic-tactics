@@ -84,6 +84,12 @@ int raidMembers(int player)
     return members;
 }
 
+// Gatehouses, gates and towers.
+bool elevating(int type)
+{
+    return (type >= 45 && type <= 48) || type == 60 || type == 61 || (type >= 74 && type <= 78);
+}
+
 bool combatant(int type)
 {
     return (type >= 22 && type <= 28) || type == 37 || (type >= 70 && type <= 76);
@@ -577,8 +583,13 @@ void countRaidUnit(int unit, int power)
     const int x = at<short>(address + 0xC4), y = at<short>(address + 0xC6);
     if (player < 1 || player > 8 || x < 0 || x >= 512 || y < 0 || y >= 512) return;
     if (power > 0) {
+        // A unit standing on a gatehouse or tower counts twice.
+        const int building = nativeBindings.siegeTileMap ? tileBuilding(tileIndex(x, y)) : 0;
+        const int added = building > 0 && building < 2000
+            && elevating(at<short>(Buildings + 0x14 + building * 0x32C + 0xD2))
+            ? (power > 0x3FFFFFFF ? 0x7FFFFFFF : power * 2) : power;
         int& cell = raidUnitPower[player][(y / 16) * 32 + x / 16];
-        cell = power > 0x7FFFFFFF - cell ? 0x7FFFFFFF : cell + power;
+        cell = added > 0x7FFFFFFF - cell ? 0x7FFFFFFF : cell + added;
     }
     const int group = at<short>(address + 0x2D8);
     if (group <= 0 || group >= 1250 || groupIndex[group] == 0
@@ -602,13 +613,26 @@ void __cdecl countRaidBuilding(int building)
     if (building <= 0 || building >= 2000) return;
     countAllyBuilding(building);
     const unsigned int address = Buildings + 0x14 + building * 0x32C;
+    // Static defenses deal damage: killing pits, pitch ditches, tower engines
+    // and each dog in a war dog cage.
     const int type = at<short>(address + 0xD2);
-    if (type != 60 && type != 61 && !(type >= 45 && type <= 48) && !(type >= 74 && type <= 78)
-        && type != 67 && type != 68 && type != 86 && type != 87) return;
+    if (type != 67 && type != 68 && type != 86 && type != 87 && type != 99) return;
     const int player = at<short>(address + 0xD6);
     const int x = at<unsigned short>(address + 0xEE), y = at<unsigned short>(address + 0xF0);
     if (player < 1 || player > 8 || x >= 512 || y >= 512 || at<short>(address + 0xD0) != 2) return;
-    ++raidStaticDefenses[player][(y / 16) * 32 + x / 16];
+    int count = 1;
+    if (type == 99) {
+        // The cage's four dog slots: unit ID and UID; a dog in its cage has state 0xD2.
+        count = 0;
+        for (int slot = 0; slot < 4; ++slot) {
+            const int dog = at<short>(address + 0x2E0 + slot * 2);
+            if (dog <= 0 || dog >= static_cast<int>(nativeBindings.unitCapacity)) continue;
+            const unsigned int unit = Units + dog * 0x490;
+            if (at<unsigned int>(unit + 0x98) == at<unsigned int>(address + 0x2E8 + slot * 4)
+                && at<short>(unit + 0x2C0) == 0xD2) ++count;
+        }
+    }
+    raidStaticDefenses[player][(y / 16) * 32 + x / 16] += count;
 }
 
 void __cdecl completeRaidBuildingCensus()
