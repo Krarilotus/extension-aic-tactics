@@ -42,20 +42,8 @@ local breachCallerSignature = 'E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? 8B 97 ? ? ? ? 52 5
 -- TileMapState layer offsets (OpenSHC Map/TileMapState.hpp).
 local logicLayer, wallOwnerLayer, areaLayer, rowTable = 0x165160, 0x2C6E50, 0x363ED0, 0x8A40F8
 
--- The logic and wall owner layers, checked against the siege tile map.
-function M.resolveWalls(game)
-  local read = core.readInteger
-  local tileMap = game.siegeTileMap
-  local owner = context.find('wall owner check', wallOwnerSignature)
-  local flag = context.find('wall flag test', wallFlagSignature)
-  local logic, wallOwner = read(owner + 8), read(owner + 21)
-  assert(game.mapRows == tileMap + rowTable and logic == tileMap + logicLayer and read(flag + 11) == logic
-      and wallOwner == tileMap + wallOwnerLayer,
-    'AIC Tactics: inconsistent native tile map layers')
-  return {tileLogic = logic, tileWallOwner = wallOwner, wallOwnerCheck = owner}
-end
-
-function M.resolve(game)
+-- The path area, logic and wall owner layers, checked against the siege tile map.
+function M.resolveTiles(game)
   local read = core.readInteger
   local path = game.tribePath
   context.verify(path, 'tribe path', tribePathSignature)
@@ -63,6 +51,22 @@ function M.resolve(game)
   local route = context.call(path + 65, 'area routine')
   assert(read(path + 51) == area and area > 0 and finder > 0,
     'AIC Tactics: inconsistent native tribe path area query')
+  local tileMap = game.siegeTileMap
+  local owner = context.find('wall owner check', wallOwnerSignature)
+  local flag = context.find('wall flag test', wallFlagSignature)
+  local logic, wallOwner = read(owner + 8), read(owner + 21)
+  assert(area == tileMap + areaLayer and game.mapRows == tileMap + rowTable
+      and logic == tileMap + logicLayer and read(flag + 11) == logic
+      and wallOwner == tileMap + wallOwnerLayer,
+    'AIC Tactics: inconsistent native tile map layers')
+  return {areaMap = area, areaRoute = route, areaPathFinder = finder,
+    tileLogic = logic, tileWallOwner = wallOwner, wallOwnerCheck = owner}
+end
+
+function M.resolve(game)
+  local read = core.readInteger
+  local tiles = M.resolveTiles(game)
+  local area, finder, route = tiles.areaMap, tiles.areaPathFinder, tiles.areaRoute
 
   local keep = context.find('keep breach test', keepSignature)
   local hasKeep, keepTile = read(keep + 17), read(keep + 56)
@@ -71,9 +75,6 @@ function M.resolve(game)
       and read(keep + 70) == area and read(keep + 89) == area and read(keep + 115) == finder
       and context.call(keep + 119, 'keep area routine') == route,
     'AIC Tactics: inconsistent native keep breach test')
-
-  local walls = M.resolveWalls(game)
-  assert(area == game.siegeTileMap + areaLayer, 'AIC Tactics: inconsistent native tile map layers')
 
   local targetable = context.find('targetable buildings', targetableSignature)
   assert(read(targetable + 21) == game.players + 0x3684 and read(targetable + 41) == game.players + 0x35BC
@@ -97,8 +98,8 @@ function M.resolve(game)
     'AIC Tactics: inconsistent native breached castle state')
 
   return {areaMap = area, areaRoute = route, areaPathFinder = finder,
-    tileLogic = walls.tileLogic, tileWallOwner = walls.tileWallOwner, keepBreachTest = keep, keepWalkTest = walk,
-    wallOwnerCheck = walls.wallOwnerCheck,
+    tileLogic = tiles.tileLogic, tileWallOwner = tiles.tileWallOwner, keepBreachTest = keep, keepWalkTest = walk,
+    wallOwnerCheck = tiles.wallOwnerCheck,
     breachLordMove = breach + 52, breachAttack = breach + 0x49, breachEnd = breach + 0x13E}
 end
 

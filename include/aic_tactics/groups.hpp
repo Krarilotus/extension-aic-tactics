@@ -14,6 +14,8 @@ const unsigned int BuildingLife = 0xD0, BuildingType = 0xD2, BuildingOwner = 0xD
 // owner byte (& 7) + 1. `searching` also excludes tiles with logic flag 0x2,
 // which are not attacked as walls.
 bool wallOf(int tile, int player, bool searching);
+// The tile's path area (0 = not walkable), as the native path queries read it.
+int area(int tile);
 
 // Detached attack groups: troops an AI duty moves out of the native role
 // slots into a tribe of their own (a lord hunt, a split assault, an extra

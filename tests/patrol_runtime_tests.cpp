@@ -24,6 +24,7 @@ unsigned char layers[9 * 80400];
 unsigned char layerIndex[9 * 0x177BC];
 int logic[80400];
 unsigned char wallOwner[80400];
+unsigned short areas[80400];
 unsigned char tileMap[0x2029B0 + 80400 * 2];
 int rows[400 * 3];
 unsigned int tick = 1000;
@@ -168,6 +169,7 @@ void setup(unsigned int stride, unsigned int stance, int orders, int formation, 
     std::memset(layerIndex, 0, sizeof(layerIndex));
     std::memset(logic, 0, sizeof(logic));
     std::memset(wallOwner, 0, sizeof(wallOwner));
+    for (int tile = 0; tile < 80400; ++tile) areas[tile] = 1;
     std::memset(detachedGroups, 0, sizeof(detachedGroups));
     std::memset(patrolRoutes, 0, sizeof(patrolRoutes));
     std::memset(patrolOrders, 0, sizeof(patrolOrders));
@@ -220,6 +222,7 @@ void setup(unsigned int stride, unsigned int stance, int orders, int formation, 
     nativeBindings.distanceLayerIndex = reinterpret_cast<unsigned int>(layerIndex);
     nativeBindings.tileLogic = reinterpret_cast<unsigned int>(logic);
     nativeBindings.tileWallOwner = reinterpret_cast<unsigned int>(wallOwner);
+    nativeBindings.areaMap = reinterpret_cast<unsigned int>(areas);
     nativeBindings.siegeTileMap = reinterpret_cast<unsigned int>(tileMap);
     nativeBindings.tribeRallyPoints = rallyPoints;
     nativeBindings.tribeRallyCount = rallyCount;

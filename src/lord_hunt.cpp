@@ -102,11 +102,6 @@ bool enabled(int ch)
 bool human(int player) { return player >= 1 && player <= 8 && field(player, 0x2300) == 0; }
 int team(int player) { return at<int>(nativeBindings.teams + player * 4); }
 
-int area(int tile)
-{
-    return tile > 0 && tile < TileCapacity ? at<unsigned short>(nativeBindings.areaMap + tile * 2) : 0;
-}
-
 int tileAt(int x, int y)
 {
     if (x < 0 || y < 0 || x >= 400 || y >= 400) return 0;

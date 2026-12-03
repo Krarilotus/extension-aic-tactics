@@ -479,7 +479,6 @@ bool gatehouse(unsigned int record)
     const int type = at<short>(record + BuildingType);
     return type >= 45 && type <= 48;
 }
-int area(int tile) { return tile > 0 && tile < TileCapacity ? at<unsigned short>(nativeBindings.areaMap + tile * 2) : 0; }
 // The ground inside the player's walls: the area map is built with every gate shut.
 int keepArea(int player) { return hasKeep(player) ? area(field(player, KeepTile)) : 0; }
 

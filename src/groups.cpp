@@ -49,6 +49,11 @@ bool wallOf(int tile, int player, bool searching)
     return (at<unsigned char>(nativeBindings.tileWallOwner + tile) & 7) + 1 == player;
 }
 
+int area(int tile)
+{
+    return tile > 0 && tile < TileCapacity ? at<unsigned short>(nativeBindings.areaMap + tile * 2) : 0;
+}
+
 int openDetachedGroup(int player, int duty)
 {
     if (player < 1 || player > 8 || duty <= NoDuty || duty >= GroupDutyCount) return -1;
