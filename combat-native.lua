@@ -27,6 +27,9 @@ function M.attach(native)
     for _, name in ipairs({'buildingReset','buildingCount','buildingComplete'}) do
       context.verify(sites[name],name,originals[name])
     end
+    for _, name in ipairs({'raidOrderCheck','raidMoveCheck'}) do
+      assert(context.call(sites[name],name)==game.raidActivity, 'AIC Tactics: native raid phase was replaced')
+    end
   end
 
   local function jump(site, target, length)
@@ -82,6 +85,8 @@ function M.attach(native)
     jump(sites.buildingReset, reset, 5)
     jump(sites.buildingCount, count, 8)
     jump(sites.buildingComplete, complete, 8)
+    call(sites.raidOrderCheck, native.divertRaidPhase)
+    call(sites.raidMoveCheck, native.divertRaidPhase)
     raidsInstalled = true
   end
 

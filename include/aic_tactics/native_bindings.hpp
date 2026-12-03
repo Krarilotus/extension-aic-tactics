@@ -67,6 +67,7 @@ struct NativeBindings {
     unsigned int returnAttack;
     unsigned int hasNoTroopsOrAllDiggers;
     unsigned int updateRaids;
+    unsigned int raidActivity;
     unsigned int combatValue;
     unsigned int troopValues;
     unsigned int marketPrice;

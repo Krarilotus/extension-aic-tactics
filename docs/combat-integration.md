@@ -131,26 +131,30 @@ claimed as calibrated from completed live matches.
 `RaidGroupCount` is 1–4 (default 1); `RaidMinGroupSize` is 1–256 (default 4).
 Groups divide native role-2 troops from the six existing raid staging groups.
 They never borrow defenders, assault troops or reserve troops. A group needs a
-combatant; utility units only join a group whose census contains combatants.
-New groups wait for the next native census before selecting a target.
+combatant before utility units join it.
 
-While no group holds a target and the raid troops are below the native raid size
-(`RaidUnitsBase` plus the current random part), the native raid update runs:
-group members return to the native raid groups, which gather at home as in the
-game. At the native raid size the groups form and raid. A group whose target is
-lost keeps the raid under way until its next decision retargets it or sends it
-home.
+The native raid update runs on every AI update and keeps its timer, countdown,
+slot checks and gathering. Where it would give a raid slot group its raid order,
+the troops of the six raid slots move into the split groups instead: up to
+`RaidGroupCount` groups, one for each `RaidMinGroupSize` raid troops and at least
+one. New groups wait for the next native census and until the raid slots are
+empty before they select their first targets.
+
+A group raids until it is destroyed. A lost target is replaced at the group's
+next decision; a group stays where it is when its path checks fail. A group that
+finds no target goes home and its troops join the native raid slots. Raid troops
+recruited during a raid gather in the native raid slots. When the native raid
+update would send them out, they join the groups still raiding.
 
 Each group reserves one building ID/UID. Other groups skip it; excess groups wait
 when no distinct safe target is available. Invalid/reused buildings, allies and
-retiring groups release reservations. Fewer troops produce fewer groups; excess
-groups return and merge through native membership operations.
+retiring groups release reservations.
 
 Selection reads at most seven native 100-building lists and keeps eight candidates.
 One group receives at most two native area-path checks per AI update. Round-robin
 decisions and saved pending flags service every group after `RaidRetargetDelay`;
-no competing clock is added. Membership transfers have the same 64-word/16-unit
-budget as reserves. Group state 3 is pending deletion and cannot receive troops.
+no competing clock is added. Troops move into the groups within the same
+64-word/16-unit budget as reserves; a group without a target returns at once. Group state 3 is pending deletion and cannot receive troops.
 
 Candidates are economic/service buildings in these explicit categories:
 
@@ -197,7 +201,8 @@ the current settings at its next decision. The reserve of an AI that no longer
 uses `DuringAttack` returns: while the army is idle, its members join the native
 attack groups, at most 16 per AI update, and it keeps its groups until they are
 empty. The split raid groups of an AI whose raid policy is now native return home
-and join the native raid groups, at most 16 per update. An attack target
+and join the native raid groups, at most 16 per update. Both also return while
+`AfterProvocation` holds the AI's offensive. An attack target
 commitment with the target policy now off ends at the next native launch. While
 AIC Tactics owns troops or a commitment, a save requires it, and loading the save
 installs the combat hooks, also with every feature off.

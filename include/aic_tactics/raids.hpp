@@ -45,7 +45,16 @@ void countRaidUnit(int unit, int power);
 void __cdecl resetRaidBuildingCensus();
 void __cdecl countRaidBuilding(int building);
 void __cdecl completeRaidBuildingCensus();
-bool updateSplitRaids(void* aic, int player);
+// The native activity check before a raid slot group's raid order or raid
+// move. For an AI with a raid policy, an idle slot group in the native raid
+// phase gets no native order: the split groups take the raid slots' troops.
+int __fastcall divertRaidPhase(void* aic, void*, int group, int slot, int engaged);
+// Hands back the split raid groups of an AI that now raids natively.
+void returnNativeRaidGroups(void* aic, int player);
+// After the native raid update: moves the raid slots' troops into the split
+// groups when the native raid phase was reached, and runs one group's target
+// decision.
+void updateSplitRaids(void* aic, int player);
 
 } // namespace SHC141
 } // namespace AicTactics

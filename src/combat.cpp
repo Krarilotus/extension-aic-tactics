@@ -421,9 +421,11 @@ void __fastcall updateOffensiveArmy(void* aic, void*, int player)
     AllyUpdate allies(aic, player);
     finishAttackPatrols(aic, player);
     organizeSiegeDefence(aic, player);
+    // A returning reserve rejoins the native groups also while offensive
+    // actions wait.
+    prepareArmyUpdate(aic, player);
     if (!offensiveActionsAllowed(player)) return;
     int& phase = at<int>((nativeBindings.players + 0x2BA4) + player * PlayerStride);
-    prepareArmyUpdate(aic, player);
     const int ordered = allyOrder(player);
     if (ordered && phase <= 6) {
         int& target = at<int>((nativeBindings.players + 0x2BD8) + player * PlayerStride);
@@ -486,11 +488,14 @@ void __fastcall returnFromAttack(void* aic, void*, int player)
 
 void __fastcall updateOffensiveRaids(void* aic, void*, int player)
 {
+    // Split raid groups of an AI that now raids natively return also while
+    // its offensive actions wait.
+    returnNativeRaidGroups(aic, player);
     if (!offensiveActionsAllowed(player)) return;
     updateSiegeHarassment(aic, player);
     rejoinStrayRaiders(aic, player);
-    if (!updateSplitRaids(aic, player))
-        reinterpret_cast<PlayerAction>(nativeBindings.updateRaids)(aic, player);
+    reinterpret_cast<PlayerAction>(nativeBindings.updateRaids)(aic, player);
+    updateSplitRaids(aic, player);
 }
 
 int __cdecl preserveRandomWaveRequirement(int playerOffset)
