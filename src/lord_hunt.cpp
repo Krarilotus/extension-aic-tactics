@@ -35,9 +35,8 @@ const short AggressiveStance = 2;      // UnitStanceEnum
 const unsigned int ClosedTicks = 200;  // the way to the lord shut this long ends a hunt
 const unsigned int ReorderTicks = 80;  // hunters off the lord get the order again
 const int WallSearch = 30;             // tiles around the split troops searched for walls
-// Native attack group searches per AI update for returning hunt and split
-// troops, taken or not; forming a wave, opening a split and moving leaving
-// hunters aside are outside it.
+// Returning hunt and split troops moved per AI update; forming a wave,
+// opening a split and moving leaving hunters aside are outside it.
 const int ReturnBudget = 32;
 const int ReachQueries = 32;           // area pairs per AI update, hunt and split troops each
 const int TargetableLimit = 100;       // the native targetable building list
@@ -315,8 +314,8 @@ void returnGroups(void* aic, int player, LordHuntState& state)
         }
         if (budget <= 0) continue;
         const int size = detachedGroupSize(player, index);
-        returnDetachedGroup(aic, player, index, budget);
-        budget -= size;
+        const int left = returnDetachedGroup(aic, player, index, budget);
+        budget -= size > left ? size - left : 0;
         if (detachedGroups[player][index].duty == NoDuty) state.returning &= ~(1 << index);
     }
     if (state.returning == ReturnAfterAttack) {
@@ -828,7 +827,7 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     // wall there and no eligible hunt candidate that can reach the lord, the
     // army sieges the castle he hides in; with no such
     // castle the attack ends through the native cleanup.
-    if (phase == 6 && !change.phase && !state.host && target == state.origin && !state.huntGroup
+    if (enabled(ch) && phase == 6 && !change.phase && !state.host && target == state.origin && !state.huntGroup
         && field(state.origin, 0x3684) == 0 && !(state.splitTo == state.origin && splitTargetHolds(player, state))) {
         const int lordArea = area(lord.tile);
         bool reachable = !lordArea;

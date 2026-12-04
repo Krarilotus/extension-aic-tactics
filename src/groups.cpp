@@ -155,8 +155,8 @@ int returnDetachedGroup(void* aic, int player, int index, int budget)
     DetachedGroup& group = detachedGroups[player][index];
     group.returning = 1;
     const int words = static_cast<int>(nativeBindings.tribeMemberWords);
-    int tried = 0;
-    for (int inspected = 0; inspected < words && tried < budget; ++inspected) {
+    int moved = 0;
+    for (int inspected = 0; inspected < words && moved < budget; ++inspected) {
         if (group.cursor < 0 || group.cursor >= words) group.cursor = 0;
         const unsigned int bits = at<unsigned short>(tribeAddress(group.tribe) + 0x60 + group.cursor * 2);
         bool finished = true;
@@ -167,14 +167,13 @@ int returnDetachedGroup(void* aic, int player, int index, int budget)
             const int role = at<short>(unitAddress(unit) + 0x42A);
             const int destination = role >= 10 && role <= 20
                 ? reinterpret_cast<FindGroup>(nativeBindings.findAttackGroup)(aic, player, unit, role) : 0;
-            if (destination > 0 && destination < TribeCapacity && destination != group.tribe
-                && at<short>(tribeAddress(destination) + 0x40) == 2) {
-                reinterpret_cast<TribeAction>(nativeBindings.removeUnitFromTribe)(
-                    reinterpret_cast<void*>(nativeBindings.tribes), unit, group.tribe);
-                reinterpret_cast<TribeAction>(nativeBindings.addUnitToTribe)(
-                    reinterpret_cast<void*>(nativeBindings.tribes), unit, destination);
-            }
-            if (++tried == budget) { finished = !(bits >> (bit + 1)); break; }
+            if (destination <= 0 || destination >= TribeCapacity || destination == group.tribe
+                || at<short>(tribeAddress(destination) + 0x40) != 2) continue;
+            reinterpret_cast<TribeAction>(nativeBindings.removeUnitFromTribe)(
+                reinterpret_cast<void*>(nativeBindings.tribes), unit, group.tribe);
+            reinterpret_cast<TribeAction>(nativeBindings.addUnitToTribe)(
+                reinterpret_cast<void*>(nativeBindings.tribes), unit, destination);
+            if (++moved == budget) { finished = false; break; }
         }
         if (finished && ++group.cursor == words) group.cursor = 0;
     }
