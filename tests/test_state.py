@@ -9,7 +9,7 @@ def state():
     lua.globals().root = ROOT.as_posix()
     lua.execute('''
       package.path=root..'/?.lua;'..package.path
-      memory,writes={},0
+      memory,writes,exposed={},0,{}
       native={configurationSize=352,configuration=10000,defenseTypeCounts=20000,unavailableFeatures={},
         siegePaymentPolicy=190200,siegePaymentFallback=190300,
         siegeHarassFallback=190400,siegeHarassMinimumFallback=190404,
@@ -38,10 +38,12 @@ def state():
         incidentSize=2632,combatCensusTick=24000,combatCensusValid=24004,
         combatCensus=25000,targetStates=26000,targetLifecycle=27000,incidents=30000,
         reserveSize=196,reserves=60000,reserveGroupOwner=65000,reserveGroupUID=71000,
-        raidStateSize=144,raidStates=80000,raidGroupCensus=82000,
+        raidStateSize=96,raidStates=80000,raidGroupCensus=82000,
         raidUnitPower=90000,raidStaticDefenses=130000,raidBuildingCensusTick=170000,
-        raidBuildingCensusValid=170004,raidCensusPending=170008,captureIntegrityWithIdentity=180000,
+        raidBuildingCensusValid=170004,raidCountActive=170008,normalizeRaidCount=170012,
+        captureIntegrityWithIdentity=180000,
         observeIntegrityBoundaryWithIdentity=180008,integrityDigest=180004,
+        preflightCombat=function()combatPreflights=(combatPreflights or 0)+1 end,
         activateCombat=function()combatActivations=(combatActivations or 0)+1 end}
       version='0.0.20'
       core={readInteger=function(a)return memory[a] or 0 end,
@@ -54,7 +56,7 @@ def state():
           end
           return table.concat(result)
         end,
-        exposeCode=function()return function()end end,
+        exposeCode=function(address)return function(...)exposed[#exposed+1]={address,...} end end,
         readSmallInteger=function(a)return memory[a] or 0 end,
         writeInteger=function(a,v)memory[a]=v;writes=writes+1 end,
         setMemory=function(a,v,n)for i=0,n-1,4 do memory[a+i]=v end end}
@@ -234,9 +236,11 @@ def test_saved_combat_reserve_and_raid_state_survives_exactly():
       memory[native.reserves+196]=1
       memory[native.reserves+196+12]=21
       memory[native.reserves+196+16]=155
-      memory[native.raidStates+144]=3
-      memory[native.raidStates+144+12]=15
-      memory[native.raidStates+144+32]=1 -- RandomNearby local-clear phase
+      memory[native.raidStates+96]=3
+      memory[native.raidStates+96+4]=5
+      memory[native.raidStates+96+8]=1
+      memory[native.raidStates+96+12]=15
+      memory[native.raidStates+96+32]=1 -- RandomNearby local-clear phase
       memory[native.raidUnitPower+(1024+19)*4]=500
       memory[native.raidStaticDefenses+(2048+20)*4]=4
       memory[native.raidBuildingCensusTick]=1234
@@ -245,7 +249,8 @@ def test_saved_combat_reserve_and_raid_state_survives_exactly():
       state.callbacks:initialize({kind='map'})
       state.restore(bytes)
       assert(state.capture()==bytes)
-      assert(memory[native.raidStates+144+12]==15 and memory[native.raidStates+144+32]==1
+      assert(memory[native.raidStates+96+12]==15 and memory[native.raidStates+96+32]==1
+        and memory[native.raidStates+96+4]==5 and memory[native.raidStates+96+8]==1
         and memory[native.reserves+196+16]==155)
       assert(memory[native.raidUnitPower+(1024+19)*4]==500)
     ''')
@@ -253,8 +258,8 @@ def test_saved_combat_reserve_and_raid_state_survives_exactly():
 
 def test_invalid_late_state_rejected_before_any_write():
     state().execute('''
-      for _,entry in ipairs({{native.reserves+196+12,22},{native.raidStates+144+12,16},
-          {native.raidStates+144+16+16,8},{native.combatCensusValid,2},
+      for _,entry in ipairs({{native.reserves+196+12,22},{native.raidStates+96+12,16},
+          {native.raidStates+96+8,2},{native.raidStates+96+16+16,8},{native.combatCensusValid,2},
           {native.incidents+2632,2},{native.raidStaticDefenses+4096,8001}}) do
         memory[entry[1]]=entry[2]
         local invalid=state.capture()
@@ -278,9 +283,9 @@ def test_invalid_late_state_rejected_before_any_write():
       -- this module, and its restore installs the combat hooks.
       memory[native.configuration+4*352]=0
       assert(not state.callbacks.isRequired())
-      memory[native.raidStates+144+16]=7
+      memory[native.raidStates+96+16]=7
       assert(state.callbacks.isRequired())
-      memory[native.raidStates+144+16]=0
+      memory[native.raidStates+96+16]=0
       memory[native.reserves+196+20]=41
       assert(state.callbacks.isRequired())
       local valid=state.capture()
@@ -293,8 +298,24 @@ def test_invalid_late_state_rejected_before_any_write():
       package.loaded['native-layout']={resolve=function()return pools end}
       state.callbacks:validate(reader)
       assert(native.game.resolved.Layout==true and native.game.unitCapacity==2500)
+      combatPreflights=0
       state.callbacks:deserialize(reader)
       assert(combatActivations==1 and state.capture()==valid)
+      -- An owned restore is refused before any write when attack control
+      -- fails its preflight or its install.
+      local preflight,activate=native.preflightCombat,native.activateCombat
+      state.callbacks:validate(reader)
+      assert(combatPreflights==1)
+      native.preflightCombat=function()native.unavailableFeatures.Combat=true end
+      writes=0
+      assert(not pcall(state.callbacks.validate,state.callbacks,reader) and writes==0)
+      native.unavailableFeatures.Combat=nil
+      native.preflightCombat=preflight
+      native.activateCombat=function()native.unavailableFeatures.Combat=true end
+      state.callbacks:validate(reader)
+      assert(not pcall(state.callbacks.deserialize,state.callbacks,reader) and writes==0)
+      native.unavailableFeatures.Combat=nil
+      native.activateCombat=activate
     ''')
 
 
@@ -413,27 +434,33 @@ def test_saved_hunt_split_and_census_survive_exactly():
       for index,value in ipairs(values) do assert(memory[hunt+(index-1)*4]==value) end
       assert(memory[census+12]==12+65536 and memory[native.lordHuntUnits+4]==3)
       assert(state.capture()==bytes)
-      -- A format-15 save loads: each record gains shelterTick and shelterHost
-      -- 0, and a record that left its hiding castle (phase 3) checks the
-      -- hiding again. A truncated one is refused. Its routes have 9 records of
-      -- 9 words per player.
+      -- A format-14 save with the package fingerprint loads: each ally record
+      -- gains reliefSize 0, each hunt record shelterTick and shelterHost 0,
+      -- and a record that left its hiding castle (phase 3) checks the hiding
+      -- again. Its routes have 9 records of 9 words per player. Each raid
+      -- record's second and third words become 0 and the raid census is
+      -- rebuilt from the world. A truncated one is refused.
       memory[hunt+16]=7
-      memory[native.raidStates+144]=3;memory[native.raidStates+144+12]=15
+      memory[native.raidStates+96]=3;memory[native.raidStates+96+12]=15
+      memory[native.raidStates+96+4]=5;memory[native.raidStates+96+8]=1
       bytes=state.capture()
       local first=bytes:find(string.pack('<I4I4I4I4',1,7001,3,1),1,true)-2*76
-      -- Its raid records have 24 words.
-      local raids=bytes:find(string.pack('<I4I4I4I4',3,0,0,15),1,true)-144
-      local old={'AICTACT\\015',bytes:sub(9,raids-1)}
-      for player=0,8 do old[#old+1]=bytes:sub(raids+player*144,raids+player*144+95) end
-      old[#old+1]=bytes:sub(raids+9*144,first-1)
+      local old={'AICTACT\\014',string.rep('a',64),bytes:sub(9,first-1)}
       for player=0,8 do old[#old+1]=bytes:sub(first+player*76,first+player*76+67) end
       local tail=bytes:sub(first+9*76)
-      local routes=#tail-require('ally-state').new(native).wordCount*4-9*10*40
-      old[#old+1]=tail:sub(1,routes)..string.rep('\\0',9*9*36)..tail:sub(routes+9*10*40+1)
+      local allies=#tail-require('ally-state').new(native).wordCount*4
+      old[#old+1]=tail:sub(1,allies-9*10*40)..string.rep('\\0',9*9*36)
+      for player=0,8 do old[#old+1]=tail:sub(allies+player*264+1,allies+player*264+260) end
       old=table.concat(old)
       memory[hunt+16]=0;memory[hunt+68]=5;memory[hunt+72]=3
+      exposed={}
       state.restore(old)
       assert(memory[hunt+16]==6 and memory[hunt+68]==0 and memory[hunt+72]==0 and memory[hunt+64]==6050)
+      assert(memory[native.raidStates+96+4]==0 and memory[native.raidStates+96+8]==0
+        and memory[native.raidStates+96+12]==15)
+      local legacy
+      for _,call in ipairs(exposed) do if call[1]==native.normalizeRaidCount then legacy=call[2] end end
+      assert(legacy==1)
       local ok,err=pcall(state.restore,old:sub(1,100))
       assert(not ok and tostring(err):find('unknown saved policy state format'))
     ''')

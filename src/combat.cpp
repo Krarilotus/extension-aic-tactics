@@ -193,7 +193,6 @@ void __cdecl completeCombatCensus()
     configurationLocked = 1;
     combatCensusTick = at<unsigned int>(nativeBindings.gameTick);
     combatCensusValid = 1;
-    raidCensusPending = 0;
     for (int player = 1; player <= 8; ++player) {
         const CharacterConfiguration* config = configuration(player);
         if (config && !combatCensus[player].lord) {
@@ -206,6 +205,7 @@ void __cdecl completeCombatCensus()
             std::memset(raidGroupCensus[player], 0, sizeof(raidGroupCensus[player]));
             continue;
         }
+        publishRaidShare(player);
         if (!config || !targetPolicyActive(player) || !combatCensus[player].lord) continue;
         TargetContext context;
         if (!readTargetContext(player, context)) continue;
@@ -492,14 +492,11 @@ void __fastcall updateOffensiveRaids(void* aic, void*, int player)
 {
     // Split raid groups of an AI that now raids natively return also while
     // its offensive actions wait.
-    returnNativeRaidGroups(aic, player);
+    returnSplitRaidGroups(aic, player);
     if (!offensiveActionsAllowed(player)) return;
     updateSiegeHarassment(aic, player);
     rejoinStrayRaiders(aic, player);
-    {
-        RaidGateCensus census(aic, player, false);
-        reinterpret_cast<PlayerAction>(nativeBindings.updateRaids)(aic, player);
-    }
+    reinterpret_cast<PlayerAction>(nativeBindings.updateRaids)(aic, player);
     updateSplitRaids(aic, player);
 }
 

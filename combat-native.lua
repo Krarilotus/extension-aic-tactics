@@ -35,10 +35,9 @@ function M.attach(native)
     assert(context.call(game.raidOrderCheck,'raid order check')==game.raidActivity
         and context.call(game.raidMoveCheck,'raid move check')==game.raidActivity,
       'AIC Tactics: native raid phase was replaced')
-    context.call(game.raidMove,'raid move')
-    context.verify(game.raidRoleCheck,'raid role check','39 86')
-    assert(core.readInteger(game.raidRoleCheck+2)==game.players+0x30EC,
-      'AIC Tactics: native raid role check was replaced')
+    context.verify(game.raidStrength,'strength sum','03 86')
+    assert(core.readInteger(game.raidStrength+2)==game.players+0x30EC,
+      'AIC Tactics: native strength sum was replaced')
   end
 
   local function jump(site, target, length)
@@ -102,22 +101,18 @@ function M.attach(native)
     if raidsInstalled then return end
     native.preflightRaids()
     native.activateBuildingCensus()
-    -- The role choice compares the raid census for the next wave with the
-    -- native raid maximum in eax; the flags come from that comparison.
-    local roleCheck = core.allocateAssembly([[
-      push eax
-      push ecx
-      push edx
-      push eax
+    -- The strength sum adds the raiders that the native raid census leaves
+    -- out; esi is the player's offset in the player records.
+    local strength = core.allocateAssembly([[
+      pushad
       push esi
-      call census
-      add esp, 8
-      pop edx
-      pop ecx
-      cmp eax, dword [esp]
-      pop eax
+      call share
+      add esp, 4
+      add dword [esp + 28], eax
+      popad
+      add eax, dword [esi + census]
       jmp resume
-    ]], {census=native.raidGateCensus, resume=(game.raidRoleCheck+6)})
+    ]], {census=(game.players+0x30EC), share=native.raidStrengthShare, resume=(game.raidStrength+6)})
     -- The activity checks take the native arguments; 2 enters the gathering
     -- branch at its interval check.
     local function admission(site)
@@ -130,26 +125,12 @@ function M.attach(native)
         jmp gathering
       ]], {admit=native.admitRaidSlot, resume=(site+5), gathering=game.raidGathering})
     end
-    -- The tribe move keeps its arguments and result.
-    local move = core.allocateAssembly([[
-      push dword [esp + 16]
-      push dword [esp + 16]
-      push dword [esp + 16]
-      push dword [esp + 16]
-      call original
-      push eax
-      push eax
-      push dword [esp + 12]
-      call record
-      add esp, 8
-      pop eax
-      ret 16
-    ]], {original=context.call(game.raidMove,'raid move'), record=native.recordRaidMove})
     jump(game.raidOrderCheck, admission(game.raidOrderCheck), 5)
     jump(game.raidMoveCheck, admission(game.raidMoveCheck), 5)
-    call(game.raidMove, move)
-    jump(game.raidRoleCheck, roleCheck, 6)
+    jump(game.raidStrength, strength, 6)
     raidsInstalled = true
+    -- The raid policies act once every raid hook is in place.
+    core.writeInteger(native.raidCountActive, 1)
   end
 
   -- Legacy ai_attacktarget's short jump at the native target choice. Its

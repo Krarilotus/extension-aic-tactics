@@ -332,7 +332,6 @@ void completeReserveCensus()
 
 void __fastcall recruitWithReserve(void* aic, void*, int player)
 {
-    RaidGateCensus census(aic, player, true);
     if (!enabled(player) || !reserves[player].deployed || reserves[player].returning || reservePlayer) {
         reinterpret_cast<PlayerAction>(nativeBindings.recruitUpdate)(aic, player);
         return;

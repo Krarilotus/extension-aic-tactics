@@ -129,40 +129,43 @@ claimed as calibrated from completed live matches.
 ## Split raids
 
 `RaidGroupCount` is 1–4 (default 1); `RaidMinGroupSize` is 1–256 (default 4).
-Groups divide native role-2 troops from the six existing raid staging groups.
-They never borrow defenders, assault troops or reserve troops. A group needs a
-combatant before utility units join it.
+Groups take native role-2 troops from the six existing raid staging groups.
+They never borrow defenders, assault troops or reserve troops. A new group
+forms around a combatant; utility units join groups that already have one.
 
 The native raid update runs on every AI update and keeps its timer, countdown,
 slot checks, gathering and target bookkeeping. At the idle check before a raid
 slot group's target choice (or, for the two moving slots, before their raid
-move), a slot whose raid continues natively keeps its native order. Other
-slots wait at home until the fresh raid troops, the raid troops at home
-without slots raiding natively, reach the native raid maximum. Such a wave's
-troops then move into the split groups; those slots get no native target,
-order, move or countdown. The raid's full strength is the native raid maximum,
-divided into up to `RaidGroupCount` groups of at least `RaidMinGroupSize` and
-at least one, with the remainder going to the first planned groups. Surviving
-groups are topped up to that size, those with a live target first, and all
-split groups together hold at most the native raid maximum; new groups form
-while free group records last. Troops beyond that headroom stay in their
-slot as the next wave. A wave without any headroom raids natively, and its
-slots stay native until the native raid phase ends. New groups wait for the
-next native census before they select their first targets.
+move), a busy slot keeps its native order. Idle slots gather at home until the
+raid troops at home reach the native raid maximum. A full wave without room
+keeps gathering at home until the split groups have room. An admitted wave's
+slots get no native target, order, move or countdown; their troops move into
+the split groups, the combatants of every slot first, then the other troops.
+All split groups together hold at most the native raid maximum. Up to
+`RaidGroupCount` groups, and at most the maximum divided by
+`RaidMinGroupSize`, take the wave: surviving groups first, those with a live
+target first, then new groups while free group records last and the troops
+left give each new group at least `RaidMinGroupSize`. The maximum is divided
+among them, the remainder going to the first. A new group below
+`RaidMinGroupSize` (or the raid maximum, if smaller) gives its troops back to
+the raid slots; troops that no slot can take stay with it. Troops without a
+place stay in their slot as the next wave. New groups wait for the next native
+census before they select their first targets. A slot that was raiding
+natively when the policy took over finishes its order and joins at its next
+idle check.
 
-The native raid census keeps counting every raider. The native raid update
-decides with the raiders not in split groups; recruitment decides with the
-fresh raid troops, the same count that admits a wave. The game therefore
-recruits and gathers the next raid at home while split groups and native
-raids are out. The shares of the split groups and of the slots raiding natively
-come from the native unit census and follow raiders that move in or out between
-censuses.
+At the end of each native unit census, the raiders in split groups are taken
+out of the native raid census, which then counts the raiders at home. The
+native raid update and recruitment therefore gather and recruit the next raid
+at home while the split groups are out. The native strength class still
+counts every raider.
 
 A group raids until it is destroyed. A lost target is replaced at the group's
 next decision; a group stays where it is when its path checks fail. When every
 candidate is too exposed or taken by another group, the group keeps its current
-order and decides again later. A group goes home and its troops join the native
-raid slots only when its scope has no raidable building left.
+order and decides again later. When its scope has no raidable building left, a
+group goes home and its troops join the native raid slots, at most 16 per AI
+update.
 
 Each group reserves one building ID/UID. Other groups skip it; excess groups wait
 when no distinct safe target is available. Invalid/reused buildings, allies and
@@ -171,8 +174,7 @@ retiring groups release reservations.
 Selection reads at most seven native 100-building lists and keeps eight candidates.
 One group receives at most two native area-path checks per AI update. Round-robin
 decisions and saved pending flags service every group after `RaidRetargetDelay`;
-no competing clock is added. Troops move into the groups within the same
-64-word/16-unit budget as reserves; a group whose scope has no raidable building left returns at once. Group state 3 is pending deletion and cannot receive troops.
+no competing clock is added. Group state 3 is pending deletion and cannot receive troops.
 
 Candidates are economic/service buildings in these explicit categories:
 
@@ -204,7 +206,7 @@ simulation state. Preset weights and maximum group count still need measured fix
 
 ## Save, replay and performance gates
 
-Configuration ABI is 352 bytes per character. State format 18 includes native AIC
+Configuration ABI is 352 bytes per character. State format 19 includes native AIC
 configuration, census snapshots, incidents, commitments,
 reserve/raid identities and scheduler cursors. Map Extensions has every field
 checked before any module restores; a save that fails the check is refused.
@@ -214,9 +216,10 @@ time: format 14 gains each ally record's relief size, format 15 each lord hunt's
 shelter tick and host (an attack that had turned back from a hiding castle checks
 the hiding again), format 16 an empty patrol route for native slot 15 and the
 leader position in place of the best distance, and format 17 (AIC Tactics 0.0.29
-to 0.0.31) each raid record's native raider count; its detached raider count and
-native raid slots start at 0, and the native unit census of the next game tick
-counts the detached raiders again. The 64-character package
+to 0.0.31) clears two former cursor words in each raid record. Their native raid
+census counted every raider: at load, one pass over the units rebuilds it and the
+split groups' share for each AI with a raid policy or split groups. Format 18 was
+never released and is refused. The 64-character package
 fingerprint after the header of earlier saves is dropped. The reader takes the
 identity's size from the format, not from the current settings.
 
@@ -225,7 +228,8 @@ the current settings at its next decision. The reserve of an AI that no longer
 uses `DuringAttack` returns: while the army is idle, its members join the native
 attack groups, at most 16 per AI update, and it keeps its groups until they are
 empty. The split raid groups of an AI whose raid policy is now native return home
-and join the native raid groups, at most 16 per update. Both also return while
+and join the native raid groups, one group and at most 16 troops per update, and its
+native raid census counts them again from the load on. Both also return while
 `AfterProvocation` holds the AI's offensive. Where the save's AIC gave a unit
 type to one of the single-type attack roles (`AttUnit2`, `AttUnitPatrol`,
 `AttUnitBackup`, `AttUnitEngage`, `AttUnitSiegeDef`) and the current AIC gives
@@ -235,7 +239,9 @@ while the new role's limit and groups have room. Without the native bindings
 for this move the save still loads, with an ERROR in the log. An attack target
 commitment with the target policy now off ends at the next native launch. While
 AIC Tactics owns troops or a commitment, a save requires it, and loading the save
-installs the combat hooks, also with every feature off.
+installs the combat hooks, also with every feature off. A save whose hooks fail
+their check is refused before any module restores; one whose hooks fail to
+install, before AIC Tactics restores its records.
 
 Map Extensions 1.1.0 adds required-provider admission and read-only
 capture; the dependent recorder change carries those entries through its existing

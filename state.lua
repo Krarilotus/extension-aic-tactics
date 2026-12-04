@@ -1,9 +1,9 @@
 local M = {}
 local path = 'recruitment-state.bin'
-local header = 'AICTACT\018'
--- Format 17 has raid records of 24 words: no fallback groups at the end, and
--- its second and third words may hold the cursors of earlier versions.
-local header17, raidWords17 = 'AICTACT\017', 24
+local header = 'AICTACT\019'
+-- In format 17 the second and third words of each raid record may hold the
+-- cursors of earlier versions, and the native raid census counts every raider.
+local header17, raidWords = 'AICTACT\017', 24
 -- Format 16 has 9 patrol route records of 9 words per player: no record for
 -- native slot 15, and the leader's best distance to the route point in place
 -- of its last tile.
@@ -193,9 +193,9 @@ function M.new(native, legacyInterval, version)
   -- and shelterHost 0, and a record that left its hiding castle checks the
   -- hiding again. A format-16 payload as format 17: each player gains an empty
   -- route for slot 15 before its other routes, and each route's distance word
-  -- becomes leaderX and leaderY 0. A format-17 payload as format 18: each raid
-  -- record's second and third words become 0 and it gains six empty fallback
-  -- groups. A payload of another size is left to the size check.
+  -- becomes leaderX and leaderY 0. A format-17 payload as format 19: each raid
+  -- record's second and third words become 0. A payload of another size is
+  -- left to the size check.
   local function upgrade(bytes)
     local players = 9
     if bytes:sub(1, #header14) == header14 then
@@ -208,7 +208,7 @@ function M.new(native, legacyInterval, version)
       bytes = table.concat(result)
     end
     local routeBytes16 = players * routes16 * routeWords16 * 4
-    local size17 = payloadSize() - players * 12 * 4
+    local size17 = payloadSize()
     local size16 = size17 - routes.wordCount * 4 + routeBytes16
     -- Earlier saves carry a 64-character package fingerprint after the header.
     local function sized(size) return #bytes == size or #bytes == size + 64 end
@@ -242,15 +242,15 @@ function M.new(native, legacyInterval, version)
     end
     if bytes:sub(1, #header17) ~= header17 or not sized(size17) then return bytes end
     -- The raid records come first in the raid state, before the siege plans.
-    local records = #bytes - (raids.wordCount - players * 12 + harassWords + groups.wordCount + hunts.wordCount
+    local records = #bytes - (raids.wordCount + harassWords + groups.wordCount + hunts.wordCount
       + routes.wordCount + allies.wordCount) * 4
     local result = {header, bytes:sub(#header17 + 1, records)}
     for player = 0, players - 1 do
-      local start = records + player * raidWords17 * 4
+      local start = records + player * raidWords * 4
       result[#result + 1] = bytes:sub(start + 1, start + 4) .. word(0) .. word(0)
-        .. bytes:sub(start + 13, start + raidWords17 * 4) .. string.rep(word(0), 12)
+        .. bytes:sub(start + 13, start + raidWords * 4)
     end
-    result[#result + 1] = bytes:sub(records + players * raidWords17 * 4 + 1)
+    result[#result + 1] = bytes:sub(records + players * raidWords * 4 + 1)
     return table.concat(result)
   end
   -- Reads and checks every saved record; any invalid record is an error.
@@ -359,6 +359,7 @@ function M.new(native, legacyInterval, version)
       end
     end
   end
+  local cleanupOff = 'AIC Tactics: this save holds AI troops that need attack control, which is off'
   -- Validates the entire payload before writing any state.
   local function restore(bytes)
     write(validate(bytes))
@@ -401,8 +402,13 @@ function M.new(native, legacyInterval, version)
       end,
       -- Map Extensions calls this for every module before any restores.
       validate = function(self, handle)
-        if handle:exists(path) then validate(handle:get(path))
-        else assert(not handle.required, 'AIC Tactics: required policy state is missing from this save') end
+        if not handle:exists(path) then
+          return assert(not handle.required, 'AIC Tactics: required policy state is missing from this save')
+        end
+        if owns(validate(handle:get(path))) then
+          native.preflightCombat()
+          assert(not native.unavailableFeatures.Combat, cleanupOff)
+        end
       end,
       deserialize = function(self, handle)
         if not handle:exists(path) then return initialize() end
@@ -410,7 +416,10 @@ function M.new(native, legacyInterval, version)
         -- The combat hooks hand back restored groups and end commitments, also
         -- with every feature now off. They are installed first, as the
         -- restored reserves are reconciled with the native bindings.
-        if owns(records) then native.activateCombat() end
+        if owns(records) then
+          native.activateCombat()
+          assert(not native.unavailableFeatures.Combat, cleanupOff)
+        end
         write(records)
         reassignRoles(records.aic)
       end,
