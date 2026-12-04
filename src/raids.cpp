@@ -415,12 +415,22 @@ int requiredSize(const RaidConfiguration& config, int maximum)
     return config.minimumSize < maximum ? config.minimumSize : maximum;
 }
 
+// Whether the raid slot's group leader is a fighter.
+bool fighterLed(const ReserveGroup& source)
+{
+    const int leader = at<short>(Tribes + source.id * nativeBindings.tribeStride + 0x5A);
+    return leader > 0 && leader < static_cast<int>(nativeBindings.unitCapacity)
+        && combatant(at<short>(Units + leader * 0x490 + 0x8E));
+}
+
 // Plans the release of one raid update. The native raid census counts every
-// raider, those in split groups included, so the raid troops at home and out
-// stay within the native raid maximum. A wave leaves when the raiders at home
-// reach two thirds of that maximum and at least one new group can form: up to
-// RaidGroupCount groups together with the groups still out, while free group
-// records last, each with RaidMinGroupSize raiders.
+// raider, those in split groups included, and native recruiting stops at the
+// native raid maximum against it; after the maximum drops, existing raiders
+// keep their roles and recruiting waits for losses. A wave leaves when the
+// census is at the maximum, the raiders at home reach two thirds of it and the
+// idle raid slots that reach the release check can form at least one new
+// group: up to RaidGroupCount groups together with the groups still out, while
+// free group records last, each with a fighter and RaidMinGroupSize raiders.
 Admission& admission(void* aic, int player, const RaidConfiguration& config)
 {
     Admission& plan = admissions[player];
@@ -428,17 +438,28 @@ Admission& admission(void* aic, int player, const RaidConfiguration& config)
     plan.planned = true;
     plan.groups = 0;
     const int maximum = raidMaximum(aic, player);
-    if (maximum <= 0) return plan;
+    const int census = field(player, (nativeBindings.players + 0x30EC));
+    if (maximum <= 0 || census < maximum) return plan;
     int out = 0, members = 0;
     for (int index = 0; index < 4; ++index) {
         const int count = size(raidStates[player].groups[index].tribe, player);
         if (count > 0) { ++out; members += count; }
     }
-    const int home = field(player, (nativeBindings.players + 0x30EC)) - members;
     plan.required = requiredSize(config, maximum);
-    if (home * 3 < maximum * 2) return plan;
-    int groups = config.groups - out;
-    if (groups > home / plan.required) groups = home / plan.required;
+    if ((census - members) * 3 < maximum * 2) return plan;
+    // The moving slots (181, 182) reach the release check only at the interval.
+    const bool interval = field(player, (nativeBindings.players + 0x2B78)) == 0;
+    int idle = 0;
+    bool fighter = false;
+    for (int slot = 0; slot < 6; ++slot) {
+        const ReserveGroup source = raidSlot(player, slot);
+        if (!validGroup(source, player) || ((slot == 1 || slot == 2) && !interval)
+            || reinterpret_cast<Activity>(nativeBindings.raidActivity)(aic, source.id, slot, 0)) continue;
+        idle += size(source, player);
+        fighter = fighter || fighterLed(source);
+    }
+    int groups = fighter ? config.groups - out : 0;
+    if (groups > idle / plan.required) groups = idle / plan.required;
     if (groups > 0) {
         TribeAvailability available;
         const int free = queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28), TribeCapacity,
@@ -447,14 +468,6 @@ Admission& admission(void* aic, int player, const RaidConfiguration& config)
         plan.groups = groups;
     }
     return plan;
-}
-
-// Whether the raid slot's group leader is a fighter.
-bool fighterLed(const ReserveGroup& source)
-{
-    const int leader = at<short>(Tribes + source.id * nativeBindings.tribeStride + 0x5A);
-    return leader > 0 && leader < static_cast<int>(nativeBindings.unitCapacity)
-        && combatant(at<short>(Units + leader * 0x490 + 0x8E));
 }
 
 // Decides an idle raid slot of an AI whose raid policy acts, before its native
