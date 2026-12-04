@@ -144,7 +144,8 @@ slots get no native target, order, move or countdown. The raid's full strength
 is the native raid maximum, divided into up to `RaidGroupCount` groups of at
 least `RaidMinGroupSize` and at least one, with the remainder going to the first
 planned groups. Surviving groups are topped up to that size, those with a live
-target first; new groups form while free group records last. Troops beyond that
+target first, and all split groups together hold at most the native raid
+maximum; new groups form while free group records last. Troops beyond that
 headroom stay in their slot as the next wave. A wave without any headroom raids
 natively, and its slots stay native until the native raid countdown runs out: a
 native target choice that finds no target ends it at once, and recruits that

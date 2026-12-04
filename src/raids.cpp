@@ -483,6 +483,10 @@ Admission& admission(void* aic, int player, const RaidConfiguration& config)
             ++planned;
         }
     }
+    // The split groups together hold at most the native raid maximum; the
+    // planned sizes divide it.
+    const int room = maximum - splitMembers(player);
+    if (plan.headroom > room) plan.headroom = room > 0 ? room : 0;
     plan.open = plan.headroom > 0;
     return plan;
 }
