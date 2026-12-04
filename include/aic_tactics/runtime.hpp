@@ -92,6 +92,7 @@ extern int safePlacementFallback;
 extern int engineerRoleFallback;
 extern int siegePaymentFallback;
 extern int siegePaymentPolicy[17];
+extern int releasedSiegeCrew;
 extern int largeSiegeFallback;
 extern int largeSiegePolicy[17];
 extern int siegeHarassFallback;

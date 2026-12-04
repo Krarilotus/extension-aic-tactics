@@ -172,6 +172,14 @@ function M.resolve(game)
     '8B 0C 85 ? ? ? ? 8B 1C 85 ? ? ? ?')
   local tentCrews = core.readInteger(assault + 0x12a)
   local tentCommands = core.readInteger(assault + 0x131)
+  assert(core.readInteger(assault + 0x113) == tentCrews - 0x18,
+    'AIC Tactics: incompatible native siege engine table')
+  -- The crew budget at [esp + 0x10], debited before the selector and the
+  -- placement call with its four pushed arguments.
+  context.verify(assault + 0x139, 'native siege crew budget',
+    '3B 4C 24 10 7F ? 8B 54 24 2C 29 4C 24 10 51 8B 4C 24 24 52 E8 ? ? ? ? 85 C0 74 ? '..
+    '8B 54 24 24 66 8B 92 ? ? ? ? 8B C8 69 C9 ? ? ? ? 6A 0F 6A 3C 53 66 C7 81 ? ? ? ? 0B 00 '..
+    '66 89 A9 ? ? ? ? 66 89 91 ? ? ? ? 50 B9 ? ? ? ? E8')
   for index, command in ipairs({190, 191, 192, 193, 194, 358}) do
     assert(core.readInteger(tentCommands + (index - 1) * 4) == command,
       'AIC Tactics: incompatible native siege tent commands')

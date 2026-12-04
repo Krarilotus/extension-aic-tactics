@@ -4,12 +4,14 @@
 sites, tries another point in the game's search, and prevents construction on
 friendly units. A rejected harassment tent keeps the game's grid mark so the
 next search can try another site, and waits before retrying. If final assault
-placement fails, it restores the old reservation and
-returns the selected assault engineers to their attack group. A selected
-assault crew smaller than its engine's native crew, or with a member the game's
-area test cannot connect to the lead engineer, places no tent and returns there
-as well. Engineers the game cannot send into a placed assault tent stay with
-that tent. `false` retains
+placement fails, it restores the old reservation. The selected assault
+engineers can then crew the batch's later engines; those no later engine takes
+return to their attack group. A selected assault crew smaller than its
+engine's native crew, or with a member the game's area test cannot connect to
+the lead engineer, places no tent and goes the same way. An engineer the game
+cannot send into a placed assault tent keeps that tent's crew group; the tent
+is its target only when the game set that target before turning down the walk.
+`false` retains
 native placement. If absent, the
 AI inherits the module's **Protect units at siege sites** switch
 (`safeSiegePlacement`, default OFF).
@@ -63,7 +65,8 @@ game's own batch and starts at the engine where the last round stopped.
 Dying engineers and engineers already on their way into a tent do not count.
 The list stops when the free attack engineers cannot crew the next engine,
 when a whole round of the list gets no full crew into a tent, or when native
-tribe slots run out; one slot stays free for the attack engineers. This policy is separate from harassment and resource
+tribe slots run out. Each engine takes a slot; when a round can take every free
+attack engineer, one slot stays free to rebuild their group. This policy is separate from harassment and resource
 payment. The existing `AttMaxEngineers` limits the attack engineers.
 
 ```json

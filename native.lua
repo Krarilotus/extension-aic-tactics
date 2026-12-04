@@ -50,16 +50,19 @@ function M.new(game)
   local siegeDirectHook
   local siegeHarassHooks
   local siegeRecoveryInstalled = false
-  local largerSiegeInstalled = false
   local engineerRoleHook
   local intervalBytes = {0x8B,0x84,0xAA,0x64,0x01,0x00,0x00,0x8B,0xE8,0xF7,0xDD,0x1B,0xED,0x83,0xC5,0x02}
   local tentWalkHook
+  local assaultPlacementHook
   function native.preflightAssaultCrewRecovery()
     local context = require('native-context')
     local target = context.call(game.siegeAssaultPlacementCall, 'AI assault siege construction')
-    assert(target == (siegeRecoveryInstalled and native.placeSiegeTentAndRecoverEngineers
-        or game.siegePlaceTent),
+    assert(target == (assaultPlacementHook or game.siegePlaceTent),
       'AIC Tactics: AI assault siege construction was replaced')
+    local batch = context.call(game.siegeAssaultBatchCall, 'AI assault siege batch')
+    assert(batch == (siegeRecoveryInstalled and native.buildLargerSiegeForce
+        or game.siegeAssaultBatch),
+      'AIC Tactics: AI assault siege batch was replaced')
     local walk = context.call(game.siegeTentWalkCall, 'AI assault tent walk')
     assert(not tentWalkHook or walk == tentWalkHook, 'AIC Tactics: AI assault tent walk was replaced')
     local area = game.siegeTentAreaTest
@@ -86,26 +89,25 @@ function M.new(game)
     ]], {setter = require('native-context').call(walk, 'AI assault tent walk'),
       record = native.recordTentWalk})
     core.writeCode(walk, {core.callTo(tentWalkHook)})
-    local site = game.siegeAssaultPlacementCall
-    core.writeCode(site, {core.callTo(native.placeSiegeTentAndRecoverEngineers)})
+    -- A rejected crew's engineers go back into the batch's crew budget, which
+    -- the batch keeps at [esp + 0x10] before it pushes the placement's arguments.
+    assaultPlacementHook = core.allocateAssembly([[
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      call place
+      mov edx, dword [released]
+      mov dword [released], 0
+      add dword [esp + 0x24], edx
+      ret 16
+    ]], {place = native.placeSiegeTentAndRecoverEngineers, released = native.releasedSiegeCrew})
+    core.writeCode(game.siegeAssaultPlacementCall, {core.callTo(assaultPlacementHook)})
+    core.writeCode(game.siegeAssaultBatchCall, {core.callTo(native.buildLargerSiegeForce)})
     siegeRecoveryInstalled = true
   end
-  function native.preflightLargerSiegeForce()
-    native.preflightAssaultCrewRecovery()
-    local target = require('native-context').call(game.siegeAssaultBatchCall,
-      'AI assault siege batch')
-    assert(target == (largerSiegeInstalled and native.buildLargerSiegeForce
-        or game.siegeAssaultBatch),
-      'AIC Tactics: AI assault siege batch was replaced')
-  end
-  function native.activateLargerSiegeForce()
-    if largerSiegeInstalled then return end
-    native.preflightLargerSiegeForce()
-    native.activateAssaultCrewRecovery()
-    local site = game.siegeAssaultBatchCall
-    core.writeCode(site, {core.callTo(native.buildLargerSiegeForce)})
-    largerSiegeInstalled = true
-  end
+  function native.preflightLargerSiegeForce() native.preflightAssaultCrewRecovery() end
+  function native.activateLargerSiegeForce() native.activateAssaultCrewRecovery() end
   function native.configureLargerSiegeForce(fallback)
     assert(type(fallback) == 'boolean',
       'AIC Tactics: largerSiegeForces must be boolean')

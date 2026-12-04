@@ -73,6 +73,10 @@ def test_siege_payment_hooks_use_verified_owner_sites():
       game.siegeDirectExit=0x500300
       game.siegeAssaultPlacementCall=0x500400
       game.siegePlaceTent=0x500500
+      game.siegeAssaultBatchCall=0x500600
+      game.siegeAssaultBatch=0x500700
+      memory[game.siegeAssaultBatchCall]=0xE8
+      memory[game.siegeAssaultBatchCall+1]=game.siegeAssaultBatch-game.siegeAssaultBatchCall-5
       memory[game.siegeAssaultPlacementCall]=0xE8
       memory[game.siegeAssaultPlacementCall+1]=game.siegePlaceTent-game.siegeAssaultPlacementCall-5
       game.siegeTentWalkCall=0x500450
@@ -98,15 +102,16 @@ def test_siege_payment_hooks_use_verified_owner_sites():
       native.siegeResourceAdmission=0x3101000
       native.siegePaymentEnabledForGoldOffset=0x3102000
       native.placeSiegeTentAndRecoverEngineers=0x3103000
+      native.buildLargerSiegeForce=0x3104000
       native.preflightSiegePayment()
       native.activateSiegePayment()
-      assert(#allocations==4 and #writes==5)
+      assert(#allocations==5 and #writes==6)
       native.preflightSiegePayment()
       native.activateSiegePayment()
-      assert(#allocations==4 and #writes==5)
+      assert(#allocations==5 and #writes==6)
       memory[game.siegeAssaultPlacementCall+1]=0x500600-game.siegeAssaultPlacementCall-5
       assert(not pcall(native.preflightSiegePayment))
-      assert(#writes==5)
+      assert(#writes==6)
     ''')
 
 
@@ -137,7 +142,7 @@ def test_larger_assault_uses_verified_native_batch_and_recovery_calls():
       native.activateLargerSiegeForce()
       native.preflightLargerSiegeForce()
       native.activateLargerSiegeForce()
-      assert(#writes==3 and #allocations==1)
+      assert(#writes==3 and #allocations==2)
       memory[game.siegeAssaultBatchCall+1]=0x500800-game.siegeAssaultBatchCall-5
       assert(not pcall(native.preflightLargerSiegeForce))
     ''')

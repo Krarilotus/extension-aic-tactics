@@ -34,8 +34,9 @@ int crewMembers[4];
 int placedTent;
 int batchCalls;
 int tentCommands[6] = {190, 191, 192, 193, 194, 358};
-int tentCrews[6] = {2, 3, 4, 4, 1, 2};
-short areaMap[1];
+// The batch's engine table directly precedes its crew table.
+int tentTables[12] = {39, 40, 58, 59, 60, 77, 2, 3, 4, 4, 1, 2};
+unsigned short areaMap[2] = {0, 1};
 bool orphanMode;
 void setShort(unsigned char* memory, unsigned int offset, short value);
 
@@ -176,11 +177,12 @@ int main()
     nativeBindings.siegePlaceTent = reinterpret_cast<unsigned int>(&originalPlace);
     nativeBindings.siegeAnglePlacedBuilding = reinterpret_cast<unsigned int>(&placedTent);
     nativeBindings.siegeTentCommands = reinterpret_cast<unsigned int>(tentCommands);
-    nativeBindings.siegeTentCrews = reinterpret_cast<unsigned int>(tentCrews);
+    nativeBindings.siegeTentCrews = reinterpret_cast<unsigned int>(tentTables + 6);
     nativeBindings.areaMap = reinterpret_cast<unsigned int>(areaMap);
     nativeBindings.areaRoute = reinterpret_cast<unsigned int>(&sameArea);
     nativeBindings.popUnitFromTribe = reinterpret_cast<unsigned int>(&popCrew);
     nativeBindings.addUnitToTribe = reinterpret_cast<unsigned int>(&addCrew);
+    for (int unit = 1; unit < 80; ++unit) setInt(units, unit * 0x490 + 0xD4, 1);
     setInt(players, 1 * 0x39F4 + 0x2300, 2);
     setInt(players, 2 * 0x39F4 + 0x2300, 3);
     setShort(tiles, 0x23D7E0, 1);
@@ -282,9 +284,9 @@ int main()
     assert(siegeResourceAdmission(0, 190) == 1 && resourceCalls == 3);
     assert(siegePaymentEnabledForGoldOffset(0x39F4 + 1) == 0);
 
-    // The assault caller ignores a failed placement. Return only its newly
-    // selected engineer crew to the native attack-engineer group, and leave
-    // successful construction and explicit native policy untouched.
+    // The assault caller ignores a failed placement. Release only its newly
+    // selected engineer crew back to the batch, and leave successful
+    // construction and explicit native policy untouched.
     siegePaymentFallback = 0;
     siegePaymentPolicy[1] = 2;
     safePlacementFallback = 0;
@@ -316,17 +318,18 @@ int main()
     setShort(tribes, 2 * 0x334 + 0x5C, 0);
     placeResult = 0;
     assert(placeSiegeTentAndRecoverEngineers(0, 0, 1, 190, 60, 15) == 0);
-    assert(placeCalls == 1 && popCalls == 2 && addCalls == 2);
+    assert(placeCalls == 1 && popCalls == 2 && addCalls == 0 && releasedSiegeCrew == 2);
     assert(*reinterpret_cast<short*>(tribes + 0x334 + 0x5C) == 0);
-    assert(*reinterpret_cast<short*>(tribes + 2 * 0x334 + 0x5C) == 2);
+    assert(*reinterpret_cast<short*>(units + 2 * 0x490 + 0x2D8) == 0);
     setShort(tribes, 0x334 + 0x5C, 2);
     placeResult = 1;
     assert(placeSiegeTentAndRecoverEngineers(0, 0, 1, 190, 60, 15) == 1);
-    assert(placeCalls == 2 && popCalls == 2 && addCalls == 2);
+    assert(placeCalls == 2 && popCalls == 2 && addCalls == 0 && releasedSiegeCrew == 2);
     placeResult = 0;
     configurations[1].safeSiegePlacement = 2;
     assert(placeSiegeTentAndRecoverEngineers(0, 0, 1, 190, 60, 15) == 0);
-    assert(placeCalls == 3 && popCalls == 2 && addCalls == 2);
+    assert(placeCalls == 3 && popCalls == 2 && addCalls == 0);
+    releasedSiegeCrew = 0;
 
     // A two-entry native composition repeats while free attack engineers
     // remain; a complete batch with no successful construction stops.

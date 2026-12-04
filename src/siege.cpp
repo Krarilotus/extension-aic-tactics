@@ -9,6 +9,9 @@ int siegePaymentFallback = 0;
 int siegePaymentPolicy[17];
 int largeSiegeFallback = 0;
 int largeSiegePolicy[17];
+// Engineers of the last rejected assault crew; the batch's crew budget takes
+// them back after the placement call (native.lua).
+int releasedSiegeCrew;
 
 namespace {
 typedef int (__thiscall *TileCheck)(void*, int, int, int, int);
@@ -32,6 +35,10 @@ int tentWalkResults[16];
 // The attack engineer tribe's members, at most one per unit record.
 const int maximumUnits = 10000;
 int sourceUnits[maximumUnits];
+// Engineers rejected crews released during the running batch, at most eight
+// crews of sixteen.
+int releasedUnits[8 * 16];
+int releasedCount;
 
 int siegeCharacter(int player)
 {
@@ -83,9 +90,9 @@ int attackEngineerGroup(int player)
 
 // A tribe emptied by removeUnitFromTribe stays pending deletion (state 3) and is
 // deleted next tick even when units are added again; slot 18 then gets a new tribe.
-int ensureAttackEngineerGroup(int player, int excludeTribe)
+int ensureAttackEngineerGroup(int player)
 {
-    if (const int source = attackEngineerGroup(player)) return source == excludeTribe ? 0 : source;
+    if (const int source = attackEngineerGroup(player)) return source;
     if (freePlayerTribes(player) == 0) return 0;
     typedef int (__thiscall *CreateTribe)(void*, int);
     const int created = reinterpret_cast<CreateTribe>(nativeBindings.createTribe)(
@@ -156,11 +163,11 @@ bool captureSourceCrew(int player, SourceCrew& crew)
     return crew.count > 0;
 }
 
-void restoreUnselectedCrew(int player, const SourceCrew& crew)
+void restoreUnselectedCrew(int player, const int* units, int count)
 {
     int target = 0;
-    for (int index = 0; index < crew.count; ++index) {
-        const unsigned int unit = nativeBindings.unitRecords + crew.units[index] * 0x490;
+    for (int index = 0; index < count; ++index) {
+        const unsigned int unit = unitAddress(units[index]);
         if (*reinterpret_cast<const short*>(unit + 0x8C) != 2
             || *reinterpret_cast<const short*>(unit + 0x8E) != 30
             || *reinterpret_cast<const short*>(unit + 0x96) != player
@@ -169,12 +176,43 @@ void restoreUnselectedCrew(int player, const SourceCrew& crew)
             || *reinterpret_cast<const short*>(unit + 0x2C0) == 8
             || *reinterpret_cast<const short*>(unit + 0x2A0) != 0) continue;
         if (!target) {
-            target = ensureAttackEngineerGroup(player, 0);
+            target = ensureAttackEngineerGroup(player);
             if (!target) return;
         }
         reinterpret_cast<AddUnit>(nativeBindings.addUnitToTribe)(
-            reinterpret_cast<void*>(nativeBindings.tribes), crew.units[index], target);
+            reinterpret_cast<void*>(nativeBindings.tribes), units[index], target);
     }
+}
+
+// The game's batch; engineers its rejected crews released and no later entry
+// selected go back to the attack engineer tribe.
+void runAssaultBatch(void* aic, int player)
+{
+    releasedCount = 0;
+    reinterpret_cast<AssaultBatch>(nativeBindings.siegeAssaultBatch)(aic, player);
+    restoreUnselectedCrew(player, releasedUnits, releasedCount);
+}
+
+// The crews the batch's pre-pass pops for the leading entries of a list: it
+// adds each engine's crew while the total fits the attack engineer tribe's
+// size (0x4CEFD0). An engine outside the table keeps the crew before it. The
+// engine table directly precedes the crew table.
+int prePassCrew(const int* entries, int count, int size)
+{
+    const int* crews = reinterpret_cast<const int*>(nativeBindings.siegeTentCrews);
+    const int* engines = crews - 6;
+    int total = 0;
+    int crew = size + 1;
+    for (int index = 0; index < count && entries[index] > 0; ++index) {
+        for (int kind = 0; kind < 6; ++kind)
+            if (engines[kind] == entries[index]) {
+                crew = crews[kind];
+                break;
+            }
+        if (crew > size - total) break;
+        total += crew;
+    }
+    return total;
 }
 
 bool siegeConstruction(int command)
@@ -205,11 +243,10 @@ bool walkAccepted(int unit)
 // area, where the placer searches the site from.
 bool crewConnected(int player, const int* units, int size)
 {
-    short areas[16];
+    int areas[16];
     for (int index = 0; index < size; ++index) {
-        const int tile = *reinterpret_cast<const int*>(nativeBindings.unitRecords + units[index] * 0x490 + 0xD4);
-        if (tile < 0 || tile >= TileCapacity) return false;
-        areas[index] = *reinterpret_cast<const short*>(nativeBindings.areaMap + tile * 2);
+        areas[index] = area(*reinterpret_cast<const int*>(unitAddress(units[index]) + 0xD4));
+        if (!areas[index]) return false;
     }
     const AreaRoute route = reinterpret_cast<AreaRoute>(nativeBindings.areaRoute);
     for (int index = 1; index < size; ++index)
@@ -278,9 +315,9 @@ int __cdecl siegePaymentEnabledForGoldOffset(int playerStrideOffset)
 // whatever crew the native selection found and ignores a failed placement,
 // which leaves the tribe with no order. A crew short of the command's native
 // crew, or with a member outside the lead engineer's connected area, places
-// nothing; it returns to the attack engineer tribe through the native
-// membership owner for the next tent or attack. A member the tent order did
-// not admit stays with its tent, which remains its target.
+// nothing; the native pop releases its members untribed, as the batch's
+// pre-pass left them, and the batch's budget takes them back for its later
+// entries. A member the tent order did not admit keeps the crew tribe.
 int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tribe,
     int command, unsigned int distance, int instruction)
 {
@@ -327,15 +364,12 @@ int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tr
         activeForceIdle = 0;
         return result;
     }
-    if (size == 0) return 0;
-    const int source = ensureAttackEngineerGroup(player, tribe);
-    if (!source) return 0;
     for (int index = 0; index < size; ++index) {
         const int unit = reinterpret_cast<PopUnit>(nativeBindings.popUnitFromTribe)(
             reinterpret_cast<void*>(nativeBindings.tribes), tribe);
         if (unit <= 0 || unit >= static_cast<int>(nativeBindings.unitCapacity)) break;
-        reinterpret_cast<AddUnit>(nativeBindings.addUnitToTribe)(
-            reinterpret_cast<void*>(nativeBindings.tribes), unit, source);
+        ++releasedSiegeCrew;
+        if (releasedCount < 8 * 16) releasedUnits[releasedCount++] = unit;
     }
     return 0;
 }
@@ -346,22 +380,22 @@ int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tr
 // batch with the list starting where the last batch stopped: the list rolls
 // over until the free attack engineers cannot crew the next engine, or a whole
 // round of the list gets no full crew into a tent. A batch gets no more
-// entries than the rest of that round and the free tribe slots but one, which
-// stays free for the attack engineer tribe; each entry's selection takes a
-// slot. The authored list is back in place when the batch returns.
+// entries than the rest of that round and the free tribe slots, since each
+// entry's selection takes a slot; when its pre-pass can pop the whole attack
+// engineer tribe, one slot stays free to rebuild that tribe. The authored list
+// is back in place when the batch returns.
 void __fastcall buildLargerSiegeForce(void* aic, void*, int player)
 {
-    const AssaultBatch original = reinterpret_cast<AssaultBatch>(nativeBindings.siegeAssaultBatch);
     const int character = siegeCharacter(player);
     const int composition = largerForceEnabled(player) ? siegeCompositionSize(character) : 0;
     if (!composition) {
-        original(aic, player);
+        runAssaultBatch(aic, player);
         return;
     }
     if (activeForcePlayer || freePlayerTribes(player) == 0) return;
     SourceCrew crew;
     if (!captureSourceCrew(player, crew)) {
-        original(aic, player);
+        runAssaultBatch(aic, player);
         return;
     }
     int* const list = reinterpret_cast<int*>(nativeBindings.aicRecords + (character - 2) * 676 + 0x214);
@@ -372,16 +406,21 @@ void __fastcall buildLargerSiegeForce(void* aic, void*, int player)
     activeForceIdle = 0;
     activeForcePlayer = player;
     for (int batch = 0; batch < batches; ++batch) {
-        int offered = freePlayerTribes(player) - 1;
-        if (offered > composition - activeForceIdle) offered = composition - activeForceIdle;
-        if (offered <= 0) break;
         if (batch > 0 && (!captureSourceCrew(player, crew) || crew.available == 0)) break;
+        int entries[8];
         for (int index = 0; index < composition; ++index)
-            list[index] = index < offered ? authored[(cursor + index) % composition] : 0;
+            entries[index] = authored[(cursor + index) % composition];
+        const int free = freePlayerTribes(player);
+        int offered = composition - activeForceIdle;
+        if (offered > free) offered = free;
+        if (offered == free && prePassCrew(entries, offered, crew.count) >= crew.count) --offered;
+        if (offered <= 0) break;
+        for (int index = 0; index < composition; ++index)
+            list[index] = index < offered ? entries[index] : 0;
         activeForcePlacements = 0;
-        original(aic, player);
+        runAssaultBatch(aic, player);
         for (int index = 0; index < composition; ++index) list[index] = authored[index];
-        restoreUnselectedCrew(player, crew);
+        restoreUnselectedCrew(player, crew.units, crew.count);
         if (activeForcePlacements == 0 || activeForceIdle >= composition) break;
         cursor = (cursor + activeForcePlacements) % composition;
     }
