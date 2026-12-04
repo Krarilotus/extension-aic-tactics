@@ -265,7 +265,7 @@ end
 -- order (+637), and the two moving slots to the activity check before their
 -- raid move (+713). Otherwise the slot gathers: the gathering branch (+323)
 -- checks the interval and the activity and moves the slot to one of its own
--- buildings. The strength class sums the attack, raid and defense troops.
+-- buildings.
 function M.resolveRaidPhase(game)
   local raid=game.updateRaids
   local function operand(offset,expected)
@@ -309,12 +309,6 @@ function M.resolveRaidPhase(game)
   for _,offset in ipairs({17,26}) do
     assert(core.readInteger(heights+offset)==game.unitRecords+0xBA,'AIC Tactics: incompatible native unit height')
   end
-  local strength=context.find('strength sum','8B 86 ? ? ? ? 03 86 ? ? ? ? 03 86 ? ? ? ? 83 F8 08 7C 14')
-  assert(core.readInteger(strength+2)==game.players+0x30F0
-      and core.readInteger(strength+8)==game.players+0x30EC
-      and core.readInteger(strength+14)==game.players+0x30E8,
-    'AIC Tactics: incompatible native strength sum')
-  return {raidActivity=activity,raidOrderCheck=raid+474,raidMoveCheck=raid+713,raidGathering=raid+323,
-    raidStrength=strength+6}
+  return {raidActivity=activity,raidOrderCheck=raid+474,raidMoveCheck=raid+713,raidGathering=raid+323}
 end
 return M

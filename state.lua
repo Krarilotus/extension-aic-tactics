@@ -1,9 +1,8 @@
 local M = {}
 local path = 'recruitment-state.bin'
 local header = 'AICTACT\019'
--- In format 17 the second and third words of each raid record may hold the
--- cursors of earlier versions, and the native raid census counts every raider.
-local header17, raidWords = 'AICTACT\017', 24
+-- Format 17 has the same layout.
+local header17 = 'AICTACT\017'
 -- Format 16 has 9 patrol route records of 9 words per player: no record for
 -- native slot 15, and the leader's best distance to the route point in place
 -- of its last tile.
@@ -193,9 +192,8 @@ function M.new(native, legacyInterval, version)
   -- and shelterHost 0, and a record that left its hiding castle checks the
   -- hiding again. A format-16 payload as format 17: each player gains an empty
   -- route for slot 15 before its other routes, and each route's distance word
-  -- becomes leaderX and leaderY 0. A format-17 payload as format 19: each raid
-  -- record's second and third words become 0. A payload of another size is
-  -- left to the size check.
+  -- becomes leaderX and leaderY 0. A format-17 payload is format 19. A payload
+  -- of another size is left to the size check.
   local function upgrade(bytes)
     local players = 9
     if bytes:sub(1, #header14) == header14 then
@@ -241,17 +239,7 @@ function M.new(native, legacyInterval, version)
       bytes = table.concat(result)
     end
     if bytes:sub(1, #header17) ~= header17 or not sized(size17) then return bytes end
-    -- The raid records come first in the raid state, before the siege plans.
-    local records = #bytes - (raids.wordCount + harassWords + groups.wordCount + hunts.wordCount
-      + routes.wordCount + allies.wordCount) * 4
-    local result = {header, bytes:sub(#header17 + 1, records)}
-    for player = 0, players - 1 do
-      local start = records + player * raidWords * 4
-      result[#result + 1] = bytes:sub(start + 1, start + 4) .. word(0) .. word(0)
-        .. bytes:sub(start + 13, start + raidWords * 4)
-    end
-    result[#result + 1] = bytes:sub(records + players * raidWords * 4 + 1)
-    return table.concat(result)
+    return header .. bytes:sub(#header17 + 1)
   end
   -- Reads and checks every saved record; any invalid record is an error.
   local function validate(bytes)
@@ -259,13 +247,12 @@ function M.new(native, legacyInterval, version)
     -- The records are checked against the native pool sizes of the Layout owner.
     require('native-bindings').requireBindings(native.game, {'Layout'})
     local size = payloadSize()
-    local upgraded = bytes:sub(1, #header) ~= header
     bytes = upgrade(bytes)
     -- Earlier saves carry a 64-character package fingerprint after the header.
     if #bytes == size + 64 and bytes:sub(#header + 1, #header + 64):match('^%x+$') then bytes = bytes:sub(1, #header) .. bytes:sub(#header + 65) end
     assert(#bytes == size and bytes:sub(1, #header) == header, 'AIC Tactics: unknown saved policy state format')
     local position = identityBytes + 1
-    local records = {aic = bytes:sub(identityBytes - aicBytes + 1, identityBytes), upgraded = upgraded}
+    local records = {aic = bytes:sub(identityBytes - aicBytes + 1, identityBytes)}
     for _, block in ipairs({{'census', 2 + censusWords}, {'combat', combat.wordCount}, {'army', army.wordCount},
         {'raids', raids.wordCount}, {'plans', harassWords}, {'groups', groups.wordCount},
         {'hunts', hunts.wordCount}, {'routes', routes.wordCount}, {'allies', allies.wordCount}}) do
@@ -311,7 +298,7 @@ function M.new(native, legacyInterval, version)
     core.writeInteger(native.defenseCensusValid, census[2])
     combat.restore(records.combat)
     army.restore(records.army)
-    raids.restore(records.raids, records.upgraded)
+    raids.restore(records.raids)
     groups.restore(records.groups)
     hunts.restore(records.hunts, records.groups)
     routes.restore(records.routes)

@@ -134,32 +134,25 @@ They never borrow defenders, assault troops or reserve troops. A new group
 forms around a combatant; utility units join groups that already have one.
 
 The native raid update runs on every AI update and keeps its timer, countdown,
-slot checks, gathering and target bookkeeping. At the idle check before a raid
-slot group's target choice (or, for the two moving slots, before their raid
-move), a busy slot keeps its native order. Idle slots gather at home until the
-raid troops at home reach the native raid maximum. A full wave without room
-keeps gathering at home until the split groups have room. An admitted wave's
-slots get no native target, order, move or countdown; their troops move into
-the split groups, the combatants of every slot first, then the other troops.
-All split groups together hold at most the native raid maximum. Up to
-`RaidGroupCount` groups, and at most the maximum divided by
-`RaidMinGroupSize`, take the wave: surviving groups first, those with a live
-target first, then new groups while free group records last and the troops
-left give each new group at least `RaidMinGroupSize`. The maximum is divided
-among them, the remainder going to the first. A new group below
-`RaidMinGroupSize` (or the raid maximum, if smaller) is not formed. A group
-without a target below that size returns its troops to the raid slots. Troops
-without a place stay in their slot as the next wave. New groups wait for the
-next native census before they select their first targets. A slot that was
-raiding natively when the policy took over is taken over at its next release
-check once its activity check is clear, even while its troops still fight; a
-held slot finishes its fight at the gathering point.
-
-At the end of each native unit census, the raiders in split groups are taken
-out of the native raid census, which then counts the raiders at home. The
-native raid update and recruitment therefore gather and recruit the next raid
-at home while the split groups are out. The native strength class still
-counts every raider.
+slot checks, gathering and target bookkeeping. The native raid census keeps
+counting every raider, those in split groups included, so the raid troops at
+home and out never exceed the native raid maximum; recruitment and the
+strength class read it unchanged. At the idle check before a raid slot group's
+target choice (or, for the two moving slots, before their raid move), a busy
+slot keeps its native order. An idle slot is released when the raid troops at
+home, the census without the split groups, reach two thirds of the raid
+maximum and at least one new group can form: up to `RaidGroupCount` groups
+together with the groups still out, while free group records last, each with a
+combatant and `RaidMinGroupSize` troops (or the raid maximum, if smaller).
+Otherwise the slots keep gathering at home. A released slot gets no native
+target, order, move or countdown; its troops form the new groups, the
+combatants of every released slot first, then the other troops, the smallest
+group first. Troops without a group stay in their slot at home. New groups
+wait for the next native census before they select their first targets.
+Groups that are out are never refilled. A slot that was raiding natively when
+the policy took over is taken over at its next release check once its activity
+check is clear, even while its troops still fight; a held slot finishes its
+fight at the gathering point.
 
 A group raids until it is destroyed. A lost target is replaced at the group's
 next decision; a group stays where it is when its path checks fail. When every
@@ -217,10 +210,9 @@ time: format 14 gains each ally record's relief size, format 15 each lord hunt's
 shelter tick and host (an attack that had turned back from a hiding castle checks
 the hiding again), format 16 an empty patrol route for native slot 15 and the
 leader position in place of the best distance, and format 17 (AIC Tactics 0.0.29
-to 0.0.31) clears two former cursor words in each raid record. Their native raid
-census counted every raider: at load, one pass over the units rebuilds it and the
-split groups' share for each AI with a raid policy or split groups. Format 18 is
-refused; this holds only if no released build wrote it, which is still being checked. The 64-character package
+to 0.0.31) loads as it is; two spare words of each raid record are restored as 0.
+Format 18 is refused; this holds only if no released build wrote it, which is still
+being checked. The 64-character package
 fingerprint after the header of earlier saves is dropped. The reader takes the
 identity's size from the format, not from the current settings.
 
@@ -229,8 +221,7 @@ the current settings at its next decision. The reserve of an AI that no longer
 uses `DuringAttack` returns: while the army is idle, its members join the native
 attack groups, at most 16 per AI update, and it keeps its groups until they are
 empty. The split raid groups of an AI whose raid policy is now native return home
-and join the native raid groups, one group and at most 16 troops per update, and its
-native raid census counts them again from the load on. Both also return while
+and join the native raid groups, one group and at most 16 troops per update. Both also return while
 `AfterProvocation` holds the AI's offensive. Where the save's AIC gave a unit
 type to one of the single-type attack roles (`AttUnit2`, `AttUnitPatrol`,
 `AttUnitBackup`, `AttUnitEngage`, `AttUnitSiegeDef`) and the current AIC gives

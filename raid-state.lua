@@ -2,7 +2,6 @@ local M = {}
 
 function M.new(native)
   assert(native.raidStateSize == 96, 'AIC Tactics: incompatible raid state ABI')
-  local normalize = core.exposeCode(native.normalizeRaidCount, 1, 0)
   -- Census snapshots influence the next decision. Rebuilding them on load would
   -- change that decision if units or buildings moved after the saved census.
   local blocks = {
@@ -20,10 +19,8 @@ function M.new(native)
     for player = 0, 8 do
       local start = player * 24 + 1
       range(values[start], 3)
-      -- The split groups' raiders in the raid census, and whether it leaves
-      -- them out.
-      range(values[start + 1], native.game.unitCapacity)
-      range(values[start + 2], 1)
+      -- Two spare words, restored as 0.
+      values[start + 1], values[start + 2] = 0, 0
       range(values[start + 3], 15)
       for group = 0, 3 do
         local offset = start + 4 + group * 5
@@ -72,9 +69,7 @@ function M.new(native)
       end
       return values
     end,
-    -- After the native world: the native raid census follows the restored
-    -- records and the current raid policies.
-    restore = function(values, upgraded)
+    restore = function(values)
       validate(values)
       local offset = 1
       for _, block in ipairs(blocks) do
@@ -84,10 +79,6 @@ function M.new(native)
           offset = offset + 1
         end
       end
-      -- The normalizer reads the native records through the published Layout,
-      -- also when no feature has installed its hooks.
-      require('native-bindings').publish(native)
-      normalize(upgraded and 1 or 0)
     end,
     initialize = function()
       for _, block in ipairs(blocks) do core.setMemory(block[1], 0, block[2] * 4) end

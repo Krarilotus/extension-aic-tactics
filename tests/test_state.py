@@ -9,7 +9,7 @@ def state():
     lua.globals().root = ROOT.as_posix()
     lua.execute('''
       package.path=root..'/?.lua;'..package.path
-      memory,writes,exposed={},0,{}
+      memory,writes={},0
       native={configurationSize=352,configuration=10000,defenseTypeCounts=20000,unavailableFeatures={},
         siegePaymentPolicy=190200,siegePaymentFallback=190300,
         siegeHarassFallback=190400,siegeHarassMinimumFallback=190404,
@@ -32,7 +32,6 @@ def state():
         siegeScreenExtraGroups=192400,siegeScreenExtraGroupsFallback=192320,
         patrolRoutes=210000,patrolRouteSize=40,
         allySettings=220000,allyFallback=221000,allyStates=221100,allyStateSize=264,
-        nativeBindings=230000,allyBindings=231000,
         game={gameTick=0x1FE7DA8,initialDefenseTicks=0x4D34B1,aicRecords=0x23FC8E8+676,unitCapacity=2500,buildingCapacity=2000,tribeMemberWords=157,players=0x115BDF8,tribes=0x1667F78,tribeStride=0x334,
           resolved={Layout=true}},
         defenseCensusTick=23000,defenseCensusValid=23004, legacyTargetPolicy=23008,
@@ -41,8 +40,7 @@ def state():
         reserveSize=196,reserves=60000,reserveGroupOwner=65000,reserveGroupUID=71000,
         raidStateSize=96,raidStates=80000,raidGroupCensus=82000,
         raidUnitPower=90000,raidStaticDefenses=130000,raidBuildingCensusTick=170000,
-        raidBuildingCensusValid=170004,raidCountActive=170008,normalizeRaidCount=170012,
-        captureIntegrityWithIdentity=180000,
+        raidBuildingCensusValid=170004,captureIntegrityWithIdentity=180000,
         observeIntegrityBoundaryWithIdentity=180008,integrityDigest=180004,
         preflightCombat=function()combatPreflights=(combatPreflights or 0)+1 end,
         activateCombat=function()combatActivations=(combatActivations or 0)+1 end}
@@ -57,7 +55,7 @@ def state():
           end
           return table.concat(result)
         end,
-        exposeCode=function(address)return function(...)exposed[#exposed+1]={address,...} end end,
+        exposeCode=function()return function()end end,
         readSmallInteger=function(a)return memory[a] or 0 end,
         writeInteger=function(a,v)memory[a]=v;writes=writes+1 end,
         setMemory=function(a,v,n)for i=0,n-1,4 do memory[a+i]=v end end}
@@ -238,8 +236,6 @@ def test_saved_combat_reserve_and_raid_state_survives_exactly():
       memory[native.reserves+196+12]=21
       memory[native.reserves+196+16]=155
       memory[native.raidStates+96]=3
-      memory[native.raidStates+96+4]=5
-      memory[native.raidStates+96+8]=1
       memory[native.raidStates+96+12]=15
       memory[native.raidStates+96+32]=1 -- RandomNearby local-clear phase
       memory[native.raidUnitPower+(1024+19)*4]=500
@@ -251,7 +247,6 @@ def test_saved_combat_reserve_and_raid_state_survives_exactly():
       state.restore(bytes)
       assert(state.capture()==bytes)
       assert(memory[native.raidStates+96+12]==15 and memory[native.raidStates+96+32]==1
-        and memory[native.raidStates+96+4]==5 and memory[native.raidStates+96+8]==1
         and memory[native.reserves+196+16]==155)
       assert(memory[native.raidUnitPower+(1024+19)*4]==500)
     ''')
@@ -260,7 +255,7 @@ def test_saved_combat_reserve_and_raid_state_survives_exactly():
 def test_invalid_late_state_rejected_before_any_write():
     state().execute('''
       for _,entry in ipairs({{native.reserves+196+12,22},{native.raidStates+96+12,16},
-          {native.raidStates+96+8,2},{native.raidStates+96+16+16,8},{native.combatCensusValid,2},
+          {native.raidStates+96+16+16,8},{native.combatCensusValid,2},
           {native.incidents+2632,2},{native.raidStaticDefenses+4096,8001}}) do
         memory[entry[1]]=entry[2]
         local invalid=state.capture()
@@ -317,21 +312,6 @@ def test_invalid_late_state_rejected_before_any_write():
       assert(not pcall(state.callbacks.deserialize,state.callbacks,reader) and writes==0)
       native.unavailableFeatures.Combat=nil
       native.activateCombat=activate
-      -- An unowned format-19 save with every feature off restores without the
-      -- combat hooks; the raid census is normalized through the published Layout.
-      memory[native.reserves+196+20]=0
-      memory[native.raidStates+96+8]=1
-      local unowned=state.capture()
-      reader.get=function()return unowned end
-      combatActivations,exposed=0,{}
-      state.callbacks:validate(reader)
-      state.callbacks:deserialize(reader)
-      local published,normalized=false
-      for index=0,127 do
-        if memory[native.nativeBindings+index*4]==native.game.players then published=true end
-      end
-      for _,call in ipairs(exposed) do if call[1]==native.normalizeRaidCount then normalized=call[2] end end
-      assert(combatActivations==0 and published and normalized==0)
     ''')
 
 
@@ -454,8 +434,7 @@ def test_saved_hunt_split_and_census_survive_exactly():
       -- gains reliefSize 0, each hunt record shelterTick and shelterHost 0,
       -- and a record that left its hiding castle (phase 3) checks the hiding
       -- again. Its routes have 9 records of 9 words per player. Each raid
-      -- record's second and third words become 0 and the raid census is
-      -- rebuilt from the world. A truncated one is refused.
+      -- record's second and third words become 0. A truncated one is refused.
       memory[hunt+16]=7
       memory[native.raidStates+96]=3;memory[native.raidStates+96+12]=15
       memory[native.raidStates+96+4]=5;memory[native.raidStates+96+8]=1
@@ -469,14 +448,10 @@ def test_saved_hunt_split_and_census_survive_exactly():
       for player=0,8 do old[#old+1]=tail:sub(allies+player*264+1,allies+player*264+260) end
       old=table.concat(old)
       memory[hunt+16]=0;memory[hunt+68]=5;memory[hunt+72]=3
-      exposed={}
       state.restore(old)
       assert(memory[hunt+16]==6 and memory[hunt+68]==0 and memory[hunt+72]==0 and memory[hunt+64]==6050)
       assert(memory[native.raidStates+96+4]==0 and memory[native.raidStates+96+8]==0
         and memory[native.raidStates+96+12]==15)
-      local legacy
-      for _,call in ipairs(exposed) do if call[1]==native.normalizeRaidCount then legacy=call[2] end end
-      assert(legacy==1)
       local ok,err=pcall(state.restore,old:sub(1,100))
       assert(not ok and tostring(err):find('unknown saved policy state format'))
     ''')

@@ -35,9 +35,6 @@ function M.attach(native)
     assert(context.call(game.raidOrderCheck,'raid order check')==game.raidActivity
         and context.call(game.raidMoveCheck,'raid move check')==game.raidActivity,
       'AIC Tactics: native raid phase was replaced')
-    context.verify(game.raidStrength,'strength sum','03 86')
-    assert(core.readInteger(game.raidStrength+2)==game.players+0x30EC,
-      'AIC Tactics: native strength sum was replaced')
   end
 
   local function jump(site, target, length)
@@ -101,18 +98,6 @@ function M.attach(native)
     if raidsInstalled then return end
     native.preflightRaids()
     native.activateBuildingCensus()
-    -- The strength sum adds the raiders that the native raid census leaves
-    -- out; esi is the player's offset in the player records.
-    local strength = core.allocateAssembly([[
-      pushad
-      push esi
-      call share
-      add esp, 4
-      add dword [esp + 28], eax
-      popad
-      add eax, dword [esi + census]
-      jmp resume
-    ]], {census=(game.players+0x30EC), share=native.raidStrengthShare, resume=(game.raidStrength+6)})
     -- The activity checks take the native arguments; 2 enters the gathering
     -- branch at its interval check.
     local function admission(site)
@@ -128,7 +113,6 @@ function M.attach(native)
     local order, moving = admission(game.raidOrderCheck), admission(game.raidMoveCheck)
     jump(game.raidOrderCheck, order, 5)
     jump(game.raidMoveCheck, moving, 5)
-    jump(game.raidStrength, strength, 6)
     raidsInstalled = true
     -- The raid policies act once every raid hook is in place.
     core.writeInteger(native.raidCountActive, 1)

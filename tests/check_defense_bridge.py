@@ -376,7 +376,7 @@ if a.combat:
         'preserveRandomWaveRequirement','isReserveUnit','observedUnitDamage','observedEntityDamage',
         'observedFireDamage','updateOffensiveArmy','selectOpponent','updateOffensiveRaids',
         'returnFromAttack','recruitWithReserve','reserveRecruitType','resetRaidBuildingCensus',
-        'countRaidBuilding','completeRaidBuildingCensus','raidStrengthShare','admitRaidSlot']
+        'countRaidBuilding','completeRaidBuildingCensus','admitRaidSlot']
     native=g.native
     functions={name:0x3070100+i*32 for i,name in enumerate(names)}
     for name,address in functions.items(): native[name]=address
@@ -392,13 +392,9 @@ if a.combat:
         (hooks.tunnelers,7,'isReserveUnit',UC_X86_REG_EDI)]
     original_combat={site:bytes(uc.mem_read(site,length)) for site,length,_,_ in sites}
     native.activateCombat(); native.activateRaids(); native.activateCombat(); native.activateRaids()
-    strength=native.game.raidStrength
-    sites.append((strength,6,'raidStrengthShare',UC_X86_REG_ESI))
-    original_combat[strength]=pe.get_data(strength-base,6)
     wrapped_combat={site:bytes(uc.mem_read(site,length)) for site,length,_,_ in sites}
     # Raid activation installs both activity checks with their gathering
-    # branch and the strength sum stub, leaves the raid move alone and then
-    # lets the raid policies act.
+    # branch, leaves the raid move alone and then lets the raid policies act.
     assert get(native.raidCountActive)==1
     def calls(stub,target):
         return any(uc.mem_read(stub+i,1)[0] in (0xE8,0xE9) and stub+i+5+get(stub+i+1)==target for i in range(32))
@@ -408,8 +404,6 @@ if a.combat:
         assert calls(stub,functions['admitRaidSlot']) and calls(stub,site+5) and calls(stub,native.game.raidGathering),hex(site)
     move=native.game.updateRaids+852
     assert bytes(uc.mem_read(move,5))==pe.get_data(move-base,5),hex(move)
-    assert uc.mem_read(strength,1)[0]==0xE9,hex(strength)
-    assert calls(strength+5+get(strength+1),strength+6),'strength sum stub'
     returns={'commitOpponent':1,'preserveRandomWaveRequirement':0,'isReserveUnit':0}
     combat_calls=[]
     inverse={address:name for name,address in functions.items()}
@@ -417,7 +411,7 @@ if a.combat:
         if address not in inverse:return
         name=inverse[address];sp=machine.reg_read(UC_X86_REG_ESP)
         args=(get(sp+4),) if name in ['countCombatUnit','countRaidBuilding','commitOpponent',
-            'preserveRandomWaveRequirement','isReserveUnit','raidStrengthShare'] else ()
+            'preserveRandomWaveRequirement','isReserveUnit'] else ()
         combat_calls.append((name,)+args)
         for register in registers[:7]:machine.reg_write(register,0xDEADBEEF)
         machine.reg_write(UC_X86_REG_EAX,returns.get(name,0))
@@ -432,7 +426,7 @@ if a.combat:
                 if name in ['resetRaidBuildingCensus','countRaidBuilding','completeRaidBuildingCensus']:
                     initial[0]=game.buildings;initial[4]=game.buildings
                 if name=='commitOpponent':initial[4]=player
-                if name in ['preserveRandomWaveRequirement','raidStrengthShare']:initial[4]=player*0x39F4
+                if name=='preserveRandomWaveRequirement':initial[4]=player*0x39F4
                 locations=[hooks.censusID,initial[4]+4,initial[5]+game.players+0x3970,initial[4]+game.players+0x38A0]
                 locations=[address for address in locations if base<=address<base+pe.OPTIONAL_HEADER.SizeOfImage]
                 results=[]
@@ -449,13 +443,6 @@ if a.combat:
                     assert combat_calls==expected,(name,combat_calls,expected)
                 assert results[0]==results[1],(hex(site),player,flags,results)
                 combat_cases+=1
-                if name=='raidStrengthShare':
-                    # The raiders that the census leaves out join the sum.
-                    returns[name]=4
-                    for register,value in zip(registers,initial):uc.reg_write(register,value)
-                    uc.emu_start(site,site+length,count=200)
-                    assert uc.reg_read(UC_X86_REG_EAX)==(results[0][0][0]+4)&0xFFFFFFFF,(name,'share')
-                    returns[name]=0
                 skips={'commitOpponent':(0,hooks.launchWait),'preserveRandomWaveRequirement':(1,site+length),
                     'isReserveUnit':(1,hooks.nextTunneler)}
                 if name in skips:
