@@ -101,6 +101,7 @@ struct NativeBindings {
     unsigned int tribeRallyCount;
     unsigned int keepWalkTest;     // canNavigateFromKeepToKeep (mode 0)
     unsigned int keepBreachTest;   // its climbing twin (mode 2)
+    unsigned int climbsTowers;     // per unit type: 1 when the type climbs onto towers and walls
     unsigned int siegeAnglePlacedBuilding; // the tent both native siege placers just placed
     unsigned int siegeTentCommands; // the assault batch's six tent commands
     unsigned int siegeTentCrews;    // their native crews

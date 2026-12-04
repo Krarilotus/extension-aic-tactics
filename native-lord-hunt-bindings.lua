@@ -39,6 +39,11 @@ local breachMove = '85 C0 0F 84 02 01 00 00'
 -- state 5.
 local breachCallerSignature = 'E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? 8B 97 ? ? ? ? 52 56 B9 ? ? ? ? E8 ? ? ? ? '..
   '85 C0 0F 85 ? ? ? ? 8B 87 ? ? ? ? 50 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? C7 87 ? ? ? ? 05 00 00 00'
+-- A UnitsState climbing check: the unit's type (+0x8E of the unit record)
+-- indexes the game's per-type flag of units that climb onto towers and walls
+-- (OpenSHC UnitPropertiesDefinedData DAT_ABLE_TO_CLIMB_TOWERS); knights,
+-- horse archers, laddermen and siege engines have 0.
+local climbSignature = '0F BF 96 A2 06 00 00 8B 14 95 ? ? ? ? 33 DB 81 FD 8F 01 00 00'
 -- TileMapState layer offsets (OpenSHC Map/TileMapState.hpp).
 local logicLayer, wallOwnerLayer, areaLayer, rowTable = 0x165160, 0x2C6E50, 0x363ED0, 0x8A40F8
 
@@ -103,7 +108,11 @@ function M.resolve(game)
       and read(walk + 115) == finder and context.call(walk + 119, 'walking keep route') == route,
     'AIC Tactics: inconsistent native breached castle state')
 
-  result.keepBreachTest, result.keepWalkTest = keep, walk
+  local climb = context.find('unit tower climbing', climbSignature)
+  assert(read(climb + 3) == game.unitRecords - game.units + 0x8E and read(climb + 10) > 0,
+    'AIC Tactics: inconsistent native unit climbing check')
+
+  result.keepBreachTest, result.keepWalkTest, result.climbsTowers = keep, walk, read(climb + 10)
   result.breachLordMove, result.breachAttack, result.breachEnd = breach + 52, breach + 0x49, breach + 0x13E
   return result
 end

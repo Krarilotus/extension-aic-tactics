@@ -114,7 +114,7 @@ int distance(int ax, int ay, int bx, int by)
     return dx > dy ? dx : dy;
 }
 
-struct Lord { int unit; unsigned int uid; int x; int y; int tile; };
+struct Lord { int unit; unsigned int uid; int x; int y; int tile; int height; };
 
 bool liveLord(int player, Lord& lord)
 {
@@ -125,7 +125,38 @@ bool liveLord(int player, Lord& lord)
     lord.x = at<short>(address + 0xC4);
     lord.y = at<short>(address + 0xC6);
     lord.tile = at<int>(address + 0xD4);
+    lord.height = at<short>(address + 0xBC);
     return true;
+}
+
+// The lord stands up on a keep: the building under him (+0xBC is the height
+// of the building a unit stands on) is its owner's keep (+0x94).
+bool onKeep(const Lord& lord)
+{
+    if (lord.height <= 0) return false;
+    const int building = tileBuilding(tileIndex(lord.x, lord.y));
+    if (building <= 0 || building >= static_cast<int>(nativeBindings.buildingCapacity)) return false;
+    const int owner = at<short>(buildingAddress(building) + 0xD6);
+    return owner >= 1 && owner <= 8 && field(owner, 0x94) == building;
+}
+
+// The game's flag of unit types that climb onto towers and walls.
+bool climbs(int type)
+{
+    return type >= 0 && type < 80 && at<int>(nativeBindings.climbsTowers + type * 4) != 0;
+}
+
+// A member of the group cannot climb onto a building.
+bool grounded(int player, int index)
+{
+    const int tribe = detachedGroups[player][index].tribe;
+    for (int word = 0; word < static_cast<int>(nativeBindings.tribeMemberWords); ++word) {
+        const unsigned int bits = at<unsigned short>(tribeAddress(tribe) + 0x60 + word * 2);
+        for (int bit = 0; bit < 16 && bits; ++bit)
+            if ((bits & (1U << bit)) && liveMember(player, word * 16 + bit, tribe)
+                && !climbs(at<short>(unitAddress(word * 16 + bit) + 0x8E))) return true;
+    }
+    return false;
 }
 
 int unitArea(int unit) { return area(at<int>(unitAddress(unit) + 0xD4)); }
@@ -572,7 +603,7 @@ void startHunt(void* aic, int player, int share, int wave, int source, LordHuntS
 {
     const int lordArea = area(lord.tile);
     Candidate list[LordHuntCandidateCapacity];
-    int reachable = 0, candidates = 0;
+    int reachable = 0;
     const int splitTribe = state.splitGroup ? detachedGroups[player][state.splitGroup - 1].tribe : -1;
     const int shooterTribe = state.shooterGroup ? detachedGroups[player][state.shooterGroup - 1].tribe : -1;
     for (int index = 0; index < census.candidateCount; ++index) {
@@ -583,18 +614,14 @@ void startHunt(void* aic, int player, int share, int wave, int source, LordHuntS
         const int tribe = at<short>(address + 0x2D8);
         if (source == MainArmySource ? tribe <= 0 || tribe >= TribeCapacity || slotOwner[tribe] != player
                 : tribe != splitTribe && tribe != shooterTribe) continue;
-        ++candidates;
-        if (!reaches(memo, unitArea(unit), lordArea)) continue;
+        if ((lord.height > 0 && !climbs(at<short>(address + 0x8E))) || !reaches(memo, unitArea(unit), lordArea)) continue;
         const Candidate candidate = {huntRank(at<short>(address + 0x42A)),
             distance(at<short>(address + 0xC4), at<short>(address + 0xC6), lord.x, lord.y), unit};
         insert(list, reachable, candidate);
     }
     if (!reachable) return;
     int chosen = reachable;
-    if (wave == 1) {
-        chosen = (candidates * share + 99) / 100;
-        if (chosen > reachable) chosen = reachable;
-    }
+    if (wave == 1) chosen = (reachable * share + 99) / 100;
     const int index = openDetachedGroup(player, HuntDuty);
     if (index < 0) return;
     DetachedGroup& group = detachedGroups[player][index];
@@ -612,8 +639,8 @@ void startHunt(void* aic, int player, int share, int wave, int source, LordHuntS
     }
     order(group.tribe, OrderAttackUnit, lord.unit, lord.uid);
     aggressive(group.tribe);
-    diagnostic("player %d: wave %d, %d of %d troops hunt the lord of player %d", player, wave, moved, candidates,
-        state.origin);
+    diagnostic("player %d: wave %d, %d of %d troops that reach him hunt the lord of player %d", player, wave, moved,
+        reachable, state.origin);
     state.huntWave = wave;
     state.huntSource = source;
     state.huntOrderTick = at<unsigned int>(nativeBindings.gameTick);
@@ -626,6 +653,14 @@ void huntLord(void* aic, int player, int share, LordHuntState& state, const Lord
 {
     const int lordArea = area(lord.tile);
     const unsigned int tick = at<unsigned int>(nativeBindings.gameTick);
+    if (state.huntGroup && detachedGroupSize(player, state.huntGroup - 1) > 0
+        && lord.height > 0 && grounded(player, state.huntGroup - 1)) {
+        // Riders do not hunt a lord on a building: the hunters return and the
+        // troops that climb form a new hunt.
+        handBack(aic, player, state, state.huntGroup);
+        state.huntWave = 0;
+        return;
+    }
     if (state.huntGroup && detachedGroupSize(player, state.huntGroup - 1) > 0) {
         const int leader = detachedGroupLeader(player, state.huntGroup - 1);
         if (!leader || !reaches(memo, unitArea(leader), lordArea)) {
@@ -724,7 +759,7 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     const int ch = character(player);
     const int phase = field(player, 0x2BA4);
     const int target = field(player, 0x2BD8);
-    Lord lord = {0, 0, 0, 0, 0};
+    Lord lord = {0, 0, 0, 0, 0, 0};
     if (!state.origin) {
         // An attack on a human player is followed once the native plan exists.
         if (!ch || !enabled(ch) || phase < 2 || phase > 6 || !human(target) || !liveLord(target, lord)) return change;
@@ -791,8 +826,11 @@ SiegeRetarget updateLordHunt(void* aic, int player)
         }
     }
     orderSplit(aic, player, state, memo);
+    // The hunt runs while the army marches or assaults (native attack states 3
+    // to 6) and the lord is off his keep; otherwise the native attack orders
+    // stand.
     const int share = setting(lordHuntShare, ch, lordHuntShareFallback);
-    if (share > 0) huntLord(aic, player, share, state, census, lord, memo);
+    if (share > 0 && phase >= 3 && !onKeep(lord)) huntLord(aic, player, share, state, census, lord, memo);
     else {
         handBack(aic, player, state, state.huntGroup);
         state.huntWave = 0;

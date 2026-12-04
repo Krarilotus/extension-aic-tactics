@@ -89,7 +89,7 @@ for months in range(31):
 # Use Loader's real discovery implementation, not a second AIC table scan.
 owner = lua.execute((a.loader/'addresses.lua').read_text())
 g.owner = owner
-g.native = lua.table_from({'nativeBindings': 0x3001000, 'nativeBindingsSize':388,
+g.native = lua.table_from({'nativeBindings': 0x3001000, 'nativeBindingsSize':392,
                            'allyBindings': 0x3002000, 'allyBindingsSize': 56})
 lua.execute('''
   assert(owner.resolve())
