@@ -35,6 +35,7 @@ function M.attach(native)
     assert(context.call(game.raidOrderCheck,'raid order check')==game.raidActivity
         and context.call(game.raidMoveCheck,'raid move check')==game.raidActivity,
       'AIC Tactics: native raid phase was replaced')
+    context.call(game.raidMove,'raid move')
     context.verify(game.raidRoleCheck,'raid role check','39 86')
     assert(core.readInteger(game.raidRoleCheck+2)==game.players+0x30EC,
       'AIC Tactics: native raid role check was replaced')
@@ -107,17 +108,46 @@ function M.attach(native)
       push eax
       push ecx
       push edx
+      push eax
       push esi
       call census
-      add esp, 4
+      add esp, 8
       pop edx
       pop ecx
       cmp eax, dword [esp]
       pop eax
       jmp resume
     ]], {census=native.raidGateCensus, resume=(game.raidRoleCheck+6)})
-    call(game.raidOrderCheck, native.admitRaidSlot)
-    call(game.raidMoveCheck, native.admitRaidSlot)
+    -- The activity checks take the native arguments; 2 enters the gathering
+    -- branch at its interval check.
+    local function admission(site)
+      return core.allocateAssembly([[
+        call admit
+        cmp eax, 2
+        je gather
+        jmp resume
+      gather:
+        jmp gathering
+      ]], {admit=native.admitRaidSlot, resume=(site+5), gathering=game.raidGathering})
+    end
+    -- The tribe move keeps its arguments and result.
+    local move = core.allocateAssembly([[
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      call original
+      push eax
+      push eax
+      push dword [esp + 12]
+      call record
+      add esp, 8
+      pop eax
+      ret 16
+    ]], {original=context.call(game.raidMove,'raid move'), record=native.recordRaidMove})
+    jump(game.raidOrderCheck, admission(game.raidOrderCheck), 5)
+    jump(game.raidMoveCheck, admission(game.raidMoveCheck), 5)
+    call(game.raidMove, move)
     jump(game.raidRoleCheck, roleCheck, 6)
     raidsInstalled = true
   end

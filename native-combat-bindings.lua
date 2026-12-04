@@ -263,8 +263,10 @@ end
 -- troops at the native raid maximum, leads each raid slot group (slots 180 to
 -- 185) to the native activity check (+474) before its target choice and raid
 -- order (+637), and the two moving slots to the activity check before their
--- raid move (+713). The recruitment role choice compares the raid troops with
--- the native raid maximum before it recruits raiders.
+-- raid move (+713, the tribe move at +852). Otherwise the slot gathers: the
+-- gathering branch (+323) checks the interval and the activity and moves the
+-- slot to one of its own buildings. The recruitment role choice compares the
+-- raid troops with the native raid maximum before it recruits raiders.
 function M.resolveRaidPhase(game)
   local raid=game.updateRaids
   local function operand(offset,expected)
@@ -278,6 +280,7 @@ function M.resolveRaidPhase(game)
     '8B 91 ? ? ? ? 50 8B 44 24 18 8D 99 ? ? ? ? 52 57 6A 09 50 B9 ? ? ? ? E8 ? ? ? ? 8B 0B 8B 5C 24 20 '..
     '66 89 BE ? ? ? ? 89 8E ? ? ? ? C7 85 ? ? ? ? 64 00 00 00')
   context.verify(raid+694,'raid move activity check','83 BD ? ? ? ? 00 0F 85 A9 00 00 00 6A 00 51 57 8B CB E8 ? ? ? ? 85 C0')
+  context.verify(raid+838,'raid move','8B 4C 24 14 6A 00 56 57 51 B9 ? ? ? ? E8 ? ? ? ? EB 11')
   operand(287,game.players+0x390C)
   operand(317,game.players+0x30EC)
   operand(325,game.players+0x2B78)
@@ -287,6 +290,7 @@ function M.resolveRaidPhase(game)
   operand(651,game.tribes+game.tribeTargetBuilding);operand(657,game.tribes+game.tribeTargetBuildingUID)
   operand(663,game.players+0x390C)
   operand(696,game.players+0x2B78)
+  operand(848,game.tribes)
   local slots=core.readInteger(raid+442)
   for slot=0,5 do
     assert(slots>0 and core.readInteger(slots+slot*4)==180+slot,'AIC Tactics: incompatible native raid slot table')
@@ -312,6 +316,7 @@ function M.resolveRaidPhase(game)
   assert(context.call(role+8,'raid maximum')==game.raidMaximum
       and core.readInteger(role+15)==game.players+0x30EC,
     'AIC Tactics: inconsistent native raid role check')
-  return {raidActivity=activity,raidOrderCheck=raid+474,raidMoveCheck=raid+713,raidRoleCheck=role+13}
+  return {raidActivity=activity,raidOrderCheck=raid+474,raidMoveCheck=raid+713,raidGathering=raid+323,
+    raidMove=raid+852,raidRoleCheck=role+13}
 end
 return M

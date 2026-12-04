@@ -376,7 +376,7 @@ if a.combat:
         'preserveRandomWaveRequirement','isReserveUnit','observedUnitDamage','observedEntityDamage',
         'observedFireDamage','updateOffensiveArmy','selectOpponent','updateOffensiveRaids',
         'returnFromAttack','recruitWithReserve','reserveRecruitType','resetRaidBuildingCensus',
-        'countRaidBuilding','completeRaidBuildingCensus','raidGateCensus','admitRaidSlot']
+        'countRaidBuilding','completeRaidBuildingCensus','raidGateCensus','admitRaidSlot','recordRaidMove']
     native=g.native
     functions={name:0x3070100+i*32 for i,name in enumerate(names)}
     for name,address in functions.items(): native[name]=address
@@ -392,9 +392,16 @@ if a.combat:
     original_combat={site:bytes(uc.mem_read(site,length)) for site,length,_,_ in sites}
     native.activateCombat(); native.activateRaids(); native.activateCombat(); native.activateRaids()
     wrapped_combat={site:bytes(uc.mem_read(site,length)) for site,length,_,_ in sites}
-    # Raid activation installs both activity checks and the role check stub.
+    # Raid activation installs both activity checks with their gathering
+    # branch, the raid move record and the role check stub.
+    def calls(stub,target):
+        return any(uc.mem_read(stub+i,1)[0] in (0xE8,0xE9) and stub+i+5+get(stub+i+1)==target for i in range(32))
     for site in (native.game.raidOrderCheck,native.game.raidMoveCheck):
-        assert uc.mem_read(site,1)[0]==0xE8 and site+5+get(site+1)==functions['admitRaidSlot'],hex(site)
+        assert uc.mem_read(site,1)[0]==0xE9,hex(site)
+        stub=site+5+get(site+1)
+        assert calls(stub,functions['admitRaidSlot']) and calls(stub,site+5) and calls(stub,native.game.raidGathering),hex(site)
+    move=native.game.raidMove
+    assert uc.mem_read(move,1)[0]==0xE8 and calls(move+5+get(move+1),functions['recordRaidMove']),hex(move)
     role=native.game.raidRoleCheck
     assert uc.mem_read(role,1)[0]==0xE9 and uc.mem_read(role+5,1)[0]==0x90,hex(role)
     stub=role+5+get(role+1)

@@ -193,6 +193,7 @@ void __cdecl completeCombatCensus()
     configurationLocked = 1;
     combatCensusTick = at<unsigned int>(nativeBindings.gameTick);
     combatCensusValid = 1;
+    raidCensusPending = 0;
     for (int player = 1; player <= 8; ++player) {
         const CharacterConfiguration* config = configuration(player);
         if (config && !combatCensus[player].lord) {
@@ -496,7 +497,7 @@ void __fastcall updateOffensiveRaids(void* aic, void*, int player)
     updateSiegeHarassment(aic, player);
     rejoinStrayRaiders(aic, player);
     {
-        RaidGateCensus census(player, false);
+        RaidGateCensus census(aic, player, false);
         reinterpret_cast<PlayerAction>(nativeBindings.updateRaids)(aic, player);
     }
     updateSplitRaids(aic, player);

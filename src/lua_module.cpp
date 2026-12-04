@@ -9,7 +9,7 @@
 
 typedef char ConfigurationABI[sizeof(AicTactics::SHC141::CharacterConfiguration) == 352 ? 1 : -1];
 typedef char ReserveABI[sizeof(AicTactics::SHC141::ReserveState) == 196 ? 1 : -1];
-typedef char RaidABI[sizeof(AicTactics::SHC141::RaidState) == 100 ? 1 : -1];
+typedef char RaidABI[sizeof(AicTactics::SHC141::RaidState) == 144 ? 1 : -1];
 typedef char IncidentABI[sizeof(AicTactics::IncidentState) == 2632 ? 1 : -1];
 typedef char DetachedGroupABI[sizeof(AicTactics::SHC141::DetachedGroup) == 48 ? 1 : -1];
 typedef char PatrolRouteABI[sizeof(AicTactics::SHC141::PatrolRoute) == 40 ? 1 : -1];
@@ -49,7 +49,7 @@ extern "C" __declspec(dllexport) int __cdecl luaopen_aicTactics(lua_State* state
         "restoreReserves", "reassignRole",
         "raidStates", "raidStateSize", "raidGroupCensus", "raidUnitPower", "raidStaticDefenses",
         "raidBuildingCensusTick", "raidBuildingCensusValid", "resetRaidBuildingCensus",
-        "countRaidBuilding", "completeRaidBuildingCensus", "admitRaidSlot", "raidGateCensus", "integrityDigest", "captureIntegrityWithIdentity",
+        "countRaidBuilding", "completeRaidBuildingCensus", "admitRaidSlot", "recordRaidMove", "raidCensusPending", "raidGateCensus", "integrityDigest", "captureIntegrityWithIdentity",
         "observeIntegrityBoundaryWithIdentity", "captureBoundaryIntegrity", "nativeBindings", "nativeBindingsSize",
         "safePlacementFallback", "checkedSiegeTile", "siegePlacementPolicyEnabled",
         "siegeTentCandidateAllowed", "failedSiegeTent", "placeSiegeTentAndRecoverEngineers",
@@ -104,7 +104,8 @@ extern "C" __declspec(dllexport) int __cdecl luaopen_aicTactics(lua_State* state
         reinterpret_cast<unsigned int>(raidStaticDefenses), reinterpret_cast<unsigned int>(&raidBuildingCensusTick),
         reinterpret_cast<unsigned int>(&raidBuildingCensusValid), reinterpret_cast<unsigned int>(&resetRaidBuildingCensus),
         reinterpret_cast<unsigned int>(&countRaidBuilding), reinterpret_cast<unsigned int>(&completeRaidBuildingCensus),
-        reinterpret_cast<unsigned int>(&admitRaidSlot), reinterpret_cast<unsigned int>(&raidGateCensus),
+        reinterpret_cast<unsigned int>(&admitRaidSlot), reinterpret_cast<unsigned int>(&recordRaidMove),
+        reinterpret_cast<unsigned int>(&raidCensusPending), reinterpret_cast<unsigned int>(&raidGateCensus),
         reinterpret_cast<unsigned int>(integrityDigest), reinterpret_cast<unsigned int>(&captureIntegrity),
         reinterpret_cast<unsigned int>(&observeIntegrityBoundary), reinterpret_cast<unsigned int>(&captureBoundaryIntegrity),
         reinterpret_cast<unsigned int>(&nativeBindings), sizeof(NativeBindings),
