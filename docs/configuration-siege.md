@@ -8,9 +8,16 @@ placement fails, it restores the old reservation. The selected assault
 engineers can then crew the batch's later engines; those no later engine takes
 return to their attack group. A selected assault crew smaller than its
 engine's native crew, or with a member the game's area test cannot connect to
-the lead engineer, places no tent and goes the same way. An engineer the game
-cannot send into a placed assault tent keeps that tent's crew group; the tent
-is its target only when the game set that target before turning down the walk.
+the lead engineer, places no tent and goes the same way. When the game places
+an assault tent but gives none of its crew the order into it, the tent is
+deleted as the player's delete command does, with its cost refunded when
+placement charged it, and the game's search places it again elsewhere, at most
+three times. When the game gives some of the crew that order, the tent stays.
+An engineer it could not send keeps that tent's crew group; the tent is its
+target only when the game set that target before turning down the walk, and
+Improved Siege Engines' retry can then send it again. An assault batch takes
+no more engines than free native tribe slots; when it can take every free
+attack engineer, one slot stays free to rebuild their group.
 `false` retains
 native placement. If absent, the
 AI inherits the module's **Protect units at siege sites** switch
@@ -65,8 +72,7 @@ game's own batch and starts at the engine where the last round stopped.
 Dying engineers and engineers already on their way into a tent do not count.
 The list stops when the free attack engineers cannot crew the next engine,
 when a whole round of the list gets no full crew into a tent, or when native
-tribe slots run out. Each engine takes a slot; when a round can take every free
-attack engineer, one slot stays free to rebuild their group. This policy is separate from harassment and resource
+tribe slots run out, as in every assault batch above. This policy is separate from harassment and resource
 payment. The existing `AttMaxEngineers` limits the attack engineers.
 
 ```json

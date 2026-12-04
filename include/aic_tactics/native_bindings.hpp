@@ -105,6 +105,10 @@ struct NativeBindings {
     unsigned int siegeAnglePlacedBuilding; // the tent both native siege placers just placed
     unsigned int siegeTentCommands; // the assault batch's six tent commands
     unsigned int siegeTentCrews;    // their native crews
+    unsigned int buildingRefund;    // giveBackResourceForDestroyedBuilding(building, player, percent)
+    unsigned int destroyBuilding;
+    unsigned int buildingChargeSkip; // set: placement charges no building cost
+    unsigned int gameMode;
 };
 extern NativeBindings nativeBindings;
 int nativeRandom(void*);

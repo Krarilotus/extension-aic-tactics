@@ -16,7 +16,8 @@ local names = {'gameTick','rngState','rngValue','rngNext','initialDefenseTicks',
     'attackPatrolDispatch','attackPatrolDestination','troopValueState','playableTiles',
     'areaMap','areaRoute','areaPathFinder','tileLogic','tileWallOwner',
     'distanceLayers','distanceLayerIndex','tribeRallyPoints','tribeRallyCount','keepWalkTest','keepBreachTest','climbsTowers',
-    'siegeAnglePlacedBuilding','siegeTentCommands','siegeTentCrews'}
+    'siegeAnglePlacedBuilding','siegeTentCommands','siegeTentCrews',
+    'buildingRefund','destroyBuilding','buildingChargeSkip','gameMode'}
 local function ownerLayout()
   local layout = modules.aicloader:getNativeAICLayout()
   assert(type(layout) == 'table' and layout.version == 1 and layout.characters == 16 and layout.stride == 676

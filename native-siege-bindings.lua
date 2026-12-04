@@ -126,6 +126,25 @@ function M.resolve(game)
   else
     context.verify(failureExit, 'native building placement failure exit', epilogue)
   end
+  -- Placement charges the building cost through this call; its first test is
+  -- the skip flag, then game mode 1 skips too.
+  context.verify(buildingOwner + 0x6f3, 'native building placement charge',
+    '8B 4C 24 24 8B 54 24 1C 6A 00 51 52 B9 ? ? ? ? E8')
+  local charge = context.call(buildingOwner + 0x704, 'native building placement charge')
+  context.verify(charge, 'native building placement charge',
+    '51 83 3D ? ? ? ? 00 57 8B F9 0F 85 ? ? ? ? 53 8B 1D ? ? ? ? 83 FB 01 0F 84')
+  -- The player's delete command (29): refund at the command's percent while
+  -- the building's refund flag is clear, then destroyBuilding.
+  local delete = context.find('native building delete command',
+    '66 83 BE ? ? ? ? 00 C7 05 ? ? ? ? 01 00 00 00 5F 75 1E A1 ? ? ? ? 8B 0D ? ? ? ? '..
+    '8B 15 ? ? ? ? 50 51 52 B9 ? ? ? ? E8 ? ? ? ? 85 ED 74')
+  context.verify(delete + 0x93, 'native building delete command',
+    '8B 0D ? ? ? ? 51 B9 ? ? ? ? E8 ? ? ? ? 5E 5D 59 C3')
+  local buildingState = core.readInteger(delete + 0x2a)
+  assert(core.readInteger(buildingOwner + 0x700) == buildingState
+      and core.readInteger(delete + 0x9b) == buildingState
+      and core.readInteger(delete + 3) == buildingState + 0x29c,
+    'AIC Tactics: incompatible native building delete layout')
   local resourceCheck = context.find('native construction resource admission',
     '83 EC 18 8B 44 24 1C 53 55 56 57 89 4C 24 20 BE 01 00 00 00 '..
     '50 B9 ? ? ? ? 89 74 24 14 C7 44 24 18 00 00 00 00 E8 ? ? ? ?')
@@ -265,6 +284,9 @@ function M.resolve(game)
     siegePlacementFail = placementFail, siegeAnglePostPlace = postPlace,
     siegeAnglePlacedBuilding = placedBuilding, siegeAngleFailureReturn = placer + 0xfe,
     siegeTentCommands = tentCommands, siegeTentCrews = tentCrews, siegeTentWalkCall = tentWalkCall,
+    buildingRefund = context.call(delete + 0x2e, 'native building refund'),
+    destroyBuilding = context.call(delete + 0x9f, 'native building destroy'),
+    buildingChargeSkip = core.readInteger(charge + 3), gameMode = core.readInteger(charge + 0x14),
     siegeTentAreaTest = tentAreaTest,
     siegeBuildingOwner = buildingOwner, siegeBuildingAdmission = admission,
     siegeResourceBypassAddress = resourceBypassAddress,
