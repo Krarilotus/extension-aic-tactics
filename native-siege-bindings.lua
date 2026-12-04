@@ -302,6 +302,7 @@ function M.resolve(game)
     siegeTentCommands = tentCommands, siegeTentCrews = tentCrews, siegeTentWalkCall = tentWalkCall,
     resourceGain = gain, destroyBuilding = destroy, deleteFlag = deleteFlag,
     gameMode = core.readInteger(charge + 0x14),
+    siegeChargeCall = buildingOwner + 0x704, siegeCharge = charge, buildingRefund = refund,
     siegeTentAreaTest = tentAreaTest,
     siegeBuildingOwner = buildingOwner, siegeBuildingAdmission = admission,
     siegeResourceBypassAddress = resourceBypassAddress,

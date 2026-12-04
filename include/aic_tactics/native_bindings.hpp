@@ -109,6 +109,8 @@ struct NativeBindings {
     unsigned int destroyBuilding;
     unsigned int deleteFlag;        // set by the delete command before destroyBuilding, which clears it
     unsigned int gameMode;
+    unsigned int siegeCharge;       // processPlacementResourceLossForBuildingType(player, type, flag)
+    unsigned int buildingRefund;    // giveBackResourceForDestroyedBuilding(building, player, percent)
 };
 extern NativeBindings nativeBindings;
 int nativeRandom(void*);

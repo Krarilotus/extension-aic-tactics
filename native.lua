@@ -65,6 +65,9 @@ function M.new(game)
     assert(batch == (siegeRecoveryInstalled and native.buildLargerSiegeForce
         or game.siegeAssaultBatch),
       'AIC Tactics: AI assault siege batch was replaced')
+    local charge = context.call(game.siegeChargeCall, 'building placement charge')
+    assert(charge == (siegeRecoveryInstalled and native.chargeSiegePlacement or game.siegeCharge),
+      'AIC Tactics: building placement charge was replaced')
     local walk = context.call(game.siegeTentWalkCall, 'AI assault tent walk')
     assert(not tentWalkHook or walk == tentWalkHook, 'AIC Tactics: AI assault tent walk was replaced')
     local area = game.siegeTentAreaTest
@@ -106,6 +109,7 @@ function M.new(game)
     ]], {place = native.placeSiegeTentAndRecoverEngineers, released = native.releasedSiegeCrew})
     core.writeCode(game.siegeAssaultPlacementCall, {core.callTo(assaultPlacementHook)})
     core.writeCode(game.siegeAssaultBatchCall, {core.callTo(native.buildLargerSiegeForce)})
+    core.writeCode(game.siegeChargeCall, {core.callTo(native.chargeSiegePlacement)})
     siegeRecoveryInstalled = true
   end
   function native.preflightLargerSiegeForce() native.preflightAssaultCrewRecovery() end

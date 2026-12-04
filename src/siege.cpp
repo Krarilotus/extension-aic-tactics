@@ -24,6 +24,8 @@ typedef int (__thiscall *AddUnit)(void*, unsigned int, int);
 typedef void (__thiscall *AssaultBatch)(void*, int);
 typedef int (__thiscall *AreaRoute)(void*, int, int, int, int);
 typedef int (__thiscall *ResourceGain)(void*, int, int, int);
+typedef void (__thiscall *RefundBuilding)(void*, int, int, int);
+typedef void (__thiscall *PlacementCharge)(void*, int, int, int);
 typedef void (__thiscall *DestroyBuilding)(void*, int);
 // The resources of the native building cost table: wood, stone, iron, pitch, gold.
 const int costResources[5] = {2, 4, 6, 7, 15};
@@ -44,6 +46,10 @@ int sourceUnits[maximumUnits];
 // crews of sixteen.
 int releasedUnits[8 * 16];
 int releasedCount;
+// The player of the running assault placement attempt, and what its placement
+// charge took per cost resource.
+int chargePlayer;
+int chargeTaken[5];
 
 int siegeCharacter(int player)
 {
@@ -77,10 +83,12 @@ int freePlayerTribes(int player)
         TribeCapacity, nativeBindings.tribeStride, player, available) ? available.freeSlots : 0;
 }
 
-// The player's stock of a resource, which the native debit and gain update.
-int stockOf(int player, int resource)
+// The player's ledger entry of a resource that the native debit updates:
+// stock, or the separate Siege That (game mode 6) account.
+int ledgerOf(int player, int resource)
 {
-    return *reinterpret_cast<const int*>(nativeBindings.players + player * 0x39F4 + 0x4D0 + resource * 4);
+    const int account = *reinterpret_cast<const int*>(nativeBindings.gameMode) == 6 ? 0x46C : 0x4D0;
+    return *reinterpret_cast<const int*>(nativeBindings.players + player * 0x39F4 + account + resource * 4);
 }
 
 // The player's attack engineer tribe (slot 18) when it is live, else 0.
@@ -309,24 +317,30 @@ bool admittedToTent(int unit, int tent)
 }
 
 // A placed tent none of whose crew the tent order assigned is deleted as the
-// player's delete command (29) does: while the building's refund flag is
-// clear, the resources placement took from stock (before - now) go back
-// through the native gain; then destroyBuilding with the command's delete
-// flag set. Siege That (game mode 6) debits a separate account; its tents
-// stay.
-bool cancelUnassignedTent(int player, const int* units, int size, const int* before)
+// player's delete command (29) does. While the building's refund flag is
+// clear, what its placement charge took goes back: through the native gain,
+// which refuses an amount without room, so that amount stays lost as in the
+// command; in Siege That, whose account the command's 100% refund restores
+// exactly, through that refund. Then destroyBuilding with the command's delete
+// flag set.
+bool cancelUnassignedTent(int player, const int* units, int size)
 {
     const int tent = *reinterpret_cast<const int*>(nativeBindings.siegeAnglePlacedBuilding);
     if (tent <= 0 || tent >= static_cast<int>(nativeBindings.buildingCapacity)) return false;
     for (int index = 0; index < size; ++index)
         if (assignedToTent(units[index], tent)) return false;
-    if (*reinterpret_cast<const int*>(nativeBindings.gameMode) == 6) return false;
     void* const buildings = reinterpret_cast<void*>(nativeBindings.buildings);
     const bool refund = *reinterpret_cast<const short*>(buildingAddress(tent) + 0x288) == 0;
-    for (int index = 0; refund && index < 5; ++index) {
-        const int taken = before[index] - stockOf(player, costResources[index]);
-        if (taken > 0)
-            reinterpret_cast<ResourceGain>(nativeBindings.resourceGain)(buildings, player, costResources[index], taken);
+    if (*reinterpret_cast<const int*>(nativeBindings.gameMode) == 6) {
+        bool charged = false;
+        for (int index = 0; index < 5; ++index) charged = charged || chargeTaken[index] > 0;
+        if (refund && charged)
+            reinterpret_cast<RefundBuilding>(nativeBindings.buildingRefund)(buildings, tent, player, 100);
+    } else {
+        for (int index = 0; refund && index < 5; ++index)
+            if (chargeTaken[index] > 0)
+                reinterpret_cast<ResourceGain>(nativeBindings.resourceGain)(
+                    buildings, player, costResources[index], chargeTaken[index]);
     }
     *reinterpret_cast<int*>(nativeBindings.deleteFlag) = 1;
     reinterpret_cast<DestroyBuilding>(nativeBindings.destroyBuilding)(buildings, tent);
@@ -334,6 +348,18 @@ bool cancelUnassignedTent(int player, const int* units, int size, const int* bef
 }
 
 } // namespace
+
+// Replaces placeBuilding's call of its building charge. For the running
+// assault attempt's player it records what the charge took.
+void __fastcall chargeSiegePlacement(void* buildings, void*, int player, int type, int flag)
+{
+    const bool measured = player == chargePlayer && player >= 1 && player <= 8;
+    int before[5];
+    for (int index = 0; measured && index < 5; ++index) before[index] = ledgerOf(player, costResources[index]);
+    reinterpret_cast<PlacementCharge>(nativeBindings.siegeCharge)(buildings, player, type, flag);
+    for (int index = 0; measured && index < 5; ++index)
+        chargeTaken[index] = before[index] - ledgerOf(player, costResources[index]);
+}
 
 int __cdecl recordTentWalk(int unit, int result)
 {
@@ -411,13 +437,14 @@ int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tr
     int result = 0;
     if (size >= tentCrew(command) && crewConnected(player, units, size))
         for (int attempt = 0; attempt < 3; ++attempt) {
-            int before[5];
-            for (int index = 0; index < 5; ++index) before[index] = stockOf(player, costResources[index]);
+            for (int index = 0; index < 5; ++index) chargeTaken[index] = 0;
+            chargePlayer = player;
             tentWalkCount = 0;
             tentWalkRecording = 1;
             result = place(troopValue, tribe, command, distance, instruction);
             tentWalkRecording = 0;
-            if (!result || !cancelUnassignedTent(player, units, size, before)) break;
+            chargePlayer = 0;
+            if (!result || !cancelUnassignedTent(player, units, size)) break;
             result = 0;
         }
     if (result) {
