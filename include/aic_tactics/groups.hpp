@@ -67,9 +67,10 @@ int detachedGroupSize(int player, int index);
 int detachedGroupLeader(int player, int index);
 // Moves one living unit of the player from its current tribe into the group.
 bool moveUnitToDetachedGroup(int player, int index, int unit);
-// Hands up to `budget` members back to their native role slots through the
-// game's own attack-group selection; clears the record once the group is
-// empty. Returns the members still left.
+// Hands living members back to their native role slots through the game's
+// own attack-group selection, at most `budget` searches whether a slot takes
+// the member or not; clears the record once the group is empty. Returns the
+// members still left.
 int returnDetachedGroup(void* aic, int player, int index, int budget);
 // Lists up to `capacity` living members in unit ID order and stops once the
 // group's size of members is visited. Returns the count.
