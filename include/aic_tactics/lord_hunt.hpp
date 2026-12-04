@@ -68,6 +68,25 @@ extern LordHuntState lordHunts[9];
 extern LordHuntCensus lordHuntCensus[9];
 extern int lordHuntUnits[9];     // living units other than the lord, per player
 
+// The area pairs the lord hunt tested per player. A sweep tests every pair
+// asked for again; one that needs more than an AI update's budget goes on at
+// the next update, and until then the pairs it has not tested again keep their
+// last result. Every load, new game and attack end clears them.
+const int LordHuntReachPairs = 64;
+struct LordHuntReach {
+    int player;
+    int queries;                          // pairs tested in this AI update
+    int skipped;                          // a pair never tested was left for the budget
+    int pending;                          // the sweep left a pair for the budget
+    unsigned int since;                   // tick the sweep started
+    int count;
+    int from[LordHuntReachPairs];
+    int to[LordHuntReachPairs];
+    int result[LordHuntReachPairs];       // 1: a walking route, 2: a route with climbing links
+    unsigned int tick[LordHuntReachPairs];
+};
+extern LordHuntReach lordHuntReach[9];
+
 // What the target owner writes after the lord hunt update: the castle to
 // target (0 leaves it) and the AI attack state to request (0 leaves it,
 // 1 plans the attack again, 8 asks for native cleanup).

@@ -91,6 +91,7 @@ def check(identity):
     climb = re.search(CLIMB, bytes(image), re.S).start()
     checks = {
         'climbOperandChanged': refused(lua, image, climb + 10, struct.pack('<i', game['climbsTowers'] + 4)),
+        'climbTableShifted': refused(lua, image, climb + 10, struct.pack('<i', game['climbsTowers'] + 48)),
         'climbAmbiguous': refused(lua, image, climb + 0x400, bytes(image[climb:climb + 22])),
         'keepModeChanged': refused(lua, image, keep + 107 - base, b'\x00'),
         'areaOperandChanged': refused(lua, image, path_site + 51 - base, struct.pack('<i', game['areaMap'] + 2)),

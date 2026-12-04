@@ -108,20 +108,32 @@ function M.resolve(game)
       and read(walk + 115) == finder and context.call(walk + 119, 'walking keep route') == route,
     'AIC Tactics: inconsistent native breached castle state')
 
-  -- The table lies between the scanned image and the unit pool and holds a
-  -- 0/1 flag for each of the 80 unit types: 0 for knights (28) and horse
-  -- archers (74), 1 for the lord (55).
+  -- The table lies in an initialised data section of the game's image (PE
+  -- section flag 0x40, no code flag 0x20) and holds a 0/1 flag for each of
+  -- the 80 unit types. Its start is where the knight (28), horse archer (74)
+  -- and the siege engines and their crews (29, 39 to 41, 58, 59, 77) read 0
+  -- and the lord (55) reads 1.
   local climb = context.find('unit tower climbing', climbSignature)
   local climbing = read(climb + 10)
-  local flags = read(climb + 3) == game.unitRecords - game.units + 0x8E
-    and climbing >= 0x400000 and climbing + 80 * 4 <= game.units
+  local image = 0x400000
+  local pe = image + read(image + 0x3C)
+  local flags = false
+  for section = 0, read(pe + 6) % 0x10000 - 1 do
+    local header = pe + 24 + read(pe + 20) % 0x10000 + section * 40
+    local start, kind = image + read(header + 12), read(header + 36)
+    flags = flags or (math.floor(kind / 0x40) % 2 == 1 and math.floor(kind / 0x20) % 2 == 0
+      and climbing >= start and climbing + 80 * 4 <= start + read(header + 8))
+  end
+  flags = flags and read(climb + 3) == game.unitRecords - game.units + 0x8E and read(climbing + 55 * 4) == 1
   for unitType = 0, 79 do
     if not flags then break end
     local flag = read(climbing + unitType * 4)
     flags = flag == 0 or flag == 1
   end
-  assert(flags and read(climbing + 28 * 4) == 0 and read(climbing + 74 * 4) == 0 and read(climbing + 55 * 4) == 1,
-    'AIC Tactics: inconsistent native unit climbing check')
+  for _, unitType in ipairs({28, 29, 39, 40, 41, 58, 59, 74, 77}) do
+    flags = flags and read(climbing + unitType * 4) == 0
+  end
+  assert(flags, 'AIC Tactics: inconsistent native unit climbing check')
 
   result.keepBreachTest, result.keepWalkTest, result.climbsTowers = keep, walk, climbing
   result.breachLordMove, result.breachAttack, result.breachEnd = breach + 52, breach + 0x49, breach + 0x13E

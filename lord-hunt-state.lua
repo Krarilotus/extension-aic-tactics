@@ -78,6 +78,7 @@ function M.new(native)
     end,
     restore = function(values, groups)
       validate(values, groups)
+      core.setMemory(native.lordHuntReach, 0, native.lordHuntReachSize)
       local position = 1
       for _, block in ipairs(blocks) do
         for index = 0, block[2] - 1 do
@@ -89,6 +90,7 @@ function M.new(native)
     end,
     initialize = function()
       for _, block in ipairs(blocks) do core.setMemory(block[1], 0, block[2] * 4) end
+      core.setMemory(native.lordHuntReach, 0, native.lordHuntReachSize)
     end}
 end
 

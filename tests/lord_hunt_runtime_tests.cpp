@@ -192,6 +192,7 @@ void setup(unsigned int stride)
     std::memset(climbing, 0, sizeof(climbing));
     std::memset(detachedGroups, 0, sizeof(detachedGroups));
     std::memset(lordHunts, 0, sizeof(lordHunts));
+    std::memset(lordHuntReach, 0, sizeof(lordHuntReach));
     std::memset(lordHuntRetarget, 0, sizeof(lordHuntRetarget));
     std::memset(lordHuntSiege, 0, sizeof(lordHuntSiege));
     std::memset(lordHuntSwitch, 0, sizeof(lordHuntSwitch));

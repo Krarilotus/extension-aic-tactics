@@ -22,6 +22,7 @@ int lordHuntSplitFallback = 50;
 LordHuntState lordHunts[9];
 LordHuntCensus lordHuntCensus[9];
 int lordHuntUnits[9];
+LordHuntReach lordHuntReach[9];
 
 namespace {
 const unsigned int PlayerStride = 0x39F4;
@@ -30,6 +31,7 @@ const int LordType = 55;
 const int OrderAttackUnit = 4;
 const int OrderAttackBuilding = 9;
 const int OrderAttackWall = 23;
+const int OrderStop = 31;
 const short AggressiveStance = 2;      // UnitStanceEnum
 const unsigned int ClosedTicks = 200;  // the way to the lord shut this long ends a hunt
 const unsigned int ReorderTicks = 80;  // hunters off the lord get the order again
@@ -140,39 +142,44 @@ bool onKeep(const Lord& lord, int player)
 
 int unitArea(int unit) { return area(at<int>(unitAddress(unit) + 0xD4)); }
 
-struct Reach {
-    int player;
-    int count;
-    bool skipped;                    // a pair was left untested for the budget
-    int from[ReachQueries];
-    int to[ReachQueries];
-    int result[ReachQueries];        // 1: a walking route, 2: a route with climbing links
-};
+typedef LordHuntReach Reach;
 
 enum { Incapable = -2, Untested = -1, Unreached = 0, Reached = 1 };
 
 // The game's own area test, without (mode 0) and with (mode 2) climbing
 // links: the two queries the AI uses to call a castle breached. `climbing`
-// accepts either route, otherwise only the walking route. Pairs beyond the
-// per-update budget are Untested.
+// accepts either route, otherwise only the walking route. A pair never
+// tested once the per-update budget is spent is Untested; a pair the sweep has
+// not tested again keeps its last result.
 int route(Reach& memo, int from, int to, bool climbing)
 {
     if (!from || !to) return Unreached;
     if (from == to) return Reached;
+    const unsigned int tick = at<unsigned int>(nativeBindings.gameTick);
     int index = 0;
     while (index < memo.count && (memo.from[index] != from || memo.to[index] != to)) ++index;
-    if (index == memo.count) {
-        if (memo.count == ReachQueries) {
-            memo.skipped = true;
+    const bool known = index < memo.count;
+    if (!known || tick - memo.tick[index] > tick - memo.since) {
+        if (memo.queries == ReachQueries) {
+            memo.pending = 1;
+            if (known) return memo.result[index] & (climbing ? 2 : 1) ? Reached : Unreached;
+            memo.skipped = 1;
             return Untested;
         }
+        if (index == LordHuntReachPairs) {
+            // The oldest result makes room.
+            index = 0;
+            for (int pair = 1; pair < LordHuntReachPairs; ++pair)
+                if (tick - memo.tick[pair] > tick - memo.tick[index]) index = pair;
+        } else if (!known) ++memo.count;
         void* finder = reinterpret_cast<void*>(nativeBindings.areaPathFinder);
         const AreaRoute query = reinterpret_cast<AreaRoute>(nativeBindings.areaRoute);
         const bool walks = query(finder, memo.player, to, from, 0) != 0;
         memo.from[index] = from;
         memo.to[index] = to;
         memo.result[index] = walks ? 3 : query(finder, memo.player, to, from, 2) ? 2 : 0;
-        ++memo.count;
+        memo.tick[index] = tick;
+        ++memo.queries;
     }
     return memo.result[index] & (climbing ? 2 : 1) ? Reached : Unreached;
 }
@@ -256,11 +263,14 @@ void insert(Candidate* list, int& count, const Candidate& entry)
     list[position] = entry;
 }
 
-// Marks a referenced group for return; the budgeted hand-back runs in
-// returnGroups. An empty record is cleared at once by the owner.
+// Stops a referenced group's orders at once through the native order relay and
+// marks it for return; the budgeted hand-back runs in returnGroups. An empty
+// record is cleared at once by the owner.
 void handBack(void* aic, int player, LordHuntState& state, int& reference)
 {
     if (reference > 0) {
+        if (detachedGroupSize(player, reference - 1) > 0)
+            order(detachedGroups[player][reference - 1].tribe, OrderStop, 0, 0);
         returnDetachedGroup(aic, player, reference - 1, 0);
         if (detachedGroups[player][reference - 1].duty != NoDuty) state.returning |= 1 << (reference - 1);
     }
@@ -329,6 +339,7 @@ SiegeRetarget finish(void* aic, int player, LordHuntState& state)
     handBack(aic, player, state, state.shooterGroup);
     const int returning = state.returning | (groups && state.returning ? ReturnAfterAttack : 0);
     std::memset(&state, 0, sizeof(state));
+    std::memset(&lordHuntReach[player], 0, sizeof(lordHuntReach[player]));
     state.returning = returning;
     return change;
 }
@@ -400,13 +411,19 @@ void checkHiding(int player, int ch, int phase, bool launch, LordHuntState& stat
     if (!lordArea || keepArea(origin) == lordArea) return;
     const int host = hidingHost(player, origin, lordArea);
     if (!host) return;
-    // Not hidden while any main army troop can reach him: that is the hunt's job.
+    // Not hidden while any main army troop can reach him: that is the hunt's
+    // job. Troops left untested for the query budget leave it undecided.
+    bool untested = false;
     for (int index = 0; index < census.candidateCount; ++index) {
         const int entry = census.candidates[index];
-        if (entry >> 16 == MainArmySource && reachesLord(memo, entry & 0xFFFF, lord) == Reached) return;
+        if (entry >> 16 != MainArmySource) continue;
+        const int reach = reachesLord(memo, entry & 0xFFFF, lord);
+        if (reach == Reached) return;
+        untested = untested || reach == Untested;
     }
     state.shelterTick = since;
     state.shelterHost = pending;
+    if (untested) return;
     if ((state.phase & LordHuntSwitchedBack) && !held(state, host)) return;
     const __int64 required = static_cast<__int64>(state.peak) * setting(lordHuntSwitch, ch, lordHuntSwitchFallback);
     if (phase >= 3 && !launch && static_cast<__int64>(census.attackTroops) * 100 < required) return;
@@ -549,7 +566,7 @@ void orderSplit(void* aic, int player, LordHuntState& state, Reach& memo)
     if (state.splitOrder == SplitMoves && tick - state.splitSearchTick < ReorderTicks) return;
     const int lead = detachedGroupLeader(player, (state.splitGroup ? state.splitGroup : state.shooterGroup) - 1);
     if (!lead) return;
-    state.splitSearchTick = tick;
+    memo.skipped = 0;
     const int lx = at<short>(unitAddress(lead) + 0xC4), ly = at<short>(unitAddress(lead) + 0xC6);
     const int fromArea = unitArea(lead);
     DetachedGroup* melee = state.splitGroup ? &detachedGroups[player][state.splitGroup - 1] : 0;
@@ -576,6 +593,9 @@ void orderSplit(void* aic, int player, LordHuntState& state, Reach& memo)
         }
     }
     if (!ordered) {
+        // A search that ran out of queries goes on at the next decision.
+        if (memo.skipped) return;
+        state.splitSearchTick = tick;
         if (state.splitOrder == SplitMoves) return;
         x = field(state.splitTo, 0x98);
         y = field(state.splitTo, 0x9C);
@@ -619,13 +639,9 @@ void startHunt(void* aic, int player, int share, int wave, int source, LordHuntS
             distance(at<short>(address + 0xC4), at<short>(address + 0xC6), lord.x, lord.y), unit};
         insert(list, reachable, candidate);
     }
-    if (!reachable) return;
-    int chosen = reachable;
-    // Troops left untested for the query budget count towards the share.
-    if (wave == 1) {
-        chosen = ((reachable + untested) * share + 99) / 100;
-        if (chosen > reachable) chosen = reachable;
-    }
+    // Troops left untested for the query budget hold the hunt until they are tested.
+    if (!reachable || untested) return;
+    const int chosen = wave == 1 ? (reachable * share + 99) / 100 : reachable;
     const int index = openDetachedGroup(player, HuntDuty);
     if (index < 0) return;
     DetachedGroup& group = detachedGroups[player][index];
@@ -657,33 +673,48 @@ void huntLord(void* aic, int player, int share, LordHuntState& state, const Lord
 {
     const int lordArea = area(lord.tile);
     const unsigned int tick = at<unsigned int>(nativeBindings.gameTick);
-    if (state.huntGroup && detachedGroupSize(player, state.huntGroup - 1) > 0) {
+    int members[LordHuntCandidateCapacity];
+    const int count = state.huntGroup
+        ? detachedGroupMembers(player, state.huntGroup - 1, members, LordHuntCandidateCapacity) : 0;
+    if (count) {
         // The hunters are checked like candidates. A troop that cannot climb to
-        // a lord on a building returns at once, a troop without a route while
-        // other hunters reach him too; the others keep the hunt and its wave.
+        // a lord on a building leaves at once, a troop without a route while
+        // other hunters reach him too. The leaving troops move into a group of
+        // their own, which stops and returns; the others keep the hunt and its
+        // wave.
         const int index = state.huntGroup - 1;
-        int members[LordHuntCandidateCapacity], reach[LordHuntCandidateCapacity], reached = 0, untested = 0;
-        const int count = detachedGroupMembers(player, index, members, LordHuntCandidateCapacity);
+        int reach[LordHuntCandidateCapacity], reached = 0, untested = 0, leaving = 0;
         for (int member = 0; member < count; ++member) {
             reach[member] = reachesLord(memo, members[member], lord);
             reached += reach[member] == Reached;
             untested += reach[member] == Untested;
         }
         for (int member = 0; member < count; ++member)
-            if (reach[member] == Incapable || (reach[member] == Unreached && reached))
-                returnDetachedMember(aic, player, index, members[member]);
-        if (!detachedGroupValid(player, index) || detachedGroupSize(player, index) <= 0) {
-            // Every hunter left for its unit type: the wave ends without its
+            leaving += reach[member] == Incapable || (reach[member] == Unreached && reached);
+        int spare = leaving && leaving < count ? openDetachedGroup(player, HuntDuty) : -1;
+        if (leaving && spare < 0) {
+            // Every hunter leaves for its unit type, or no group is free for the
+            // leaving ones: the hunters return and the wave ends without its
             // escalation.
-            state.huntGroup = 0;
+            handBack(aic, player, state, state.huntGroup);
             if (state.huntWave >= 2) state.phase |= LordHuntOver;
             state.huntWave = 0;
             state.huntClosedTick = 0;
             return;
         }
+        if (leaving) {
+            for (int member = 0; member < count; ++member)
+                if (reach[member] == Incapable || (reach[member] == Unreached && reached))
+                    moveUnitToDetachedGroup(player, spare, members[member]);
+            int reference = spare + 1;
+            handBack(aic, player, state, reference);
+        }
         if (!reached) {
-            // Hunters left untested for the query budget leave the count as it is.
-            if (untested) return;
+            // The 200 ticks count only while every hunter is tested.
+            if (untested) {
+                state.huntClosedTick = 0;
+                return;
+            }
             if (!state.huntClosedTick) state.huntClosedTick = tick ? tick : 1;
             if (tick - state.huntClosedTick >= ClosedTicks) {
                 diagnostic("player %d: the hunters cannot reach the lord of player %d; they return", player,
@@ -805,10 +836,11 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     const bool launch = census.attackTroops && (state.phase & LordHuntLaunched);
     if (census.attackTroops) state.phase &= ~LordHuntLaunched;
     if (state.host && target == state.origin) change.castle = state.host;
-    Reach memo;
+    Reach& memo = lordHuntReach[player];
+    const unsigned int tick = at<unsigned int>(nativeBindings.gameTick);
+    if (!memo.pending || tick - memo.since >= ReorderTicks) memo.since = tick;
     memo.player = player;
-    memo.count = 0;
-    memo.skipped = false;
+    memo.queries = memo.skipped = memo.pending = 0;
     if (setting(lordHuntRetarget, ch, lordHuntRetargetFallback) == 1) {
         if (!(state.phase & LordHuntHidingDecided)) checkHiding(player, ch, phase, launch, state, census, lord, memo, change);
         else checkShelter(aic, player, ch, phase, state, census, lord, change);
@@ -846,18 +878,20 @@ SiegeRetarget updateLordHunt(void* aic, int player)
             }
         }
     }
+    orderSplit(aic, player, state, memo);
     // The hunt runs while the army marches or assaults (native attack states 3
     // to 6) and this decision keeps that state, and while the lord is off his
-    // keep; otherwise the native attack orders stand. Its reach tests come
-    // before the split orders' tests.
+    // keep; otherwise the native attack orders stand. His keep ends the hunt
+    // of this attack.
     const int share = setting(lordHuntShare, ch, lordHuntShareFallback);
-    if (share > 0 && phase >= 3 && !change.phase && !onKeep(lord, state.origin))
+    const bool keep = onKeep(lord, state.origin);
+    if (share > 0 && phase >= 3 && !change.phase && !keep)
         huntLord(aic, player, share, state, census, lord, memo);
     else {
+        if (keep && (state.huntGroup || state.huntWave)) state.phase |= LordHuntOver;
         handBack(aic, player, state, state.huntGroup);
         state.huntWave = 0;
     }
-    orderSplit(aic, player, state, memo);
     return change;
 }
 

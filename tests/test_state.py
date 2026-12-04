@@ -25,7 +25,7 @@ def state():
         lordHuntRetargetFallback=4000500,lordHuntSiegeFallback=4000504,lordHuntSwitchFallback=4000508,
         lordHuntShareFallback=4000512,lordHuntSplitFallback=4000516,
         lordHunts=4001000,lordHuntStateSize=76,lordHuntCensus=4002000,lordHuntCensusSize=1544,
-        lordHuntUnits=4020000,
+        lordHuntUnits=4020000,lordHuntReach=4030000,lordHuntReachSize=9360,
         patrolExtraGroups=191800,patrolMinSize=191900,patrolRadius=192000,siegeScreen=192100,
         siegeScreenForward=192200,patrolExtraGroupsFallback=192300,patrolMinSizeFallback=192304,
         patrolRadiusFallback=192308,siegeScreenFallback=192312,siegeScreenForwardFallback=192316,
