@@ -78,6 +78,12 @@ def test_siege_payment_hooks_use_verified_owner_sites():
       game.siegeTentWalkCall=0x500450
       memory[game.siegeTentWalkCall]=0xE8
       memory[game.siegeTentWalkCall+1]=0x500900-game.siegeTentWalkCall-5
+      game.siegeTentAreaTest=0x500480
+      game.areaMap,game.areaPathFinder,game.areaRoute=0x110800,0x110900,0x500a00
+      memory[game.siegeTentAreaTest+10]=game.areaMap
+      memory[game.siegeTentAreaTest+0x1f]=game.areaPathFinder
+      memory[game.siegeTentAreaTest+0x23]=0xE8
+      memory[game.siegeTentAreaTest+0x24]=game.areaRoute-game.siegeTentAreaTest-0x28
       native.recordTentWalk=0x3105000
       for i,byte in ipairs({0x53,0xB9,0,0,0,0,0x89,0x96,0x30,0x49,0x55,0}) do
         memory[game.siegeBuildingAdmission+i-1]=byte
@@ -118,6 +124,12 @@ def test_larger_assault_uses_verified_native_batch_and_recovery_calls():
       game.siegeTentWalkCall=0x500450
       memory[game.siegeTentWalkCall]=0xE8
       memory[game.siegeTentWalkCall+1]=0x500900-game.siegeTentWalkCall-5
+      game.siegeTentAreaTest=0x500480
+      game.areaMap,game.areaPathFinder,game.areaRoute=0x110800,0x110900,0x500a00
+      memory[game.siegeTentAreaTest+10]=game.areaMap
+      memory[game.siegeTentAreaTest+0x1f]=game.areaPathFinder
+      memory[game.siegeTentAreaTest+0x23]=0xE8
+      memory[game.siegeTentAreaTest+0x24]=game.areaRoute-game.siegeTentAreaTest-0x28
       native.recordTentWalk=0x3105000
       native.placeSiegeTentAndRecoverEngineers=0x3103000
       native.buildLargerSiegeForce=0x3104000

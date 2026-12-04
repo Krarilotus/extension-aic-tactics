@@ -35,6 +35,7 @@ int placedTent;
 int batchCalls;
 int tentCommands[6] = {190, 191, 192, 193, 194, 358};
 int tentCrews[6] = {2, 3, 4, 4, 1, 2};
+short areaMap[1];
 bool orphanMode;
 void setShort(unsigned char* memory, unsigned int offset, short value);
 
@@ -65,6 +66,12 @@ int __fastcall originalPlace(void*, void*, int tribe, int command, unsigned int 
         setShort(units, crewMembers[index] * 0x490 + 0x336, 1);
     }
     return placeResult;
+}
+
+int __fastcall sameArea(void*, void*, int player, int to, int from, int mode)
+{
+    assert(player == 1 && to == from && mode == 0);
+    return 1;
 }
 
 int __fastcall popCrew(void*, void*, int tribe)
@@ -170,6 +177,8 @@ int main()
     nativeBindings.siegeAnglePlacedBuilding = reinterpret_cast<unsigned int>(&placedTent);
     nativeBindings.siegeTentCommands = reinterpret_cast<unsigned int>(tentCommands);
     nativeBindings.siegeTentCrews = reinterpret_cast<unsigned int>(tentCrews);
+    nativeBindings.areaMap = reinterpret_cast<unsigned int>(areaMap);
+    nativeBindings.areaRoute = reinterpret_cast<unsigned int>(&sameArea);
     nativeBindings.popUnitFromTribe = reinterpret_cast<unsigned int>(&popCrew);
     nativeBindings.addUnitToTribe = reinterpret_cast<unsigned int>(&addCrew);
     setInt(players, 1 * 0x39F4 + 0x2300, 2);
@@ -381,8 +390,10 @@ int main()
     batchCalls = 0;
     buildLargerSiegeForce(0, 0, 1);
     assert(batchCalls == 0);
-    // A single free native tribe can still hold a partial authored batch.
+    // Two free native tribes hold a partial authored batch; one of them stays
+    // free for the attack engineer tribe.
     setShort(tribes, 1 * 0x334 + 0x40, 0);
+    setShort(tribes, 1249 * 0x334 + 0x40, 0);
     batchCalls = 0;
     buildLargerSiegeForce(0, 0, 1);
     assert(batchCalls > 0);

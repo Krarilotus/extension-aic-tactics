@@ -62,6 +62,10 @@ function M.new(game)
       'AIC Tactics: AI assault siege construction was replaced')
     local walk = context.call(game.siegeTentWalkCall, 'AI assault tent walk')
     assert(not tentWalkHook or walk == tentWalkHook, 'AIC Tactics: AI assault tent walk was replaced')
+    local area = game.siegeTentAreaTest
+    assert(core.readInteger(area + 10) == game.areaMap and core.readInteger(area + 0x1f) == game.areaPathFinder
+        and context.call(area + 0x23, 'AI assault tent area test') == game.areaRoute,
+      'AIC Tactics: AI assault tent area test was replaced')
   end
   function native.activateAssaultCrewRecovery()
     if siegeRecoveryInstalled then return end
@@ -817,7 +821,7 @@ handled:
   local recruitment = {'AICLayout', 'Grace', 'Layout', 'Interval', 'Army', 'Groups', 'Recruitment', 'Queries'}
   local combat = {'AICLayout', 'Grace', 'Layout', 'Interval', 'Target', 'Army', 'Groups', 'Projectiles',
     'Recruitment', 'Queries', 'Market', 'Combat'}
-  local siege = {'Layout', 'Army', 'Groups', 'Market', 'Siege'}
+  local siege = {'Layout', 'Army', 'Groups', 'Market', 'Siege', 'Area'}
   local function plus(list, ...)
     local groups = {table.unpack(list)}
     for _, key in ipairs({...}) do groups[#groups + 1] = key end

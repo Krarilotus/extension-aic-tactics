@@ -18,9 +18,11 @@ typedef int (__thiscall *PopUnit)(void*, int);
 typedef void (__thiscall *RemoveUnit)(void*, int, int);
 typedef int (__thiscall *AddUnit)(void*, unsigned int, int);
 typedef void (__thiscall *AssaultBatch)(void*, int);
+typedef int (__thiscall *AreaRoute)(void*, int, int, int, int);
 int activeForcePlayer;
-int activeForceCrewed;
 int activeForcePlacements;
+// Entries since the last tent that got its full crew.
+int activeForceIdle;
 // The destination setter's result for each engineer instruction 15 sends into
 // the tent the assault constructor is placing.
 int tentWalkRecording;
@@ -199,6 +201,23 @@ bool walkAccepted(int unit)
     return false;
 }
 
+// Instruction 15's area test for each member against the lead engineer's
+// area, where the placer searches the site from.
+bool crewConnected(int player, const int* units, int size)
+{
+    short areas[16];
+    for (int index = 0; index < size; ++index) {
+        const int tile = *reinterpret_cast<const int*>(nativeBindings.unitRecords + units[index] * 0x490 + 0xD4);
+        if (tile < 0 || tile >= TileCapacity) return false;
+        areas[index] = *reinterpret_cast<const short*>(nativeBindings.areaMap + tile * 2);
+    }
+    const AreaRoute route = reinterpret_cast<AreaRoute>(nativeBindings.areaRoute);
+    for (int index = 1; index < size; ++index)
+        if (!route(reinterpret_cast<void*>(nativeBindings.areaPathFinder), player, areas[0], areas[index], 0))
+            return false;
+    return true;
+}
+
 // A member the native tent order admitted: it targets the placed tent and
 // either already stands within the native arrival distance of one tile, or
 // the destination setter accepted its walk during this order. Instruction 15
@@ -256,14 +275,12 @@ int __cdecl siegePaymentEnabledForGoldOffset(int playerStrideOffset)
 
 // The native assault constructor creates a new engineer tribe before finding
 // a site, then orders each member into the tent. Its caller places a tent for
-// whatever crew the native selection found, and ignores a failed placement and
-// members the order did not admit, which stay in a tribe with no order. A crew
-// short of the command's native crew places nothing. Members without a tent
-// return to the attack engineer tribe through the native membership owner;
-// the next tent or attack can use them. Instruction 15 writes the tent order
-// also when the walk failed; a returned member drops it, so the next batch
-// counts only engineers its selection can take. A larger force continues
-// only while full crews get in.
+// whatever crew the native selection found and ignores a failed placement,
+// which leaves the tribe with no order. A crew short of the command's native
+// crew, or with a member outside the lead engineer's connected area, places
+// nothing; it returns to the attack engineer tribe through the native
+// membership owner for the next tent or attack. A member the tent order did
+// not admit stays with its tent, which remains its target.
 int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tribe,
     int command, unsigned int distance, int instruction)
 {
@@ -274,7 +291,10 @@ int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tr
     if (player < 1 || player > 8 || (player != activeForcePlayer
             && !siegePlacementPolicyEnabled(player) && !siegePaymentEnabledForGoldOffset(player * 0x39F4)))
         return place(troopValue, tribe, command, distance, instruction);
-    if (player == activeForcePlayer) ++activeForcePlacements;
+    if (player == activeForcePlayer) {
+        ++activeForcePlacements;
+        ++activeForceIdle;
+    }
     const int size = *reinterpret_cast<const short*>(group + 0x5C);
     if (*reinterpret_cast<const short*>(group + 0x40) != 2 || size < 0 || size > 16)
         return place(troopValue, tribe, command, distance, instruction);
@@ -291,41 +311,33 @@ int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tr
             || *reinterpret_cast<const short*>(record + 0x42A) != 10)
             return place(troopValue, tribe, command, distance, instruction);
     }
-    const int crew = tentCrew(command);
     int result = 0;
-    if (size >= crew) {
+    if (size >= tentCrew(command) && crewConnected(player, units, size)) {
         tentWalkCount = 0;
         tentWalkRecording = 1;
         result = place(troopValue, tribe, command, distance, instruction);
         tentWalkRecording = 0;
     }
-    int stranded = size;
     if (result) {
         const int tent = *reinterpret_cast<const int*>(nativeBindings.siegeAnglePlacedBuilding);
-        stranded = 0;
-        if (tent > 0 && tent < static_cast<int>(nativeBindings.buildingCapacity))
-            for (int index = 0; index < size; ++index)
-                if (!admittedToTent(units[index], tent)) units[stranded++] = units[index];
-        if (player == activeForcePlayer && stranded == 0 && size > 0 && size >= crew)
-            ++activeForceCrewed;
+        if (player != activeForcePlayer || size == 0
+            || tent <= 0 || tent >= static_cast<int>(nativeBindings.buildingCapacity)) return result;
+        for (int index = 0; index < size; ++index)
+            if (!admittedToTent(units[index], tent)) return result;
+        activeForceIdle = 0;
+        return result;
     }
-    if (stranded == 0) return result;
+    if (size == 0) return 0;
     const int source = ensureAttackEngineerGroup(player, tribe);
-    if (!source) return result;
-    for (int index = 0; index < stranded; ++index) {
-        int unit = units[index];
-        if (result) {
-            reinterpret_cast<RemoveUnit>(nativeBindings.removeUnitFromTribe)(
-                reinterpret_cast<void*>(nativeBindings.tribes), unit, tribe);
-            *reinterpret_cast<short*>(nativeBindings.unitRecords + unit * 0x490 + 0x2C0) = 0;
-        } else
-            unit = reinterpret_cast<PopUnit>(nativeBindings.popUnitFromTribe)(
-                reinterpret_cast<void*>(nativeBindings.tribes), tribe);
+    if (!source) return 0;
+    for (int index = 0; index < size; ++index) {
+        const int unit = reinterpret_cast<PopUnit>(nativeBindings.popUnitFromTribe)(
+            reinterpret_cast<void*>(nativeBindings.tribes), tribe);
         if (unit <= 0 || unit >= static_cast<int>(nativeBindings.unitCapacity)) break;
         reinterpret_cast<AddUnit>(nativeBindings.addUnitToTribe)(
             reinterpret_cast<void*>(nativeBindings.tribes), unit, source);
     }
-    return result;
+    return 0;
 }
 
 // The game's assault batch crews the composition's engines in list order
@@ -333,8 +345,10 @@ int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tr
 // table 0xB42A58), and always starts at the first entry. Repeat that same
 // batch with the list starting where the last batch stopped: the list rolls
 // over until the free attack engineers cannot crew the next engine, or a whole
-// round of the list gets no full crew into a tent. The authored order is back
-// in place when the batch returns.
+// round of the list gets no full crew into a tent. A batch gets no more
+// entries than the rest of that round and the free tribe slots but one, which
+// stays free for the attack engineer tribe; each entry's selection takes a
+// slot. The authored list is back in place when the batch returns.
 void __fastcall buildLargerSiegeForce(void* aic, void*, int player)
 {
     const AssaultBatch original = reinterpret_cast<AssaultBatch>(nativeBindings.siegeAssaultBatch);
@@ -355,25 +369,24 @@ void __fastcall buildLargerSiegeForce(void* aic, void*, int player)
     for (int index = 0; index < composition; ++index) authored[index] = list[index];
     const int batches = (crew.available + 1) * composition;
     int cursor = 0;
-    int idle = 0;
+    activeForceIdle = 0;
     activeForcePlayer = player;
     for (int batch = 0; batch < batches; ++batch) {
-        if (freePlayerTribes(player) == 0) break;
+        int offered = freePlayerTribes(player) - 1;
+        if (offered > composition - activeForceIdle) offered = composition - activeForceIdle;
+        if (offered <= 0) break;
         if (batch > 0 && (!captureSourceCrew(player, crew) || crew.available == 0)) break;
         for (int index = 0; index < composition; ++index)
-            list[index] = authored[(cursor + index) % composition];
-        const int before = activeForceCrewed;
+            list[index] = index < offered ? authored[(cursor + index) % composition] : 0;
         activeForcePlacements = 0;
         original(aic, player);
         for (int index = 0; index < composition; ++index) list[index] = authored[index];
         restoreUnselectedCrew(player, crew);
-        if (activeForcePlacements == 0) break;
+        if (activeForcePlacements == 0 || activeForceIdle >= composition) break;
         cursor = (cursor + activeForcePlacements) % composition;
-        idle = activeForceCrewed == before ? idle + activeForcePlacements : 0;
-        if (idle >= composition) break;
     }
     activeForcePlayer = 0;
-    activeForceCrewed = 0;
+    activeForceIdle = 0;
     activeForcePlacements = 0;
 }
 

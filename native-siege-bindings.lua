@@ -196,6 +196,11 @@ function M.resolve(game)
   local tentWalkCall = context.call(placeTent + 0x138, 'native assault tent order') + 0x1d87
   context.verify(tentWalkCall - 6, 'native tent walk',
     '89 86 ? ? ? ? E8 ? ? ? ? 66 83 BD ? ? ? ? 1C 75 ? 66 C7 86 ? ? ? ? 09 00')
+  -- Its area test before that: area map at the unit's tile, path finder, area routine.
+  local tentAreaTest = tentWalkCall - 0x5b
+  context.verify(tentAreaTest, 'native tent area test',
+    '8B 86 ? ? ? ? 0F BF 04 45 ? ? ? ? 8B 4C 24 40 0F BF 96 ? ? ? ? '..
+    '6A 00 50 51 52 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 84')
   context.verify(placeTent + 0x10e, 'native pending siege wave write',
     '69 C0 2C 03 00 00 6A 00 89 90 ? ? ? ?')
   local tribeAttackWave = core.readInteger(placeTent + 0x108) - game.tribes
@@ -252,6 +257,7 @@ function M.resolve(game)
     siegePlacementFail = placementFail, siegeAnglePostPlace = postPlace,
     siegeAnglePlacedBuilding = placedBuilding, siegeAngleFailureReturn = placer + 0xfe,
     siegeTentCommands = tentCommands, siegeTentCrews = tentCrews, siegeTentWalkCall = tentWalkCall,
+    siegeTentAreaTest = tentAreaTest,
     siegeBuildingOwner = buildingOwner, siegeBuildingAdmission = admission,
     siegeResourceBypassAddress = resourceBypassAddress,
     siegeBuildingFailureExit = failureExit, siegeResourceCheck = resourceCheck,
