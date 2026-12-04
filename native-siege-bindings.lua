@@ -175,6 +175,10 @@ function M.resolve(game)
     '55 56 57 8B 6C 24 1C 8B FB 69 FF ? ? ? ?')
   assert(core.readInteger(placeTent + 16) == game.tribeStride,
     'AIC Tactics: incompatible native assault siege construction layout')
+  -- Both placers read the tent they just placed from the same native slot.
+  context.verify(placeTent + 0xff, 'native assault placed tent', '8B 0D ? ? ? ?')
+  assert(core.readInteger(placeTent + 0x101) == placedBuilding,
+    'AIC Tactics: incompatible native assault placed tent')
   context.verify(placeTent + 0x10e, 'native pending siege wave write',
     '69 C0 2C 03 00 00 6A 00 89 90 ? ? ? ?')
   local tribeAttackWave = core.readInteger(placeTent + 0x108) - game.tribes

@@ -102,6 +102,7 @@ struct NativeBindings {
     unsigned int tribeRallyCount;
     unsigned int keepWalkTest;     // canNavigateFromKeepToKeep (mode 0)
     unsigned int keepBreachTest;   // its climbing twin (mode 2)
+    unsigned int siegeAnglePlacedBuilding; // the tent both native siege placers just placed
 };
 extern NativeBindings nativeBindings;
 int nativeRandom(void*);

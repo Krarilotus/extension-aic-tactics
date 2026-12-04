@@ -31,6 +31,7 @@ int placeCalls;
 int popCalls;
 int addCalls;
 int crewMembers[4];
+int placedTent;
 int batchCalls;
 int nativeEngineCount;
 bool orphanMode;
@@ -56,9 +57,12 @@ int __fastcall originalPlace(void*, void*, int tribe, int command, unsigned int 
 {
     assert(tribe == 1 && command == 190 && distance == 60 && instruction == 15);
     ++placeCalls;
-    // A placed tent's instruction 15 sends each member into it (order 8).
-    for (int index = 0; placeResult && index < *reinterpret_cast<short*>(tribes + 0x334 + 0x5C); ++index)
+    // A placed tent (building 1) whose instruction 15 admits each member; all stand at its entrance.
+    placedTent = placeResult ? 1 : 0;
+    for (int index = 0; placeResult && index < *reinterpret_cast<short*>(tribes + 0x334 + 0x5C); ++index) {
         setShort(units, crewMembers[index] * 0x490 + 0x2C0, 8);
+        setShort(units, crewMembers[index] * 0x490 + 0x336, 1);
+    }
     return placeResult;
 }
 
@@ -150,6 +154,7 @@ int main()
     nativeBindings.siegeGetUnitForIndex = reinterpret_cast<unsigned int>(&indexedCrew);
     setInt(buildings, 8, 5);
     nativeBindings.siegePlaceTent = reinterpret_cast<unsigned int>(&originalPlace);
+    nativeBindings.siegeAnglePlacedBuilding = reinterpret_cast<unsigned int>(&placedTent);
     nativeBindings.popUnitFromTribe = reinterpret_cast<unsigned int>(&popCrew);
     nativeBindings.addUnitToTribe = reinterpret_cast<unsigned int>(&addCrew);
     setInt(players, 1 * 0x39F4 + 0x2300, 2);

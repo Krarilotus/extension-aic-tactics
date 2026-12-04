@@ -55,8 +55,9 @@ catapults join only while the game's own range code is unchanged.
 
 `LargerSiegeForces` is an optional boolean, OFF by default. When true, the AI
 repeats its authored main-assault `SiegeEngine1..8` mix while engineers, native
-tribe slots and safe construction sites remain available. A tent counts only
-when an engineer walks to it. A partly free native
+tribe slots and safe construction sites remain available. Every placed tent
+counts toward the cap; another batch runs only while engineers get into their
+tents. A partly free native
 tribe pool can still produce a partial batch. `SiegeForceMax` is an
 optional integer from 0 to 64, with module fallback 0. It limits equipment
 already active or under construction in the current wave plus new construction;
