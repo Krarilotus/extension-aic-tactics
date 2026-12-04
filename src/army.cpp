@@ -22,9 +22,23 @@ template<class T> T& at(unsigned int address) { return *reinterpret_cast<T*>(add
 int& field(int player, unsigned int address) { return at<int>(address + player * PlayerStride); }
 int reservePlayer;
 int excludedCounts[9][11];
-typedef void (__thiscall *PlayerAction)(void*, int);
 typedef int (__thiscall *TwoQuery)(void*, int, int);
 typedef void (__thiscall *TwoAction)(void*, int, int);
+
+// Calls the native recruitment update as its native caller does, with the
+// player in EDI: patches inside it read the caller's saved EDI.
+void recruit(void* aic, int player)
+{
+    const unsigned int update = nativeBindings.recruitUpdate;
+    __asm {
+        push edi
+        mov edi, player
+        push edi
+        mov ecx, aic
+        call update
+        pop edi
+    }
+}
 
 bool enabled(int player)
 {
@@ -333,7 +347,7 @@ void completeReserveCensus()
 void __fastcall recruitWithReserve(void* aic, void*, int player)
 {
     if (!enabled(player) || !reserves[player].deployed || reserves[player].returning || reservePlayer) {
-        reinterpret_cast<PlayerAction>(nativeBindings.recruitUpdate)(aic, player);
+        recruit(aic, player);
         return;
     }
     ReserveState& state = reserves[player];
@@ -360,7 +374,7 @@ void __fastcall recruitWithReserve(void* aic, void*, int player)
     field(player, (nativeBindings.players + 0x2BA4)) = 0;
     field(player, (nativeBindings.players + 0x3108)) = state.recruitCursor;
     reservePlayer = player;
-    reinterpret_cast<PlayerAction>(nativeBindings.recruitUpdate)(aic, player);
+    recruit(aic, player);
     reservePlayer = 0;
     state.recruitCursor = field(player, (nativeBindings.players + 0x3108));
     field(player, (nativeBindings.players + 0x3108)) = savedCursor;
