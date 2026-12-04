@@ -175,9 +175,11 @@ bool siegeConstruction(int command)
 }
 
 // A member the native tent order admitted: it targets the placed tent and
-// either the destination setter accepted the walk to the tent's entrance
-// (movement state 2) or it already stands within the native arrival distance
-// of one tile. Order 8 alone is written even when the setter refused the walk.
+// either already stands within the native arrival distance of one tile, or
+// the destination setter accepted its walk to the entrance during this order:
+// its final goal is the entrance, it walks (state 2) and its current route leg
+// starts where it stands. The setter writes the goal before it knows whether a
+// path exists, and order 8 is written either way.
 bool admittedToTent(int unit, int tent)
 {
     const unsigned int record = nativeBindings.unitRecords + unit * 0x490;
@@ -192,8 +194,10 @@ bool admittedToTent(int unit, int tent)
             != *reinterpret_cast<const unsigned int*>(building + 0xD8)) return false;
     if (x - entryX <= 1 && entryX - x <= 1 && y - entryY <= 1 && entryY - y <= 1) return true;
     return *reinterpret_cast<const short*>(record + 0xF6) == 2
-        && *reinterpret_cast<const short*>(record + 0xC8) == entryX
-        && *reinterpret_cast<const short*>(record + 0xCA) == entryY;
+        && *reinterpret_cast<const short*>(record + 0xEC) == entryX
+        && *reinterpret_cast<const short*>(record + 0xEE) == entryY
+        && *reinterpret_cast<const short*>(record + 0xCC) == x
+        && *reinterpret_cast<const short*>(record + 0xCE) == y;
 }
 
 } // namespace
