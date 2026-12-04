@@ -49,7 +49,9 @@ int tileIndex(int x, int y)
 
 int tileBuilding(int tile)
 {
-    return tile >= 0 && tile < TileCapacity ? at<unsigned short>(nativeBindings.siegeTileMap + BuildingLayer + tile * 2) : 0;
+    // A detachment restored from a save can ask while the feature that resolves the map is off.
+    return nativeBindings.siegeTileMap && tile >= 0 && tile < TileCapacity
+        ? at<unsigned short>(nativeBindings.siegeTileMap + BuildingLayer + tile * 2) : 0;
 }
 
 bool wallOf(int tile, int player, bool searching)
@@ -173,7 +175,7 @@ int returnDetachedGroup(void* aic, int player, int index, int budget)
                 reinterpret_cast<void*>(nativeBindings.tribes), unit, destination);
             if (++moved == budget) { finished = false; break; }
         }
-        if (finished) ++group.cursor;
+        if (finished && ++group.cursor == words) group.cursor = 0;
     }
     const int left = detachedGroupSize(player, index);
     if (left <= 0) std::memset(&group, 0, sizeof(group));
