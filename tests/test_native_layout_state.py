@@ -10,7 +10,6 @@ def test_extreme_high_unit_ids_and_saved_member_cursors_round_trip():
       memory[native.combatCensus+48+4]=9999
       memory[native.combatCensus+48+8]=123
       memory[native.reserves+196+16]=624
-      memory[native.raidStates+96+8]=624
       memory[native.defenseTypeCounts+(80+22)*4]=9000
       local bytes=state.capture()
       state.restore(bytes)
@@ -26,7 +25,7 @@ def test_extreme_high_unit_ids_and_saved_member_cursors_round_trip():
 def test_extreme_cursor_past_native_membership_is_rejected_before_writes():
     state().execute('''
       native.game.unitCapacity=10000;native.game.tribeMemberWords=625
-      for _,address in ipairs({native.reserves+196+16,native.raidStates+96+8}) do
+      for _,address in ipairs({native.reserves+196+16}) do
         memory[address]=625
         local before=writes
         assert(not pcall(state.restore,state.capture()) and writes==before)

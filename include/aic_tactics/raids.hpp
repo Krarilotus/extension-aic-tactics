@@ -33,6 +33,9 @@ struct RaidState {
     unsigned int nativeSlots;
     unsigned int retargetPending;
     RaidGroup groups[4];
+    // Raiders in those slots that the last native raid census counted, kept
+    // current as slots go native.
+    int nativeRaiders;
 };
 struct RaidGroupCensus { int combatants; int power; };
 extern RaidState raidStates[9];
@@ -46,8 +49,8 @@ void rejoinStrayRaiders(void* aic, int player);
 void resetRaidUnitCensus();
 void countRaidUnit(int unit, int power);
 // Counts a unit of the native unit census that the native raid census counts
-// and that belongs to a split raid group.
-void countDetachedRaider(int unit);
+// and that belongs to a split raid group or a raid slot raiding natively.
+void countRaidShare(int unit);
 void __cdecl resetRaidBuildingCensus();
 void __cdecl countRaidBuilding(int building);
 void __cdecl completeRaidBuildingCensus();

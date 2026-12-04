@@ -153,8 +153,9 @@ The native raid census keeps counting every raider. The native raid update
 decides with the raiders not in split groups; recruitment decides with the
 fresh raid troops, the same count that admits a wave. The game therefore
 recruits and gathers the next raid at home while split groups and native
-raids are out. The split groups' share comes from the native unit census and
-follows raiders that move in or out between censuses.
+raids are out. The shares of the split groups and of the slots raiding natively
+come from the native unit census and follow raiders that move in or out between
+censuses.
 
 A group raids until it is destroyed. A lost target is replaced at the group's
 next decision; a group stays where it is when its path checks fail. When every
@@ -202,16 +203,19 @@ simulation state. Preset weights and maximum group count still need measured fix
 
 ## Save, replay and performance gates
 
-Configuration ABI is 352 bytes per character. State format 17 includes native AIC
+Configuration ABI is 352 bytes per character. State format 18 includes native AIC
 configuration, census snapshots, incidents, commitments,
 reserve/raid identities and scheduler cursors. Map Extensions has every field
 checked before any module restores; a save that fails the check is refused.
 
-Formats 14 to 16 (AIC Tactics up to 0.0.28) are upgraded on load, one format at a
+Formats 14 to 17 (AIC Tactics up to 0.0.31) are upgraded on load, one format at a
 time: format 14 gains each ally record's relief size, format 15 each lord hunt's
 shelter tick and host (an attack that had turned back from a hiding castle checks
-the hiding again), and format 16 an empty patrol route for native slot 15 and the
-leader position in place of the best distance. The 64-character package
+the hiding again), format 16 an empty patrol route for native slot 15 and the
+leader position in place of the best distance, and format 17 (AIC Tactics 0.0.29
+to 0.0.31) each raid record's native raider count; its detached raider count and
+native raid slots start at 0, and the native unit census of the next game tick
+counts the detached raiders again. The 64-character package
 fingerprint after the header of earlier saves is dropped. The reader takes the
 identity's size from the format, not from the current settings.
 

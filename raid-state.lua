@@ -1,11 +1,11 @@
 local M = {}
 
 function M.new(native)
-  assert(native.raidStateSize == 96, 'AIC Tactics: incompatible raid state ABI')
+  assert(native.raidStateSize == 100, 'AIC Tactics: incompatible raid state ABI')
   -- Census snapshots influence the next decision. Rebuilding them on load would
   -- change that decision if units or buildings moved after the saved census.
   local blocks = {
-    {native.raidStates, 9 * 24}, {native.raidGroupCensus, 9 * 4 * 2},
+    {native.raidStates, 9 * 25}, {native.raidGroupCensus, 9 * 4 * 2},
     {native.raidUnitPower, 9 * 1024}, {native.raidStaticDefenses, 9 * 1024},
     {native.raidBuildingCensusTick, 1}, {native.raidBuildingCensusValid, 1},
   }
@@ -17,13 +17,14 @@ function M.new(native)
       assert(value >= 0 and value <= maximum, 'AIC Tactics: invalid saved raid state')
     end
     for player = 0, 8 do
-      local start = player * 24 + 1
+      local start = player * 25 + 1
       range(values[start], 3)
-      -- The detached raider count and the native raid slots. Earlier saves
-      -- held a slot cursor (at most 9) and a member word cursor here.
+      -- The detached raider count, the six native raid slot bits and, after
+      -- the groups, the native raider count.
       range(values[start + 1], native.game.unitCapacity)
-      range(values[start + 2], native.game.tribeMemberWords - 1)
+      range(values[start + 2], 63)
       range(values[start + 3], 15)
+      range(values[start + 24], native.game.unitCapacity)
       for group = 0, 3 do
         local offset = start + 4 + group * 5
         range(values[offset], 1249)
@@ -33,7 +34,7 @@ function M.new(native)
         range(values[offset + 4], 7)
       end
     end
-    local offset = 9 * 24 + 1
+    local offset = 9 * 25 + 1
     local total = 0
     for group = 0, 9 * 4 - 1 do
       range(values[offset + group * 2], native.game.unitCapacity)
@@ -59,7 +60,7 @@ function M.new(native)
     holdsGroups = function(values)
       for player = 1, 8 do
         for group = 0, 3 do
-          if values[player * 24 + 5 + group * 5] ~= 0 then return true end
+          if values[player * 25 + 5 + group * 5] ~= 0 then return true end
         end
       end
       return false
