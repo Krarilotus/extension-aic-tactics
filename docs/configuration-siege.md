@@ -19,7 +19,9 @@ An engineer it could not send keeps that tent's crew group; the tent is its
 target only when the game set that target before turning down the walk, and
 Improved Siege Engines' retry can then send it again. An assault batch takes
 no more engines than free native tribe slots; when it can take every free
-attack engineer, one slot stays free to rebuild their group.
+attack engineer, one slot stays free to rebuild their group. Before each
+assault batch, idle attack engineers in another group, such as a crew group
+kept from an earlier wave or a save, rejoin their group.
 `false` retains
 native placement. If absent, the
 AI inherits the module's **Protect units at siege sites** switch

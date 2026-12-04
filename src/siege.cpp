@@ -200,6 +200,32 @@ void restoreUnselectedCrew(int player, const int* units, int count)
     }
 }
 
+// The game rebuilds the attack engineer tribe from untribed attack engineers
+// only (0x4D4040) and frees idle engineers of other roles only (0x4CC5A0).
+// Attack engineers idle by that function's states (0x69, 2, 1) in another
+// tribe, which a save can hold without its slot, leave it for the attack
+// engineer tribe.
+void reclaimIdleAttackEngineers(int player)
+{
+    const int source = attackEngineerGroup(player);
+    int count = 0;
+    for (int unit = 1; unit < static_cast<int>(nativeBindings.unitCapacity) && count < maximumUnits; ++unit) {
+        const unsigned int record = unitAddress(unit);
+        const int tribe = *reinterpret_cast<const short*>(record + 0x2D8);
+        const short state = *reinterpret_cast<const short*>(record + 0x2C0);
+        if (tribe <= 0 || tribe == source || (state != 0x69 && state != 2 && state != 1)
+            || *reinterpret_cast<const short*>(record + 0x8C) != 2
+            || *reinterpret_cast<const short*>(record + 0x8E) != 30
+            || *reinterpret_cast<const short*>(record + 0x96) != player
+            || *reinterpret_cast<const short*>(record + 0x42A) != 10
+            || *reinterpret_cast<const short*>(record + 0x2A0) != 0) continue;
+        reinterpret_cast<RemoveUnit>(nativeBindings.removeUnitFromTribe)(
+            reinterpret_cast<void*>(nativeBindings.tribes), unit, tribe);
+        sourceUnits[count++] = unit;
+    }
+    restoreUnselectedCrew(player, sourceUnits, count);
+}
+
 // The crews the batch's pre-pass pops for the leading entries of a list: it
 // adds each engine's crew while the total fits the attack engineer tribe's
 // size (0x4CEFD0). An engine outside the table keeps the crew before it. The
@@ -473,10 +499,12 @@ int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tr
 // slots. Larger Siege Forces repeats it with the list starting where the last
 // batch stopped: the list rolls over until the free attack engineers cannot
 // crew the next engine, or a whole round of the list gets no full crew into a
-// tent. A batch then gets no more entries than the rest of that round.
+// tent. A batch then gets no more entries than the rest of that round. Idle
+// attack engineers held outside the attack engineer tribe rejoin it first.
 void __fastcall buildLargerSiegeForce(void* aic, void*, int player)
 {
     const int character = siegeCharacter(player);
+    if (character && !activeForcePlayer) reclaimIdleAttackEngineers(player);
     const int composition = character && siegePlacementPolicyEnabled(player)
         ? siegeCompositionSize(character) : 0;
     if (!composition) {
