@@ -5,7 +5,8 @@ sites, tries another point in the game's search, and prevents construction on
 friendly units. A rejected harassment tent keeps the game's grid mark so the
 next search can try another site, and waits before retrying. If final assault
 placement fails, it restores the old reservation and
-returns the selected assault engineers to their attack group. `false` retains
+returns the selected assault engineers to their attack group. Engineers the
+game cannot send into a placed assault tent return there too. `false` retains
 native placement. If absent, the
 AI inherits the module's **Protect units at siege sites** switch
 (`safeSiegePlacement`, default OFF).
@@ -54,7 +55,8 @@ catapults join only while the game's own range code is unchanged.
 
 `LargerSiegeForces` is an optional boolean, OFF by default. When true, the AI
 repeats its authored main-assault `SiegeEngine1..8` mix while engineers, native
-tribe slots and safe construction sites remain available. A partly free native
+tribe slots and safe construction sites remain available. A tent counts only
+when an engineer walks to it. A partly free native
 tribe pool can still produce a partial batch. `SiegeForceMax` is an
 optional integer from 0 to 64, with module fallback 0. It limits equipment
 already active or under construction in the current wave plus new construction;

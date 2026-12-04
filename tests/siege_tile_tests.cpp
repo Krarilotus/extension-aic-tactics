@@ -56,6 +56,9 @@ int __fastcall originalPlace(void*, void*, int tribe, int command, unsigned int 
 {
     assert(tribe == 1 && command == 190 && distance == 60 && instruction == 15);
     ++placeCalls;
+    // A placed tent's instruction 15 sends each member into it (order 8).
+    for (int index = 0; placeResult && index < *reinterpret_cast<short*>(tribes + 0x334 + 0x5C); ++index)
+        setShort(units, crewMembers[index] * 0x490 + 0x2C0, 8);
     return placeResult;
 }
 

@@ -17,6 +17,7 @@ typedef int (__thiscall *TileCheck)(void*, int, int, int, int);
 typedef int (__thiscall *ResourceCheck)(void*, int, int, int);
 typedef int (__thiscall *PlaceTent)(void*, int, int, unsigned int, int);
 typedef int (__thiscall *PopUnit)(void*, int);
+typedef void (__thiscall *RemoveUnit)(void*, int, int);
 typedef int (__thiscall *AddUnit)(void*, unsigned int, int);
 typedef void (__thiscall *AssaultBatch)(void*, int);
 int activeForcePlayer;
@@ -199,51 +200,67 @@ int __cdecl siegePaymentEnabledForGoldOffset(int playerStrideOffset)
 }
 
 // The native assault constructor creates a new engineer tribe before finding
-// a site. Its caller ignores a failed placement, leaving those engineers in
-// a tribe with no order. Return them to the attack engineer tribe through the
-// native membership owner; the next attack can use them normally.
+// a site, then orders each member into the tent (order 8) only when it can
+// reach the entrance. Its caller ignores a failed placement and members left
+// without that order, which stay in a tribe with no order. Return them to the
+// attack engineer tribe through the native membership owner; the next tent or
+// attack can use them. A larger force counts only tents an engineer walks to.
 int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tribe,
     int command, unsigned int distance, int instruction)
 {
-    int result = 0;
-    if (tribe > 0 && tribe < 1250) {
-        const unsigned int group = nativeBindings.tribes + tribe * nativeBindings.tribeStride;
-        const int player = *reinterpret_cast<const int*>(group + 0x2C);
-        if (!activeForcePlayer || player != activeForcePlayer
-            || activeForceCount < activeForceMaximum) {
-            result = reinterpret_cast<PlaceTent>(nativeBindings.siegePlaceTent)(
-                troopValue, tribe, command, distance, instruction);
-            if (result && player == activeForcePlayer) ++activeForceCount;
-        }
-    } else {
-        result = reinterpret_cast<PlaceTent>(nativeBindings.siegePlaceTent)(
+    if (tribe <= 0 || tribe >= 1250)
+        return reinterpret_cast<PlaceTent>(nativeBindings.siegePlaceTent)(
             troopValue, tribe, command, distance, instruction);
-    }
-    if (result || tribe <= 0 || tribe >= 1250) return result;
     const unsigned int group = nativeBindings.tribes + tribe * nativeBindings.tribeStride;
     const int player = *reinterpret_cast<const int*>(group + 0x2C);
+    int result = 0;
+    if (!activeForcePlayer || player != activeForcePlayer
+        || activeForceCount < activeForceMaximum)
+        result = reinterpret_cast<PlaceTent>(nativeBindings.siegePlaceTent)(
+            troopValue, tribe, command, distance, instruction);
     if (player < 1 || player > 8) return result;
     const int offset = player * 0x39F4;
     if (player != activeForcePlayer && !siegePlacementPolicyEnabled(player)
         && !siegePaymentEnabledForGoldOffset(offset)) return result;
-    if (*reinterpret_cast<const short*>(group + 0x40) != 2) return result;
-    const int size = *reinterpret_cast<const short*>(group + 0x5C);
-    if (size <= 0 || size > 16) return result;
+    int size = *reinterpret_cast<const short*>(group + 0x5C);
+    if (*reinterpret_cast<const short*>(group + 0x40) != 2 || size <= 0 || size > 16) size = 0;
+    int units[16];
     typedef int (__thiscall *IndexedUnit)(void*, int, int);
     for (int index = 0; index < size; ++index) {
-        const int unit = reinterpret_cast<IndexedUnit>(nativeBindings.siegeGetUnitForIndex)(
+        units[index] = reinterpret_cast<IndexedUnit>(nativeBindings.siegeGetUnitForIndex)(
             reinterpret_cast<void*>(nativeBindings.tribes), tribe, index);
-        if (unit <= 0 || unit >= static_cast<int>(nativeBindings.unitCapacity)) return result;
-        const unsigned int record = nativeBindings.unitRecords + unit * 0x490;
+        if (units[index] <= 0 || units[index] >= static_cast<int>(nativeBindings.unitCapacity)) {
+            size = 0;
+            break;
+        }
+        const unsigned int record = nativeBindings.unitRecords + units[index] * 0x490;
         if (*reinterpret_cast<const short*>(record + 0x8E) != 30
             || *reinterpret_cast<const short*>(record + 0x96) != player
-            || *reinterpret_cast<const short*>(record + 0x42A) != 10) return result;
+            || *reinterpret_cast<const short*>(record + 0x42A) != 10) {
+            size = 0;
+            break;
+        }
     }
+    int stranded = size;
+    if (result) {
+        stranded = 0;
+        for (int index = 0; index < size; ++index)
+            if (*reinterpret_cast<const short*>(nativeBindings.unitRecords
+                    + units[index] * 0x490 + 0x2C0) != 8)
+                units[stranded++] = units[index];
+        if (player == activeForcePlayer && (size == 0 || stranded < size)) ++activeForceCount;
+    }
+    if (stranded == 0) return result;
     const int source = ensureAttackEngineerGroup(player, tribe);
     if (!source) return result;
-    for (int index = 0; index < size; ++index) {
-        const int unit = reinterpret_cast<PopUnit>(nativeBindings.popUnitFromTribe)(
-            reinterpret_cast<void*>(nativeBindings.tribes), tribe);
+    for (int index = 0; index < stranded; ++index) {
+        int unit = units[index];
+        if (result)
+            reinterpret_cast<RemoveUnit>(nativeBindings.removeUnitFromTribe)(
+                reinterpret_cast<void*>(nativeBindings.tribes), unit, tribe);
+        else
+            unit = reinterpret_cast<PopUnit>(nativeBindings.popUnitFromTribe)(
+                reinterpret_cast<void*>(nativeBindings.tribes), tribe);
         if (unit <= 0 || unit >= static_cast<int>(nativeBindings.unitCapacity)) break;
         reinterpret_cast<AddUnit>(nativeBindings.addUnitToTribe)(
             reinterpret_cast<void*>(nativeBindings.tribes), unit, source);
