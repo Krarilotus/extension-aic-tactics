@@ -32,6 +32,7 @@ def state():
         siegeScreenExtraGroups=192400,siegeScreenExtraGroupsFallback=192320,
         patrolRoutes=210000,patrolRouteSize=40,
         allySettings=220000,allyFallback=221000,allyStates=221100,allyStateSize=264,
+        nativeBindings=230000,allyBindings=231000,
         game={gameTick=0x1FE7DA8,initialDefenseTicks=0x4D34B1,aicRecords=0x23FC8E8+676,unitCapacity=2500,buildingCapacity=2000,tribeMemberWords=157,players=0x115BDF8,tribes=0x1667F78,tribeStride=0x334,
           resolved={Layout=true}},
         defenseCensusTick=23000,defenseCensusValid=23004, legacyTargetPolicy=23008,
@@ -316,6 +317,21 @@ def test_invalid_late_state_rejected_before_any_write():
       assert(not pcall(state.callbacks.deserialize,state.callbacks,reader) and writes==0)
       native.unavailableFeatures.Combat=nil
       native.activateCombat=activate
+      -- An unowned format-19 save with every feature off restores without the
+      -- combat hooks; the raid census is normalized through the published Layout.
+      memory[native.reserves+196+20]=0
+      memory[native.raidStates+96+8]=1
+      local unowned=state.capture()
+      reader.get=function()return unowned end
+      combatActivations,exposed=0,{}
+      state.callbacks:validate(reader)
+      state.callbacks:deserialize(reader)
+      local published,normalized=false
+      for index=0,127 do
+        if memory[native.nativeBindings+index*4]==native.game.players then published=true end
+      end
+      for _,call in ipairs(exposed) do if call[1]==native.normalizeRaidCount then normalized=call[2] end end
+      assert(combatActivations==0 and published and normalized==0)
     ''')
 
 

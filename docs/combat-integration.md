@@ -147,12 +147,13 @@ All split groups together hold at most the native raid maximum. Up to
 target first, then new groups while free group records last and the troops
 left give each new group at least `RaidMinGroupSize`. The maximum is divided
 among them, the remainder going to the first. A new group below
-`RaidMinGroupSize` (or the raid maximum, if smaller) gives its troops back to
-the raid slots; troops that no slot can take stay with it. Troops without a
-place stay in their slot as the next wave. New groups wait for the next native
-census before they select their first targets. A slot that was raiding
-natively when the policy took over finishes its order and joins at its next
-idle check.
+`RaidMinGroupSize` (or the raid maximum, if smaller) is not formed. A group
+without a target below that size returns its troops to the raid slots. Troops
+without a place stay in their slot as the next wave. New groups wait for the
+next native census before they select their first targets. A slot that was
+raiding natively when the policy took over is taken over at its next release
+check once its activity check is clear, even while its troops still fight; a
+held slot finishes its fight at the gathering point.
 
 At the end of each native unit census, the raiders in split groups are taken
 out of the native raid census, which then counts the raiders at home. The
@@ -218,8 +219,8 @@ the hiding again), format 16 an empty patrol route for native slot 15 and the
 leader position in place of the best distance, and format 17 (AIC Tactics 0.0.29
 to 0.0.31) clears two former cursor words in each raid record. Their native raid
 census counted every raider: at load, one pass over the units rebuilds it and the
-split groups' share for each AI with a raid policy or split groups. Format 18 was
-never released and is refused. The 64-character package
+split groups' share for each AI with a raid policy or split groups. Format 18 is
+refused; this holds only if no released build wrote it, which is still being checked. The 64-character package
 fingerprint after the header of earlier saves is dropped. The reader takes the
 identity's size from the format, not from the current settings.
 

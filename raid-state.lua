@@ -84,6 +84,9 @@ function M.new(native)
           offset = offset + 1
         end
       end
+      -- The normalizer reads the native records through the published Layout,
+      -- also when no feature has installed its hooks.
+      require('native-bindings').publish(native)
       normalize(upgraded and 1 or 0)
     end,
     initialize = function()

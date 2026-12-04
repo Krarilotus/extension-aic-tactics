@@ -472,8 +472,8 @@ Admission& admission(void* aic, int player, const RaidConfiguration& config)
     for (int index = 0; index < 4; ++index) {
         members[index] = size(state.groups[index].tribe, player);
         plan.survivor[index] = members[index] > 0;
-        plan.live[index] = state.groups[index].building != 0 && validBuilding(player, config,
-            state.groups[index].building, state.groups[index].buildingUID);
+        plan.live[index] = plan.survivor[index] && state.groups[index].building != 0
+            && validBuilding(player, config, state.groups[index].building, state.groups[index].buildingUID);
         if (!plan.survivor[index]) ++empty;
     }
     for (int pass = 0; pass < 2; ++pass) for (int index = 0; index < 4; ++index) {
@@ -624,71 +624,89 @@ void retire(void* aic, int player, RaidGroup& group)
 
 // Moves the raiders of the released raid slots into the chosen split groups
 // within the native raid maximum: first the fighters of every released slot,
-// then the other raiders. A group that cannot be created leaves the plan and
-// the raider tries the remaining groups; after the fighters, new groups
-// without one leave the plan. A new group below RaidMinGroupSize gives its
-// raiders back to the raid slots. Raiders without a destination stay in their
-// slot as the next wave. A reinforced group with a live target receives its
-// order again; a new group takes its first target after the next census.
-void fillGroups(void* aic, int player, const RaidConfiguration& config)
+// then the other raiders. A new group is created only when the released
+// raiders left after filling the chosen survivors give every new group a
+// fighter and RaidMinGroupSize. A group that cannot be created leaves the plan
+// and the raider tries the remaining groups; after the fighters, new groups
+// without one leave the plan. Raiders without a destination stay in their slot
+// as the next wave. A reinforced group with a live target receives its order
+// again; a new group takes its first target after the next census.
+void fillGroups(int player, const RaidConfiguration& config)
 {
     RaidState& state = raidStates[player];
     Admission& plan = admissions[player];
-    bool changed[4] = {false,false,false,false}, formed[4] = {false,false,false,false};
-    for (int pass = 0; pass < 2 && plan.budget > 0; ++pass) {
+    // The raiders that can move, fighters first, in slot and unit order; at
+    // most 1024 of each.
+    int raiders[2][1024], counts[2] = {0, 0};
+    for (int slot = 0; slot < 6; ++slot) {
+        const ReserveGroup source = raidSlot(player, slot);
+        if (!(releasedSlots[player] & (1U << slot)) || !validGroup(source, player)) continue;
+        for (int word = 0; word < static_cast<int>(nativeBindings.tribeMemberWords); ++word) {
+            const unsigned int bits = at<unsigned short>(Tribes + source.id * nativeBindings.tribeStride + 0x60 + word * 2);
+            for (int bit = 0; bit < 16 && bits; ++bit) {
+                const int id = word * 16 + bit;
+                if (!(bits & (1U << bit)) || id <= 0 || id >= static_cast<int>(nativeBindings.unitCapacity)) continue;
+                const unsigned int unit = Units + id * 0x490;
+                if (at<short>(unit + 0x96) != player || at<short>(unit + 0x42A) != 2
+                    || at<short>(unit + 0x2D8) != source.id || at<unsigned int>(unit + 0x2E4) != source.uid
+                    || at<short>(unit + 0x8C) != 2 || at<short>(unit + 0x2A0) != 0
+                    || at<int>(unit + 0x3C8) <= 0) continue;
+                const int list = combatant(at<short>(unit + 0x8E)) ? 0 : 1;
+                if (counts[list] < 1024) raiders[list][counts[list]++] = id;
+            }
+        }
+    }
+    const int required = requiredSize(config, plan.maximum);
+    const int supply = counts[0] + counts[1] < plan.budget ? counts[0] + counts[1] : plan.budget;
+    for (;;) {
+        divide(plan);
+        int need = 0, fresh = 0, last = -1;
+        for (int k = 0; k < plan.orders; ++k) {
+            const int index = plan.order[k];
+            if (!(plan.chosen & (1U << index))) continue;
+            const int count = size(state.groups[index].tribe, player);
+            if (!plan.survivor[index]) { ++fresh; last = index; }
+            else if (plan.capacity[index] > count) need += plan.capacity[index] - count;
+        }
+        if (!fresh || (counts[0] - need >= fresh && supply - need >= fresh * required)) break;
+        plan.chosen &= ~(1U << last);
+    }
+    bool changed[4] = {false,false,false,false};
+    for (int pass = 0; pass < 2; ++pass) {
         if (pass == 1) {
             for (int index = 0; index < 4; ++index)
                 if (size(state.groups[index].tribe, player) <= 0) plan.chosen &= ~(1U << index);
             divide(plan);
         }
-        for (int slot = 0; slot < 6 && plan.budget > 0; ++slot) {
-            const ReserveGroup source = raidSlot(player, slot);
-            if (!(releasedSlots[player] & (1U << slot)) || !validGroup(source, player)) continue;
-            for (int word = 0; word < static_cast<int>(nativeBindings.tribeMemberWords) && plan.budget > 0; ++word) {
-                const unsigned int bits = at<unsigned short>(Tribes + source.id * nativeBindings.tribeStride + 0x60 + word * 2);
-                for (int bit = 0; bit < 16 && plan.budget > 0; ++bit) {
-                    const int id = word * 16 + bit;
-                    if (!(bits & (1U << bit)) || id <= 0 || id >= static_cast<int>(nativeBindings.unitCapacity)) continue;
-                    const unsigned int unit = Units + id * 0x490;
-                    if (at<short>(unit + 0x96) != player || at<short>(unit + 0x42A) != 2
-                        || at<short>(unit + 0x2D8) != source.id || at<unsigned int>(unit + 0x2E4) != source.uid
-                        || at<short>(unit + 0x8C) != 2 || at<short>(unit + 0x2A0) != 0
-                        || at<int>(unit + 0x3C8) <= 0) continue;
-                    const bool fighter = combatant(at<short>(unit + 0x8E));
-                    if (pass == 0 && !fighter) continue;
-                    for (int index = destination(player, plan, fighter); index >= 0; index = destination(player, plan, fighter)) {
-                        RaidGroup& target = state.groups[index];
-                        if (!validGroup(target.tribe, player)) {
-                            typedef int (__thiscall *Create)(void*, int);
-                            const int tribe = reinterpret_cast<Create>(nativeBindings.createTribe)(reinterpret_cast<void*>(Tribes), player);
-                            if (tribe <= 0 || tribe >= TribeCapacity) {
-                                plan.chosen &= ~(1U << index);
-                                divide(plan);
-                                continue;
-                            }
-                            std::memset(&target, 0, sizeof(target));
-                            target.tribe.id = tribe;
-                            target.tribe.uid = at<unsigned int>(Tribes + tribe * nativeBindings.tribeStride + 0x34);
-                            std::memset(&raidGroupCensus[player][index], 0, sizeof(RaidGroupCensus));
-                            plan.live[index] = false;
-                            formed[index] = true;
-                        }
-                        reinterpret_cast<TwoAction>(nativeBindings.removeUnitFromTribe)(reinterpret_cast<void*>(Tribes), id, source.id);
-                        reinterpret_cast<TwoAction>(nativeBindings.addUnitToTribe)(reinterpret_cast<void*>(Tribes), id, target.tribe.id);
-                        --plan.budget;
-                        changed[index] = true;
-                        break;
+        for (int n = 0; n < counts[pass] && plan.budget > 0; ++n) {
+            const int id = raiders[pass][n];
+            const int source = at<short>(Units + id * 0x490 + 0x2D8);
+            for (int index = destination(player, plan, pass == 0); index >= 0; index = destination(player, plan, pass == 0)) {
+                RaidGroup& target = state.groups[index];
+                if (!validGroup(target.tribe, player)) {
+                    typedef int (__thiscall *Create)(void*, int);
+                    const int tribe = reinterpret_cast<Create>(nativeBindings.createTribe)(reinterpret_cast<void*>(Tribes), player);
+                    if (tribe <= 0 || tribe >= TribeCapacity) {
+                        plan.chosen &= ~(1U << index);
+                        divide(plan);
+                        continue;
                     }
+                    std::memset(&target, 0, sizeof(target));
+                    target.tribe.id = tribe;
+                    target.tribe.uid = at<unsigned int>(Tribes + tribe * nativeBindings.tribeStride + 0x34);
+                    std::memset(&raidGroupCensus[player][index], 0, sizeof(RaidGroupCensus));
+                    plan.live[index] = false;
                 }
+                reinterpret_cast<TwoAction>(nativeBindings.removeUnitFromTribe)(reinterpret_cast<void*>(Tribes), id, source);
+                reinterpret_cast<TwoAction>(nativeBindings.addUnitToTribe)(reinterpret_cast<void*>(Tribes), id, target.tribe.id);
+                --plan.budget;
+                changed[index] = true;
+                break;
             }
         }
     }
-    const int required = requiredSize(config, plan.maximum);
-    for (int index = 0; index < 4; ++index) {
-        RaidGroup& group = state.groups[index];
-        if (formed[index] && size(group.tribe, player) < required) returnMembers(aic, player, group.tribe, required);
-        else if (changed[index] && plan.live[index]) attack(group);
-    }
+    for (int index = 0; index < 4; ++index)
+        if (changed[index] && plan.live[index]) attack(state.groups[index]);
 }
 
 // Registers every player's split raid groups for the next unit pass as
@@ -835,11 +853,12 @@ void __cdecl normalizeRaidCount(int legacy)
     }
     for (int player = 1; player <= 8; ++player) {
         RaidState& state = raidStates[player];
-        int& census = field(player, (nativeBindings.players + 0x30EC));
         if (state.basis && !configuration(player)) {
-            census += state.share;
+            if (state.share) field(player, (nativeBindings.players + 0x30EC)) += state.share;
             state.basis = 0;
-        } else if (!state.basis && configuration(player) && state.share <= census) {
+        } else if (!state.basis && configuration(player)) {
+            int& census = field(player, (nativeBindings.players + 0x30EC));
+            if (state.share > census) continue;
             census -= state.share;
             state.basis = 1;
         }
@@ -927,7 +946,7 @@ void updateSplitRaids(void* aic, int player)
             std::memset(&state.groups[index], 0, sizeof(RaidGroup));
             std::memset(&raidGroupCensus[player][index], 0, sizeof(RaidGroupCensus));
         }
-        if (releasedSlots[player]) fillGroups(aic, player, *config);
+        if (releasedSlots[player]) fillGroups(player, *config);
     }
     releasedSlots[player] = 0;
     admissions[player].planned = false;
@@ -941,6 +960,12 @@ void updateSplitRaids(void* aic, int player)
     RaidGroup& group = state.groups[index];
     if (size(group.tribe, player) <= 0) return;
     if (!group.building) {
+        // A group below RaidMinGroupSize takes no target; its raiders rejoin
+        // the raid slots on its turns, at most 16 each.
+        if (size(group.tribe, player) < requiredSize(*config, raidMaximum(aic, player))) {
+            returnGroup(aic, player, group);
+            return;
+        }
         // A new group takes its first target after the census has counted its
         // combatants.
         if (raidGroupCensus[player][index].combatants == 0) return;

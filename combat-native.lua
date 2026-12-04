@@ -125,8 +125,9 @@ function M.attach(native)
         jmp gathering
       ]], {admit=native.admitRaidSlot, resume=(site+5), gathering=game.raidGathering})
     end
-    jump(game.raidOrderCheck, admission(game.raidOrderCheck), 5)
-    jump(game.raidMoveCheck, admission(game.raidMoveCheck), 5)
+    local order, moving = admission(game.raidOrderCheck), admission(game.raidMoveCheck)
+    jump(game.raidOrderCheck, order, 5)
+    jump(game.raidMoveCheck, moving, 5)
     jump(game.raidStrength, strength, 6)
     raidsInstalled = true
     -- The raid policies act once every raid hook is in place.
