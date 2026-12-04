@@ -37,7 +37,7 @@ function M.recordActive(candidate)
     or candidate.ActualSiegeResourcePayment ~= nil
     or candidate.CoordinatedSiegeHarassment ~= nil
     or candidate.SiegeHarassMinEngines ~= nil
-    or candidate.LargerSiegeForces ~= nil or candidate.SiegeForceMax ~= nil
+    or candidate.LargerSiegeForces ~= nil
 end
 
 function M.active(candidate)
@@ -67,7 +67,6 @@ function M.prepare(previous, spec, readNative, resetting, check)
   authored.CoordinatedSiegeHarassment = siegeAuthored.CoordinatedSiegeHarassment
   authored.SiegeHarassMinEngines = siegeAuthored.SiegeHarassMinEngines
   authored.LargerSiegeForces = siegeAuthored.LargerSiegeForces
-  authored.SiegeForceMax = siegeAuthored.SiegeForceMax
   if spec.ProvocationRules ~= nil and not resetting then
     -- Unused rules may still carry their defaults, the same as omitting them.
     local used = targetAuthored.AttackActivation == 'AfterProvocation'
@@ -95,7 +94,6 @@ function M.copy(candidate)
   result.CoordinatedSiegeHarassment = candidate.CoordinatedSiegeHarassment
   result.SiegeHarassMinEngines = candidate.SiegeHarassMinEngines
   result.LargerSiegeForces = candidate.LargerSiegeForces
-  result.SiegeForceMax = candidate.SiegeForceMax
   for field, value in pairs(attacks.copy(candidate)) do result[field] = value end
   for field, value in pairs(lordHunt.copy(candidate)) do result[field] = value end
   for field, value in pairs(allies.copy(candidate)) do result[field] = value end

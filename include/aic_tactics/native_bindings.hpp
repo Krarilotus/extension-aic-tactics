@@ -84,7 +84,6 @@ struct NativeBindings {
     unsigned int siegePlaceTent;
     unsigned int popUnitFromTribe;
     unsigned int siegeAssaultBatch;
-    unsigned int siegeUnitCount;
     unsigned int siegeGetUnitForIndex;
     unsigned int siegeFireRange;
     unsigned int attackPatrolDispatch;

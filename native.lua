@@ -83,14 +83,10 @@ function M.new(game)
     core.writeCode(site, {core.callTo(native.buildLargerSiegeForce)})
     largerSiegeInstalled = true
   end
-  function native.configureLargerSiegeForce(fallback, maximum)
+  function native.configureLargerSiegeForce(fallback)
     assert(type(fallback) == 'boolean',
       'AIC Tactics: largerSiegeForces must be boolean')
-    assert(type(maximum) == 'number' and maximum == math.floor(maximum)
-        and maximum >= 0 and maximum <= 64,
-      'AIC Tactics: siegeForceMax must be 0 to 64')
     core.writeInteger(native.largeSiegeFallback, native.enableOptional('LargerSiegeForce', fallback) and 1 or 0)
-    core.writeInteger(native.siegeForceMaximumFallback, maximum)
   end
   function native.preflightSafePlacement()
     native.preflightAssaultCrewRecovery()

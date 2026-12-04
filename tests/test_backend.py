@@ -18,7 +18,7 @@ def backend():
         siegePaymentPolicy=22000,siegePaymentFallback=22080,
         siegeHarassPolicy=22100,siegeHarassMinimum=22200,
         siegeHarassFallback=22300,
-        largeSiegePolicy=22400,siegeForceMaximum=22500,
+        largeSiegePolicy=22400,
         largeSiegeFallback=22600,
         patrolOrders=22700,patrolFormation=22800,patrolSpacing=22900,
         patrolOrdersFallback=23000,patrolFormationFallback=23004,patrolSpacingFallback=23008,
@@ -146,24 +146,17 @@ def test_siege_harassment_preserves_absent_off_and_zero_per_ai():
     ''')
 
 
-def test_larger_siege_force_preserves_absent_off_and_zero_per_ai():
+def test_larger_siege_force_preserves_absent_and_off_per_ai():
     backend().execute('''
       prepare(4,{}).commit()
       assert(memory[native.largeSiegePolicy+16]==0)
-      assert(memory[native.siegeForceMaximum+16]==0)
-      prepare(4,{LargerSiegeForces=false,SiegeForceMax=0}).commit()
-      prepare(5,{LargerSiegeForces=true,SiegeForceMax=10}).commit()
+      prepare(4,{LargerSiegeForces=false}).commit()
+      prepare(5,{LargerSiegeForces=true}).commit()
       assert(memory[native.largeSiegePolicy+16]==2)
-      assert(memory[native.siegeForceMaximum+16]==1)
       assert(memory[native.largeSiegePolicy+20]==1)
-      assert(memory[native.siegeForceMaximum+20]==11)
       local op=prepare(4,{LargerSiegeForces=true})
       op.commit();op.rollback()
       assert(memory[native.largeSiegePolicy+16]==2)
-      assert(memory[native.siegeForceMaximum+16]==1)
-      for _,value in ipairs({-1,65,1.5,'10',false}) do
-        assert(not pcall(prepare,4,{SiegeForceMax=value}))
-      end
     ''')
 
 

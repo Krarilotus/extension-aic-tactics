@@ -393,7 +393,7 @@ required before promotion from a test candidate.
 
 The signed 0.0.14 Store-preview bundle also started a two-AI Extreme 1.41.1-E
 skirmish in an isolated UCP 3.0.7 install on GamerGrill. Wolf used
-`LargerSiegeForces=true, SiegeForceMax=10`; Saladin used explicit `false, 0`.
+`LargerSiegeForces=true`; Saladin used explicit `false`.
 The game saved `aic014.sav` and a fresh process loaded it without an extension
 error. A read-only, paused-game snapshot at tick 3365 found both distinct AI
 records, valid opposing teams and targets, and the 352-byte configuration ABI.

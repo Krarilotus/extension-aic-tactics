@@ -54,16 +54,13 @@ With Rebalancer's ranges applied, the catapult range is Rebalancer's. Otherwise
 catapults join only while the game's own range code is unchanged.
 
 `LargerSiegeForces` is an optional boolean, OFF by default. When true, the AI
-repeats its authored main-assault `SiegeEngine1..8` mix while engineers, native
-tribe slots and safe construction sites remain available. Every placed tent
-counts toward the cap; another batch runs only while engineers get into their
-tents. A partly free native
-tribe pool can still produce a partial batch. `SiegeForceMax` is an
-optional integer from 0 to 64, with module fallback 0. It limits equipment
-already active or under construction in the current wave plus new construction;
-0 lets the available engineers determine the force size. This policy is
-separate from harassment and resource payment. The existing `AttMaxEngineers`
-still limits available crews.
+goes through its authored main-assault `SiegeEngine1..8` list again and again
+until its free attack engineers cannot crew the next engine. Each round is the
+game's own batch, which gives every tent its full crew. Engineers already on
+their way into a tent do not count again. Another round runs only while
+engineers get into their tents, and while native tribe slots and construction
+sites remain. This policy is separate from harassment and resource payment.
+The existing `AttMaxEngineers` limits the attack engineers.
 
 ```json
 {
@@ -72,7 +69,6 @@ still limits available crews.
   "CoordinatedSiegeHarassment": true,
   "SiegeHarassMinEngines": 4,
   "LargerSiegeForces": true,
-  "SiegeForceMax": 10,
   "HarassingSiegeEnginesMax": 10
 }
 ```

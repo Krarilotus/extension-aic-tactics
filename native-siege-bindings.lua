@@ -193,13 +193,6 @@ function M.resolve(game)
     '8B 44 24 04 69 C0 ? ? ? ? 03 C8 57 33 FF 33 C0 66 83 79 40 02')
   assert(core.readInteger(getUnit + 6) == game.tribeStride,
     'AIC Tactics: incompatible native tribe membership layout')
-  local unitCount = context.find('native assault siege equipment count',
-    '53 56 8B 74 24 0C 33 C0 57 BA ? ? ? ? B3 03 8D 78 15 '..
-    '66 83 7A FE 00 74 ? 0F BF 4A 08 3B CE 75 ? 38 9A 70 03 00 00 '..
-    '75 ? 66 39 BA 9C 03 00 00 74 ? 0F B7 0A 66 83 F9 27 74 ? '..
-    '66 83 F9 28 74 ? 66 83 F9 3A 74 ?')
-  assert(core.readInteger(unitCount + 10) == game.unitRecords + 0x490 + 0x8e,
-    'AIC Tactics: incompatible native siege equipment census')
   local harassTargeting = context.find('native siege target acquisition',
     '83 EC 10 53 55 56 57 8B 7C 24 24 8B C7 69 C0 90 04 00 00 '..
     '0F BF AC 08 ? ? ? ? 8D 34 08')
@@ -249,7 +242,7 @@ function M.resolve(game)
     siegeGroupMove = groupMove, siegePlaceTent = placeTent,
     popUnitFromTribe = popUnit, siegeAssaultPlacementCall = assaultPlacementCall,
     siegeAssaultBatchCall = assaultCall, siegeAssaultBatch = assault,
-    tribeAttackWave = tribeAttackWave, siegeUnitCount = unitCount, siegeGetUnitForIndex = getUnit,
+    tribeAttackWave = tribeAttackWave, siegeGetUnitForIndex = getUnit,
     siegeHarassTargeting = harassTargeting,
     siegeRangeSelection = harassTargeting + 0x1f2,
     siegeCatapultSelector = core.readInteger(catapultCase + 1),

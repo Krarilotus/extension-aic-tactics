@@ -15,8 +15,8 @@ def state():
         siegeHarassFallback=190400,siegeHarassMinimumFallback=190404,
         siegeHarassPolicy=190500,siegeHarassMinimum=190600,
         siegeHarassPlans=190700,siegeHarassPlanSize=36,
-        largeSiegeFallback=191100,siegeForceMaximumFallback=191104,
-        largeSiegePolicy=191200,siegeForceMaximum=191300,
+        largeSiegeFallback=191100,
+        largeSiegePolicy=191200,
         patrolOrders=191400,patrolFormation=191500,patrolSpacing=191600,
         patrolOrdersFallback=191700,patrolFormationFallback=191704,patrolSpacingFallback=191708,
         detachedGroups=200000,detachedGroupSize=48,
@@ -117,11 +117,7 @@ def test_larger_force_policy_is_part_of_saved_identity():
       memory[native.largeSiegePolicy+4*4]=2
       assert(state.identity()~=original)
       memory[native.largeSiegePolicy+4*4]=0
-      memory[native.siegeForceMaximum+4*4]=1
-      assert(state.identity()~=original)
-      memory[native.siegeForceMaximum+4*4]=0
-      memory[native.siegeForceMaximumFallback]=10
-      assert(state.identity()~=original)
+      assert(state.identity()==original)
     ''')
 
 

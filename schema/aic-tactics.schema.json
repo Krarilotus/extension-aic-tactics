@@ -305,12 +305,6 @@
       "type": "boolean",
       "description": "Repeat the existing assault equipment mix while unassigned attack engineers and native capacity remain; module default OFF."
     },
-    "SiegeForceMax": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 64,
-      "description": "Optional cap on active and pending assault equipment. 0 lets available engineers determine size; module default 0."
-    },
     "AICTactics_PatrolOrders": {
       "enum": [
         "Native",

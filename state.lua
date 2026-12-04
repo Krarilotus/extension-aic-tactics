@@ -16,6 +16,8 @@ local huntFallbacks = {'lordHuntRetargetFallback', 'lordHuntSiegeFallback', 'lor
 local configurationBytes, aicBytes, censusWords, harassWords = 16 * 352, 16 * 676, 9 * 80, 9 * 9
 -- The saved identity: the header, 10 words for all AIs, 5 words for each of
 -- the AIs 1 to 16, and the configuration and AIC records of the AIs 1 to 16.
+-- The word after largeSiegeFallback and the AI words after largeSiegePolicy
+-- stay zero.
 local identityBytes = #header + 10 * 4 + 5 * 16 * 4 + configurationBytes + aicBytes
 -- Per-AI ally settings: one word per setting and character.
 local allyBytes = #require('config.allies').settings * 4
@@ -111,8 +113,7 @@ function M.new(native, legacyInterval, version)
       if core.readInteger(native.siegePaymentPolicy + ai * 4) ~= 0 then return true end
       if core.readInteger(native.siegeHarassPolicy + ai * 4) ~= 0
           or core.readInteger(native.siegeHarassMinimum + ai * 4) ~= 0 then return true end
-      if core.readInteger(native.largeSiegePolicy + ai * 4) ~= 0
-          or core.readInteger(native.siegeForceMaximum + ai * 4) ~= 0 then return true end
+      if core.readInteger(native.largeSiegePolicy + ai * 4) ~= 0 then return true end
       local address = native.configuration + ai * 352
       if core.readInteger(address) ~= 0 or core.readInteger(address + 288) ~= 0
           or core.readInteger(address + 292) ~= 0 or core.readInteger(address + 296) ~= 0
@@ -139,10 +140,8 @@ function M.new(native, legacyInterval, version)
       .. word(core.readInteger(native.siegeHarassMinimumFallback))
       .. core.readString(native.siegeHarassPolicy + 4, 16 * 4)
       .. core.readString(native.siegeHarassMinimum + 4, 16 * 4)
-      .. word(core.readInteger(native.largeSiegeFallback))
-      .. word(core.readInteger(native.siegeForceMaximumFallback))
-      .. core.readString(native.largeSiegePolicy + 4, 16 * 4)
-      .. core.readString(native.siegeForceMaximum + 4, 16 * 4)
+      .. word(core.readInteger(native.largeSiegeFallback)) .. word(0)
+      .. core.readString(native.largeSiegePolicy + 4, 16 * 4) .. string.rep('\0', 16 * 4)
       .. core.readString(native.configuration + 352, configurationBytes)
       .. core.readString(native.game.aicRecords, aicBytes)
   end
