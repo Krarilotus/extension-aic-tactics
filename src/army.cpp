@@ -122,6 +122,8 @@ bool destinationRoom(void* aic, int player, int role)
     if (configured > count) return false;
     // The native selector allocates the first missing slot's group and waits
     // for a group pending deletion; a slot outside the group records is no room.
+    // The free records are counted only when no live group has room.
+    if (groupRangeAvailable(player, slots[first], configured, 0, configured > 1)) return true;
     TribeAvailability available;
     const int freeGroups = queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28),
         1250, nativeBindings.tribeStride, player, available) ? available.freeSlots : 0;
