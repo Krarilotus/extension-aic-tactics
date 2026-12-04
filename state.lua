@@ -323,12 +323,26 @@ function M.new(native, legacyInterval, version)
   -- The single-type attack roles with their AIC unit type fields: AttUnit2,
   -- AttUnitPatrol, AttUnitBackup, AttUnitEngage and AttUnitSiegeDef.
   local roleTypes = {{13, 0x248}, {16, 0x25C}, {17, 0x268}, {18, 0x274}, {19, 0x27C}}
+  -- The native bindings of the migration, resolved and published once; false
+  -- when they are unavailable.
+  local reassign
+  local function migration()
+    if reassign == nil then
+      local ok, failure = pcall(function()
+        local bindings = require('native-bindings')
+        bindings.requireBindings(native.game, {'AICLayout', 'Layout', 'Army', 'Groups'})
+        bindings.publish(native)
+      end)
+      reassign = ok and core.exposeCode(native.reassignRole, 4, 0)
+      if not ok then log(ERROR, 'AIC Tactics: attack roles of the loaded save are not migrated: ' .. tostring(failure)) end
+    end
+    return reassign
+  end
   -- Units keep the attack role that the AIC of their save gave their type.
   -- Where the current AIC moved that type to another of these roles, its
   -- members join that role once at load.
   local function reassignRoles(saved)
-    if not native.game.aicRecords then return end
-    local reassign
+    if not native.game.aicRecords and not migration() then return end
     for ai = 1, 16 do
       local current = native.game.aicRecords + (ai - 1) * 676
       for _, from in ipairs(roleTypes) do
@@ -336,7 +350,7 @@ function M.new(native, legacyInterval, version)
         if unitType > 0 and unitType < 80 and core.readInteger(current + from[2]) ~= unitType then
           for _, to in ipairs(roleTypes) do
             if core.readInteger(current + to[2]) == unitType then
-              reassign = reassign or core.exposeCode(native.reassignRole, 4, 0)
+              if not migration() then return end
               reassign(ai + 1, from[1], to[1], unitType)
             end
           end

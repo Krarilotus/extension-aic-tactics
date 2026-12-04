@@ -25,9 +25,10 @@ int __cdecl isReserveUnit(int unit);
 void resetReserveCensus();
 void __cdecl restoreReserves();
 // After a save is restored whose AIC gave role `from` the unit type that the
-// current AIC gives role `to`: the validated members of that type in the
-// native groups of `from` join `to` through the native attack assignment,
-// while the native limit and groups of `to` have room.
+// current AIC gives role `to`: the live members of that type in the native
+// groups of `from` join the group of `to` that the native selector picks,
+// while the native limit and groups of `to` have room; then they take role
+// `to` in the native role counters.
 void __cdecl reassignRole(int character, int from, int to, int type);
 void countReserveUnit(int unit);
 void completeReserveCensus();

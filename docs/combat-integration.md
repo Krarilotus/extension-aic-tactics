@@ -231,8 +231,9 @@ and join the native raid groups, at most 16 per update. Both also return while
 type to one of the single-type attack roles (`AttUnit2`, `AttUnitPatrol`,
 `AttUnitBackup`, `AttUnitEngage`, `AttUnitSiegeDef`) and the current AIC gives
 it to another, the live members of that type in the old role's native groups
-join the new role through the native attack assignment at load, while the new
-role's limit and groups have room. An attack target
+move at load into the new role's group that the native group selector picks,
+while the new role's limit and groups have room. Without the native bindings
+for this move the save still loads, with an ERROR in the log. An attack target
 commitment with the target policy now off ends at the next native launch. While
 AIC Tactics owns troops or a commitment, a save requires it, and loading the save
 installs the combat hooks, also with every feature off.

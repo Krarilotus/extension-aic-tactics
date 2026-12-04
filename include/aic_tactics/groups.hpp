@@ -9,6 +9,8 @@ const int TribeCapacity = 1250;
 const int TileCapacity = 80400;
 unsigned int tribeAddress(int tribe);
 unsigned int unitAddress(int unit);
+// A living unit of the player that belongs to the given tribe.
+bool liveMember(int player, int unit, int tribe);
 // A native building record: buildings + 0x14 + id * 0x32C. Life 2 = standing.
 unsigned int buildingAddress(int building);
 const unsigned int BuildingLife = 0xD0, BuildingType = 0xD2, BuildingOwner = 0xD6;
