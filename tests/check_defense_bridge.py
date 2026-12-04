@@ -149,7 +149,7 @@ local bindings=require('native-bindings')
 preparedGame=bindings.resolve()
 bindings.requireBindings(preparedGame, {'AICLayout', 'Grace', 'Layout', 'Interval', 'Target'})
 package.loaded['aicTactics.dll']={configurationSize=352,configuration=0x3050000,
-  nativeBindings=0x3051000,nativeBindingsSize=380,allyBindings=0x3052000,allyBindingsSize=56,
+  nativeBindings=0x3051000,nativeBindingsSize=384,allyBindings=0x3052000,allyBindingsSize=56,
   resetDefenseCensus=0x3070000,countDefenseUnit=0x3070020}
 native=require('native').new(preparedGame)
 native.preflightCombat();native.preflightRaids()
@@ -376,7 +376,7 @@ if a.combat:
         'preserveRandomWaveRequirement','isReserveUnit','observedUnitDamage','observedEntityDamage',
         'observedFireDamage','updateOffensiveArmy','selectOpponent','updateOffensiveRaids',
         'returnFromAttack','recruitWithReserve','reserveRecruitType','resetRaidBuildingCensus',
-        'countRaidBuilding','completeRaidBuildingCensus']
+        'countRaidBuilding','completeRaidBuildingCensus','raidGateCensus','admitRaidSlot']
     native=g.native
     functions={name:0x3070100+i*32 for i,name in enumerate(names)}
     for name,address in functions.items(): native[name]=address
@@ -392,6 +392,14 @@ if a.combat:
     original_combat={site:bytes(uc.mem_read(site,length)) for site,length,_,_ in sites}
     native.activateCombat(); native.activateRaids(); native.activateCombat(); native.activateRaids()
     wrapped_combat={site:bytes(uc.mem_read(site,length)) for site,length,_,_ in sites}
+    # Raid activation installs both activity checks and the role check stub.
+    for site in (native.game.raidOrderCheck,native.game.raidMoveCheck):
+        assert uc.mem_read(site,1)[0]==0xE8 and site+5+get(site+1)==functions['admitRaidSlot'],hex(site)
+    role=native.game.raidRoleCheck
+    assert uc.mem_read(role,1)[0]==0xE9 and uc.mem_read(role+5,1)[0]==0x90,hex(role)
+    stub=role+5+get(role+1)
+    assert any(uc.mem_read(stub+i,1)[0]==0xE8 and stub+i+5+get(stub+i+1)==functions['raidGateCensus']
+        for i in range(32)),'raid role check stub'
     returns={'commitOpponent':1,'preserveRandomWaveRequirement':0,'isReserveUnit':0}
     combat_calls=[]
     inverse={address:name for name,address in functions.items()}

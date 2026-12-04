@@ -163,6 +163,7 @@ void __cdecl countCombatUnit(int unit)
     if (unit <= 0 || unit >= static_cast<int>(nativeBindings.unitCapacity)) return;
     countReserveUnit(unit);
     countSiegeHarassUnit(unit);
+    countDetachedRaider(unit);
     const unsigned int address = Units + unit * 0x490;
     if (at<short>(address + 0x8C) != 2 || at<short>(address + 0x2A0) != 0
         || at<int>(address + 0x3C8) <= 0) return;
@@ -495,7 +496,7 @@ void __fastcall updateOffensiveRaids(void* aic, void*, int player)
     updateSiegeHarassment(aic, player);
     rejoinStrayRaiders(aic, player);
     {
-        RaidGateCensus census(player);
+        RaidGateCensus census(player, false);
         reinterpret_cast<PlayerAction>(nativeBindings.updateRaids)(aic, player);
     }
     updateSplitRaids(aic, player);

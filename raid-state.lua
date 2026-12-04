@@ -19,7 +19,9 @@ function M.new(native)
     for player = 0, 8 do
       local start = player * 24 + 1
       range(values[start], 3)
-      range(values[start + 1], 9)
+      -- The detached raider count and the native raid slots. Earlier saves
+      -- held a slot cursor (at most 9) and a member word cursor here.
+      range(values[start + 1], native.game.unitCapacity)
       range(values[start + 2], native.game.tribeMemberWords - 1)
       range(values[start + 3], 15)
       for group = 0, 3 do

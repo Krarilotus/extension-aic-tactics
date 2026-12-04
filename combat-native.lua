@@ -117,7 +117,7 @@ function M.attach(native)
       jmp resume
     ]], {census=native.raidGateCensus, resume=(game.raidRoleCheck+6)})
     call(game.raidOrderCheck, native.admitRaidSlot)
-    call(game.raidMoveCheck, native.divertRaidMove)
+    call(game.raidMoveCheck, native.admitRaidSlot)
     jump(game.raidRoleCheck, roleCheck, 6)
     raidsInstalled = true
   end
