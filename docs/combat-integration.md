@@ -146,12 +146,14 @@ raid maximum, the raid troops at home (the census without the split groups)
 reach two thirds of it, and the idle slots at their release check can form at
 least one new group: up to `RaidGroupCount` groups together with the groups
 still out, while free group records last, each with a combatant and
-`RaidMinGroupSize` troops (or the raid maximum, if smaller).
+`RaidMinGroupSize` troops (or the raid maximum, if smaller), all together within
+the raid maximum minus the troops of the groups out.
 Otherwise the slots keep gathering at home. A released slot gets no native
 target, order, move or countdown; its troops form the new groups, the
 combatants of every released slot first, then the other troops, the smallest
-group first. Troops without a group stay in their slot at home. New groups
-wait for the next native census before they select their first targets.
+group first, up to that limit. Troops without a group stay in their slot at
+home. New groups wait for the next native census before they select their first
+targets.
 Groups that are out are never refilled. A slot that was raiding natively when
 the policy took over is taken over at its next release check once its activity
 check is clear, even while its troops still fight; a held slot finishes its

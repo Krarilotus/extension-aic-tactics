@@ -49,6 +49,7 @@ struct Admission {
     bool planned;
     int groups;   // new groups the wave may form; 0 holds it at home
     int required; // raiders each new group needs
+    int budget;   // raiders the new groups may take: the maximum minus those out
 };
 Admission admissions[9];
 
@@ -430,7 +431,8 @@ bool fighterLed(const ReserveGroup& source)
 // census is at the maximum, the raiders at home reach two thirds of it and the
 // idle raid slots that reach the release check can form at least one new
 // group: up to RaidGroupCount groups together with the groups still out, while
-// free group records last, each with a fighter and RaidMinGroupSize raiders.
+// free group records last, each with a fighter and RaidMinGroupSize raiders,
+// all together within the maximum minus the raiders out.
 Admission& admission(void* aic, int player, const RaidConfiguration& config)
 {
     Admission& plan = admissions[player];
@@ -446,6 +448,7 @@ Admission& admission(void* aic, int player, const RaidConfiguration& config)
         if (count > 0) { ++out; members += count; }
     }
     plan.required = requiredSize(config, maximum);
+    plan.budget = maximum - members;
     if ((census - members) * 3 < maximum * 2) return plan;
     // The moving slots (181, 182) reach the release check only at the interval.
     const bool interval = field(player, (nativeBindings.players + 0x2B78)) == 0;
@@ -458,6 +461,7 @@ Admission& admission(void* aic, int player, const RaidConfiguration& config)
         idle += size(source, player);
         fighter = fighter || fighterLed(source);
     }
+    if (idle > plan.budget) idle = plan.budget;
     int groups = fighter ? config.groups - out : 0;
     if (groups > idle / plan.required) groups = idle / plan.required;
     if (groups > 0) {
@@ -566,10 +570,11 @@ void retire(void* aic, int player, RaidGroup& group)
 
 // Moves the raiders of the released raid slots into new split groups: first
 // the fighters of every released slot, then the other raiders, the smallest
-// group first. As many groups form as the plan allows and the released raiders
-// give a fighter and RaidMinGroupSize each. A group that cannot be created
-// leaves and the raider tries the others. Raiders without a group stay in
-// their slot at home. A new group takes its first target after the next census.
+// group first, at most the plan's budget. As many groups form as the plan
+// allows and those raiders give a fighter and RaidMinGroupSize each. A group
+// that cannot be created leaves and the raider tries the others. Raiders
+// without a group stay in their slot at home. A new group takes its first
+// target after the next census.
 void fillGroups(int player)
 {
     RaidState& state = raidStates[player];
@@ -595,12 +600,13 @@ void fillGroups(int player)
             }
         }
     }
+    int left = counts[0] + counts[1] < plan.budget ? counts[0] + counts[1] : plan.budget;
     int groups = plan.groups < counts[0] ? plan.groups : counts[0];
-    if (groups > (counts[0] + counts[1]) / plan.required) groups = (counts[0] + counts[1]) / plan.required;
+    if (groups > left / plan.required) groups = left / plan.required;
     unsigned int chosen = 0;
     for (int index = 0; index < 4 && groups > 0; ++index)
         if (size(state.groups[index].tribe, player) <= 0) { chosen |= 1U << index; --groups; }
-    for (int pass = 0; pass < 2; ++pass) for (int n = 0; n < counts[pass]; ++n) {
+    for (int pass = 0; pass < 2; ++pass) for (int n = 0; n < counts[pass] && left > 0; ++n) {
         const int id = raiders[pass][n];
         const int source = at<short>(Units + id * 0x490 + 0x2D8);
         for (int index = destination(player, chosen, pass == 0); index >= 0; index = destination(player, chosen, pass == 0)) {
@@ -619,6 +625,7 @@ void fillGroups(int player)
             }
             reinterpret_cast<TwoAction>(nativeBindings.removeUnitFromTribe)(reinterpret_cast<void*>(Tribes), id, source);
             reinterpret_cast<TwoAction>(nativeBindings.addUnitToTribe)(reinterpret_cast<void*>(Tribes), id, target.tribe.id);
+            --left;
             break;
         }
     }
