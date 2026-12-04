@@ -134,21 +134,23 @@ They never borrow defenders, assault troops or reserve troops. A group needs a
 combatant before utility units join it.
 
 The native raid update runs on every AI update and keeps its timer, countdown,
-slot checks, gathering and target bookkeeping. Where it gives a raid slot group
-its raid order (or, for the two moving slots, its raid move), that slot's troops
-move into the split groups instead. Only slots the native update releases are
-taken. The raid's full strength is the native raid maximum, divided into up to
-`RaidGroupCount` groups of at least `RaidMinGroupSize` and at least one. Raiding
-groups below that size take the released troops first; the rest go to the
-smallest group, and new groups form while free group records last. Without a
-group to join, the slot raids natively. New groups wait for the next native
-census and until the slots released in that update are empty before they select
-their first targets.
+slot checks, gathering and target bookkeeping. A wave is admitted when the raid
+troops at home, without slots still raiding natively, reach the native raid
+maximum. At the idle check before a raid slot group's target choice (or, for
+the two moving slots, before their raid move), that slot's troops move into
+the split groups instead; such a slot gets no native target, order or
+countdown. A slot that keeps pursuing its live native target stays native. The
+raid's full strength is the native raid maximum, divided into up to
+`RaidGroupCount` groups of at least `RaidMinGroupSize` and at least one, with
+the remainder going to the first planned groups. Surviving groups are topped up
+to that size, those with a live target first; new groups form while free group
+records last. Troops beyond that headroom stay in their slot as the next wave,
+and a wave without headroom raids natively. New groups wait for the next native
+census before they select their first targets.
 
-The native raid census counts only the raid troops in the raid slots, so the
+The native raid census keeps counting every raider. The native raid update and
+recruitment decide the next wave with the raiders not in split groups, so the
 game recruits and gathers the next raid at home while split groups are out.
-Once a released raid has left the raid slots, the native raid phase ends as when
-no raider is left.
 
 A group raids until it is destroyed. A lost target is replaced at the group's
 next decision; a group stays where it is when its path checks fail. When every

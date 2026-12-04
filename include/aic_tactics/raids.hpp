@@ -26,8 +26,8 @@ struct RaidGroup {
 };
 struct RaidState {
     int decisionGroup;
-    int stagingGroup;
-    int stagingWord;
+    // Not used; part of the saved record.
+    int unused[2];
     unsigned int retargetPending;
     RaidGroup groups[4];
 };
@@ -42,23 +42,38 @@ bool raidPoliciesEnabled();
 void rejoinStrayRaiders(void* aic, int player);
 void resetRaidUnitCensus();
 void countRaidUnit(int unit, int power);
-// The native raid census of an AI with a raid policy counts only the raiders
-// in its raid slots.
-void completeRaidUnitCensus();
 void __cdecl resetRaidBuildingCensus();
 void __cdecl countRaidBuilding(int building);
 void __cdecl completeRaidBuildingCensus();
-// The native raid order of a raid slot group. For an AI with a raid policy
-// whose raiders have a split group to join, the slot is released to the split
-// groups instead; the native update keeps its target and countdown writes.
-void __fastcall orderRaidSlot(void* units, void*, int group, int order, int building, unsigned int uid, int queued);
+// While it lasts, the native raid census of an AI with a raid policy counts
+// only the raiders not detached into its split groups: the native raid update
+// and recruitment decide the next wave with it. Other readers see the native
+// census.
+class RaidGateCensus {
+public:
+    explicit RaidGateCensus(int player);
+    ~RaidGateCensus();
+private:
+    RaidGateCensus(const RaidGateCensus&);
+    RaidGateCensus& operator=(const RaidGateCensus&);
+    int owner;
+    int native;
+};
+// The same count for the native raid maximum check of the recruitment role
+// choice, by the player's offset in the player records.
+int __cdecl raidGateCensus(int playerOffset);
+// The native activity check before a raid slot's target choice and raid order.
+// For an AI with a raid policy, an idle slot that does not keep pursuing its
+// live native target is released to the split groups when its update admits a
+// wave; it then gets no native target, order or countdown.
+int __fastcall admitRaidSlot(void* aic, void*, int group, int slot, int engaged);
 // The native activity check before a moving raid slot's raid move. An idle
-// slot is released to the split groups as at the raid order and gets no move.
+// slot is released to the split groups as at the target choice and gets no move.
 int __fastcall divertRaidMove(void* aic, void*, int group, int slot, int engaged);
 // Hands back the split raid groups of an AI that now raids natively.
 void returnNativeRaidGroups(void* aic, int player);
-// After the native raid update: moves the troops of the released raid slots
-// into the split groups and runs one group's target decision.
+// After the native raid update: moves the admitted raiders of the released
+// raid slots into the split groups and runs one group's target decision.
 void updateSplitRaids(void* aic, int player);
 
 } // namespace SHC141

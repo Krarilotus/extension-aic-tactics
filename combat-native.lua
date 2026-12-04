@@ -32,9 +32,12 @@ function M.attach(native)
   function native.preflightRaids()
     if raidsInstalled then return end
     native.preflightBuildingCensus()
-    assert(context.call(game.raidOrderCall,'raid order')==game.relayRaidOrder
+    assert(context.call(game.raidOrderCheck,'raid order check')==game.raidActivity
         and context.call(game.raidMoveCheck,'raid move check')==game.raidActivity,
       'AIC Tactics: native raid phase was replaced')
+    context.verify(game.raidRoleCheck,'raid role check','39 86')
+    assert(core.readInteger(game.raidRoleCheck+2)==game.players+0x30EC,
+      'AIC Tactics: native raid role check was replaced')
   end
 
   local function jump(site, target, length)
@@ -98,8 +101,24 @@ function M.attach(native)
     if raidsInstalled then return end
     native.preflightRaids()
     native.activateBuildingCensus()
-    call(game.raidOrderCall, native.orderRaidSlot)
+    -- The role choice compares the raid census for the next wave with the
+    -- native raid maximum in eax; the flags come from that comparison.
+    local roleCheck = core.allocateAssembly([[
+      push eax
+      push ecx
+      push edx
+      push esi
+      call census
+      add esp, 4
+      pop edx
+      pop ecx
+      cmp eax, dword [esp]
+      pop eax
+      jmp resume
+    ]], {census=native.raidGateCensus, resume=(game.raidRoleCheck+6)})
+    call(game.raidOrderCheck, native.admitRaidSlot)
     call(game.raidMoveCheck, native.divertRaidMove)
+    jump(game.raidRoleCheck, roleCheck, 6)
     raidsInstalled = true
   end
 

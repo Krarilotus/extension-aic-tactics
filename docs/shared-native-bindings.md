@@ -130,12 +130,14 @@ Repeated operands must agree with the shared pools, player fields, tick, census
 indices and original owners. The combat-value switch table and all dispatch
 indices are validated. The raid phase belongs to raid targeting alone
 (`resolveRaidPhase`): in the raid update, the raid-countdown and raid-size
-branches, the raid order with its target and countdown writes, the slot table
-(slots 180–185) and the activity check before the raid move are verified in
-place. Both activity checks and the gathering check call one activity owner, the
-size branch calls the resolved raid maximum and the raid order calls the shared
-group order relay. The unit height fields are verified at the catapult update's
-height check. Ally goods uses only the building census. Buy/sell price arithmetic is shared, so the native caller
+branches, the activity check before the target choice, the raid order with its
+target and countdown writes, the slot table (slots 180–185) and the activity
+check before the raid move are verified in place. Both activity checks and the
+gathering check call one activity owner, the size branch calls the resolved raid
+maximum and the raid order calls the shared group order relay. The recruitment
+role choice's raid-size comparison is found by its own context and must call the
+same raid maximum and read the raid census. The unit height fields are verified
+at the catapult update's height check. Ally goods uses only the building census. Buy/sell price arithmetic is shared, so the native caller
 identifies the price function and its body is verified in place; the decoded
 price field is checked against the player layout on each game family.
 

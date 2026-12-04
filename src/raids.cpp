@@ -30,8 +30,17 @@ int groupIndex[1250];
 unsigned int groupUID[1250];
 typedef void (__thiscall *TwoAction)(void*, int, int);
 typedef int (__thiscall *TwoQuery)(void*, int, int);
-// Raid slots (bits 0 to 5) the native raid update released in this update.
+typedef int (__thiscall *Activity)(void*, int, int, int);
+// Raid slots (bits 0 to 5) released to the split groups in this raid update.
 unsigned int releasedSlots[9];
+// The admission of one raid update, planned at its first release request.
+struct Admission {
+    bool planned;
+    int headroom;      // raiders the planned groups can still take
+    int capacity[4];   // planned size per split group; 0 is no destination
+    int admitted[6];   // raiders admitted from each released slot
+};
+Admission admissions[9];
 
 const RaidConfiguration* configuration(int player)
 {
@@ -124,7 +133,6 @@ void returnHome(void* aic, int player, RaidGroup& group)
     group.buildingUID = 0;
     if (validGroup(group.tribe, player)) {
         reinterpret_cast<TwoAction>(nativeBindings.returnTribe)(aic, group.tribe.id, player);
-        at<short>(Tribes + group.tribe.id * nativeBindings.tribeStride + nativeBindings.tribeStance) = 1;
         at<short>(Tribes + group.tribe.id * nativeBindings.tribeStride + nativeBindings.tribeTargetBuilding) = 0;
         at<unsigned int>(Tribes + group.tribe.id * nativeBindings.tribeStride + nativeBindings.tribeTargetBuildingUID) = 0;
     }
@@ -391,123 +399,145 @@ bool chooseTarget(void* aic, int player, int index, const RaidConfiguration& con
     return true;
 }
 
-// The raid's full strength is the native raid maximum, divided into up to
-// RaidGroupCount groups of at least RaidMinGroupSize raiders and at least one.
-int plannedGroups(void* aic, int player, const RaidConfiguration& config, int& fullSize)
+// Whether the slot keeps pursuing its live native target, as the native raid
+// update decides it before a new target choice.
+bool nativeRaiding(void* aic, const ReserveGroup& group, int slot)
 {
+    const unsigned int tribe = Tribes + group.id * nativeBindings.tribeStride;
+    const int building = at<short>(tribe + nativeBindings.tribeTargetBuilding);
+    if (building <= 0 || building >= 2000) return false;
+    const unsigned int address = Buildings + 0x14 + building * 0x32C;
+    return at<unsigned int>(address + 0xD8) == at<unsigned int>(tribe + nativeBindings.tribeTargetBuildingUID)
+        && at<short>(address + 0x2BE) == 0
+        && reinterpret_cast<Activity>(nativeBindings.raidActivity)(aic, group.id, slot, 1) != 0;
+}
+
+// Plans the admission of one raid update. A wave is admitted when the raiders
+// at home, without the slots still raiding natively, reach the native raid
+// maximum; during the native raid update the census field counts the raiders
+// not detached into split groups. The raid's full strength is that maximum,
+// divided into up to RaidGroupCount groups of at least RaidMinGroupSize
+// raiders, with the remainder going to the first planned groups. Surviving
+// groups are planned first; new groups form while free group records last.
+Admission& admission(void* aic, int player, const RaidConfiguration& config)
+{
+    Admission& plan = admissions[player];
+    if (plan.planned) return plan;
+    std::memset(&plan, 0, sizeof(plan));
+    plan.planned = true;
     const int maximum = reinterpret_cast<TwoQuery>(nativeBindings.raidMaximum)(aic,
         field(player, (nativeBindings.players + 0x2300)) - 1, player);
+    int home = field(player, (nativeBindings.players + 0x30EC));
+    for (int slot = 0; slot < 6; ++slot) {
+        const ReserveGroup group = raidSlot(player, slot);
+        if (validGroup(group, player) && nativeRaiding(aic, group, slot)) home -= size(group, player);
+    }
+    if (maximum <= 0 || home < maximum) return plan;
     int groups = maximum / config.minimumSize;
     if (groups < 1) groups = 1;
     if (groups > config.groups) groups = config.groups;
-    fullSize = maximum / groups > 0 ? maximum / groups : 1;
-    return groups;
-}
-
-// Whether raiders of a released slot have a split group to join: a group with
-// members, or a free group record for a new one.
-bool splitPossible(int player)
-{
-    if (splitMembers(player) > 0) return true;
-    TribeAvailability available;
-    return queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28), TribeCapacity,
-        nativeBindings.tribeStride, player, available) && available.freeSlots > 0;
-}
-
-// Releases the raid slot holding `group` to the split groups.
-bool releaseSlot(int group)
-{
-    if (group <= 0 || group >= TribeCapacity) return false;
-    const int player = at<int>(Tribes + group * nativeBindings.tribeStride + 0x2C);
-    if (!configuration(player)) return false;
-    for (int slot = 0; slot < 6; ++slot) {
-        const ReserveGroup source = raidSlot(player, slot);
-        if (source.id != group || !validGroup(source, player)) continue;
-        if (!splitPossible(player)) return false;
-        releasedSlots[player] |= 1U << slot;
-        return true;
+    int planned = 0, free = -1;
+    for (int pass = 0; pass < 2; ++pass) {
+        for (int index = 0; index < 4 && planned < groups; ++index) {
+            const int members = size(raidStates[player].groups[index].tribe, player);
+            if ((pass == 0) != (members > 0)) continue;
+            if (pass == 1) {
+                if (free < 0) {
+                    TribeAvailability available;
+                    free = queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28), TribeCapacity,
+                        nativeBindings.tribeStride, player, available) ? available.freeSlots : 0;
+                }
+                if (free == 0) break;
+                --free;
+            }
+            plan.capacity[index] = maximum / groups + (planned < maximum % groups ? 1 : 0);
+            if (plan.capacity[index] > members) plan.headroom += plan.capacity[index] - members;
+            ++planned;
+        }
     }
-    return false;
+    return plan;
 }
 
-// Moves the raiders of the released raid slots into the split groups, at most
-// 16 per update within 64 membership words. Raiding groups below full size
-// take them first; the rest go to the smallest group, and new groups form
-// until the planned number of groups is reached while free group records
-// last. A group needs a combatant before other raiders join it. A reinforced
-// group with a live target receives its order again; one whose target was lost
-// keeps it for its target decision.
-void fillGroups(void* aic, int player, unsigned int released, const RaidConfiguration& config)
+// Releases the raid slot holding `group` to the split groups when its raid
+// update admits a wave and the planned groups have headroom left; the slot's
+// raiders are admitted up to that headroom. A slot that keeps pursuing its
+// live native target stays native.
+bool releaseSlot(void* aic, int group, int slot, bool targeted)
+{
+    if (group <= 0 || group >= TribeCapacity || slot < 0 || slot >= 6) return false;
+    const int player = at<int>(Tribes + group * nativeBindings.tribeStride + 0x2C);
+    const RaidConfiguration* config = configuration(player);
+    if (!config) return false;
+    const ReserveGroup source = raidSlot(player, slot);
+    if (source.id != group || !validGroup(source, player)) return false;
+    if (targeted && nativeRaiding(aic, source, slot)) return false;
+    Admission& plan = admission(aic, player, *config);
+    const int members = size(source, player);
+    const int admitted = members < plan.headroom ? members : plan.headroom;
+    if (admitted <= 0) return false;
+    plan.headroom -= admitted;
+    plan.admitted[slot] = admitted;
+    releasedSlots[player] |= 1U << slot;
+    return true;
+}
+
+// Moves the admitted raiders of the released slots into the split groups,
+// fighters first: a group needs a combatant before other raiders join it.
+// Groups whose target still stands take them first, then the smallest group,
+// each up to its planned size. Raiders without a destination stay in their
+// slot for the native raid update. A reinforced group with a live target
+// receives its order again; a new group takes its first target at its next
+// decision.
+void fillGroups(int player, const RaidConfiguration& config)
 {
     RaidState& state = raidStates[player];
-    int fullSize;
-    int newGroups = plannedGroups(aic, player, config, fullSize);
-    bool destinations[4];
-    for (int index = 0; index < 4; ++index) {
-        destinations[index] = size(state.groups[index].tribe, player) > 0;
-        if (destinations[index]) --newGroups;
-    }
-    if (newGroups > 0) {
-        TribeAvailability available;
-        const int free = queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28), TribeCapacity,
-            nativeBindings.tribeStride, player, available) ? available.freeSlots : 0;
-        if (newGroups > free) newGroups = free;
-    }
-    for (int index = 0; index < 4 && newGroups > 0; ++index)
-        if (!destinations[index]) { destinations[index] = true; --newGroups; }
-    bool changed[4] = {false,false,false,false};
-    int moved = 0;
-    for (int work = 0; work < 64 && moved < 16; ++work) {
-        if (state.stagingGroup < 0 || state.stagingGroup >= 6) state.stagingGroup = 0;
-        if (state.stagingWord < 0 || state.stagingWord >= static_cast<int>(nativeBindings.tribeMemberWords)) state.stagingWord = 0;
-        const int sourceIndex = state.stagingGroup;
-        const ReserveGroup source = raidSlot(player, sourceIndex);
-        if (!(released & (1U << sourceIndex)) || !validGroup(source, player) || size(source, player) <= 0) {
-            state.stagingGroup = (sourceIndex + 1) % 6; state.stagingWord = 0; continue;
-        }
-        unsigned int bits = at<unsigned short>(Tribes + source.id * nativeBindings.tribeStride + 0x60 + state.stagingWord * 2);
-        bool finished = true;
-        for (int bit = 0; bit < 16; ++bit) {
-            const int id = state.stagingWord * 16 + bit;
-            if (!(bits & (1U << bit)) || id <= 0 || id >= static_cast<int>(nativeBindings.unitCapacity)) continue;
-            const unsigned int unit = Units + id * 0x490;
-            if (at<short>(unit + 0x96) != player || at<short>(unit + 0x42A) != 2
-                || at<short>(unit + 0x2D8) != source.id || at<unsigned int>(unit + 0x2E4) != source.uid
-                || at<short>(unit + 0x8C) != 2 || at<short>(unit + 0x2A0) != 0
-                || at<int>(unit + 0x3C8) <= 0) continue;
-            const bool fighter = combatant(at<short>(unit + 0x8E));
-            int destination = -1, best = 0;
-            for (int group = 0; group < 4; ++group) {
-                if (!destinations[group]) continue;
-                const int count = size(state.groups[group].tribe, player);
-                if (!fighter && count == 0) continue;
-                const int rank = (state.groups[group].building && count < fullSize
-                    ? 0 : static_cast<int>(nativeBindings.unitCapacity)) + count;
-                if (destination < 0 || rank < best) { destination = group; best = rank; }
+    Admission& plan = admissions[player];
+    bool live[4], changed[4] = {false,false,false,false};
+    for (int index = 0; index < 4; ++index)
+        live[index] = state.groups[index].building != 0 && validBuilding(player, config,
+            state.groups[index].building, state.groups[index].buildingUID);
+    for (int pass = 0; pass < 2; ++pass) for (int slot = 0; slot < 6; ++slot) {
+        const ReserveGroup source = raidSlot(player, slot);
+        if (!(releasedSlots[player] & (1U << slot)) || !validGroup(source, player)) continue;
+        for (int word = 0; word < static_cast<int>(nativeBindings.tribeMemberWords) && plan.admitted[slot] > 0; ++word) {
+            const unsigned int bits = at<unsigned short>(Tribes + source.id * nativeBindings.tribeStride + 0x60 + word * 2);
+            for (int bit = 0; bit < 16 && plan.admitted[slot] > 0; ++bit) {
+                const int id = word * 16 + bit;
+                if (!(bits & (1U << bit)) || id <= 0 || id >= static_cast<int>(nativeBindings.unitCapacity)) continue;
+                const unsigned int unit = Units + id * 0x490;
+                if (at<short>(unit + 0x96) != player || at<short>(unit + 0x42A) != 2
+                    || at<short>(unit + 0x2D8) != source.id || at<unsigned int>(unit + 0x2E4) != source.uid
+                    || at<short>(unit + 0x8C) != 2 || at<short>(unit + 0x2A0) != 0
+                    || at<int>(unit + 0x3C8) <= 0) continue;
+                const bool fighter = combatant(at<short>(unit + 0x8E));
+                if (pass == 0 && !fighter) continue;
+                int destination = -1, best = 0;
+                for (int group = 0; group < 4; ++group) {
+                    const int count = size(state.groups[group].tribe, player);
+                    if (count >= plan.capacity[group] || (!fighter && count == 0)) continue;
+                    const int rank = (live[group] ? 0 : static_cast<int>(nativeBindings.unitCapacity)) + count;
+                    if (destination < 0 || rank < best) { destination = group; best = rank; }
+                }
+                if (destination < 0) continue;
+                RaidGroup& target = state.groups[destination];
+                if (!validGroup(target.tribe, player)) {
+                    typedef int (__thiscall *Create)(void*, int);
+                    const int tribe = reinterpret_cast<Create>(nativeBindings.createTribe)(reinterpret_cast<void*>(Tribes), player);
+                    if (tribe <= 0 || tribe >= TribeCapacity) { plan.capacity[destination] = 0; continue; }
+                    target.tribe.id = tribe;
+                    target.tribe.uid = at<unsigned int>(Tribes + tribe * nativeBindings.tribeStride + 0x34);
+                    target.building = 0; target.buildingUID = 0; target.pathCursor = 0;
+                    live[destination] = false;
+                }
+                reinterpret_cast<TwoAction>(nativeBindings.removeUnitFromTribe)(reinterpret_cast<void*>(Tribes), id, source.id);
+                reinterpret_cast<TwoAction>(nativeBindings.addUnitToTribe)(reinterpret_cast<void*>(Tribes), id, target.tribe.id);
+                --plan.admitted[slot];
+                changed[destination] = true;
             }
-            if (destination < 0) continue;
-            RaidGroup& target = state.groups[destination];
-            if (!validGroup(target.tribe, player)) {
-                typedef int (__thiscall *Create)(void*, int);
-                const int tribe = reinterpret_cast<Create>(nativeBindings.createTribe)(reinterpret_cast<void*>(Tribes), player);
-                if (tribe <= 0 || tribe >= TribeCapacity) { destinations[destination] = false; continue; }
-                target.tribe.id = tribe;
-                target.tribe.uid = at<unsigned int>(Tribes + tribe * nativeBindings.tribeStride + 0x34);
-                target.building = 0; target.buildingUID = 0; target.pathCursor = 0;
-            }
-            reinterpret_cast<TwoAction>(nativeBindings.removeUnitFromTribe)(reinterpret_cast<void*>(Tribes), id, source.id);
-            reinterpret_cast<TwoAction>(nativeBindings.addUnitToTribe)(reinterpret_cast<void*>(Tribes), id, target.tribe.id);
-            changed[destination] = true;
-            if (++moved >= 16) { finished = false; break; }
-        }
-        if (finished && ++state.stagingWord >= static_cast<int>(nativeBindings.tribeMemberWords)) {
-            state.stagingWord = 0; state.stagingGroup = (sourceIndex + 1) % 6;
         }
     }
-    for (int index = 0; index < 4; ++index) {
-        RaidGroup& group = state.groups[index];
-        if (changed[index] && group.building && validBuilding(player, config, group.building, group.buildingUID)) attack(group);
-    }
+    for (int index = 0; index < 4; ++index)
+        if (changed[index] && live[index]) attack(state.groups[index]);
 }
 
 // A raider joins its native raid slot through the native raid assignment, only
@@ -590,15 +620,14 @@ bool raidPoliciesEnabled()
 
 // The game clears a raid slot whose group it recycled, and recruitment can
 // leave a raider without a group; the raid census still counts both. While the
-// census exceeds the members of the raid groups it counts, raiders without a
+// census exceeds the members of the player's raid groups, raiders without a
 // live group rejoin their native raid slots. Their orders come from the native
 // raid dispatcher. The scan depends only on game state, so every machine of a
 // match or replay repairs in the same update.
 void rejoinStrayRaiders(void* aic, int player)
 {
     if (player < 1 || player > 8) return;
-    if (field(player, (nativeBindings.players + 0x30EC))
-        <= slotMembers(player) + (configuration(player) ? 0 : splitMembers(player))) return;
+    if (field(player, (nativeBindings.players + 0x30EC)) <= slotMembers(player) + splitMembers(player)) return;
     int freeGroups = -1;
     for (int id = 1; id < static_cast<int>(nativeBindings.unitCapacity); ++id) {
         const unsigned int unit = unitAddress(id);
@@ -658,14 +687,51 @@ void countRaidUnit(int unit, int power)
     if (power > 0) census.power = power > 0x7FFFFFFF - census.power ? 0x7FFFFFFF : census.power + power;
 }
 
-void completeRaidUnitCensus()
+namespace {
+// The native raid census without the raiders detached into the split groups
+// of an AI with a raid policy: their live role-2 members by group identity.
+int raidStaging(int player)
 {
-    if (!collecting) return;
-    for (int player = 1; player <= 8; ++player) if (configuration(player)) {
-        int& census = field(player, (nativeBindings.players + 0x30EC));
-        const int detached = splitMembers(player);
-        census = census > detached ? census - detached : 0;
+    const int census = field(player, (nativeBindings.players + 0x30EC));
+    if (!configuration(player)) return census;
+    // The native census counts the live role-2 units other than lords and type 30.
+    int detached = 0;
+    for (int index = 0; index < 4; ++index) {
+        const ReserveGroup& group = raidStates[player].groups[index].tribe;
+        if (!validGroup(group, player)) continue;
+        for (int word = 0; word < static_cast<int>(nativeBindings.tribeMemberWords); ++word) {
+            const unsigned int bits = at<unsigned short>(Tribes + group.id * nativeBindings.tribeStride + 0x60 + word * 2);
+            for (int bit = 0; bit < 16 && bits; ++bit) {
+                const int id = word * 16 + bit;
+                if (!(bits & (1U << bit)) || id <= 0 || id >= static_cast<int>(nativeBindings.unitCapacity)) continue;
+                const unsigned int unit = Units + id * 0x490;
+                const int type = at<short>(unit + 0x8E);
+                if (at<short>(unit + 0x2D8) == group.id && at<unsigned int>(unit + 0x2E4) == group.uid
+                    && at<short>(unit + 0x42A) == 2 && at<short>(unit + 0x8C) == 2 && at<short>(unit + 0x2A0) == 0
+                    && at<int>(unit + 0x3C8) > 0 && type != 30 && type != 55) ++detached;
+            }
+        }
     }
+    return census > detached ? census - detached : 0;
+}
+} // namespace
+
+int __cdecl raidGateCensus(int playerOffset)
+{
+    return raidStaging(playerOffset / PlayerStride);
+}
+
+RaidGateCensus::RaidGateCensus(int player) : owner(player), native(0)
+{
+    if (owner < 1 || owner > 8) return;
+    int& census = field(owner, (nativeBindings.players + 0x30EC));
+    native = census;
+    census = raidStaging(owner);
+}
+
+RaidGateCensus::~RaidGateCensus()
+{
+    if (owner >= 1 && owner <= 8) field(owner, (nativeBindings.players + 0x30EC)) = native;
 }
 
 void __cdecl resetRaidBuildingCensus()
@@ -711,18 +777,16 @@ void __cdecl completeRaidBuildingCensus()
     completeAllyBuildingCensus();
 }
 
-void __fastcall orderRaidSlot(void* units, void*, int group, int order, int building, unsigned int uid, int queued)
+int __fastcall admitRaidSlot(void* aic, void*, int group, int slot, int engaged)
 {
-    typedef void (__thiscall *Relay)(void*, int, int, int, unsigned int, int);
-    if (!releaseSlot(group))
-        reinterpret_cast<Relay>(nativeBindings.relayRaidOrder)(units, group, order, building, uid, queued);
+    const int busy = reinterpret_cast<Activity>(nativeBindings.raidActivity)(aic, group, slot, engaged);
+    return busy || !releaseSlot(aic, group, slot, true) ? busy : 1;
 }
 
 int __fastcall divertRaidMove(void* aic, void*, int group, int slot, int engaged)
 {
-    typedef int (__thiscall *Activity)(void*, int, int, int);
     const int busy = reinterpret_cast<Activity>(nativeBindings.raidActivity)(aic, group, slot, engaged);
-    return busy || !releaseSlot(group) ? busy : 1;
+    return busy || !releaseSlot(aic, group, slot, false) ? busy : 1;
 }
 
 void returnNativeRaidGroups(void* aic, int player)
@@ -735,8 +799,6 @@ void updateSplitRaids(void* aic, int player)
     const RaidConfiguration* config = configuration(player);
     if (!config) return;
     RaidState& state = raidStates[player];
-    const unsigned int released = releasedSlots[player];
-    releasedSlots[player] = 0;
     for (int index = 0; index < 4; ++index) {
         RaidGroup& group = state.groups[index];
         if (!validGroup(group.tribe, player)) {
@@ -744,15 +806,9 @@ void updateSplitRaids(void* aic, int player)
             std::memset(&raidGroupCensus[player][index], 0, sizeof(RaidGroupCensus));
         }
     }
-    int waiting = 0;
-    if (released) {
-        fillGroups(aic, player, released, *config);
-        for (int slot = 0; slot < 6; ++slot)
-            if (released & (1U << slot)) waiting += size(raidSlot(player, slot), player);
-        // Once the released raid has left the raid slots, the native raid
-        // phase ends as when no raider is left, and the next raid gathers.
-        if (slotMembers(player) == 0) field(player, (nativeBindings.players + 0x390C)) = 0;
-    }
+    if (releasedSlots[player]) fillGroups(player, *config);
+    releasedSlots[player] = 0;
+    admissions[player].planned = false;
     // The native raid update restarts its retarget counter at the interval.
     if (field(player, (nativeBindings.players + 0x2B78)) == 0) state.retargetPending = (1U << config->groups) - 1;
     if (state.decisionGroup < 0 || state.decisionGroup >= 4) state.decisionGroup = 0;
@@ -762,8 +818,8 @@ void updateSplitRaids(void* aic, int player)
     if (size(group.tribe, player) <= 0) return;
     if (!group.building) {
         // A new group takes its first target after the census has counted its
-        // combatants and once the slots released in this update are empty.
-        if (raidGroupCensus[player][index].combatants == 0 || waiting > 0) return;
+        // combatants.
+        if (raidGroupCensus[player][index].combatants == 0) return;
         if (chooseTarget(aic, player, index, *config, 2)) state.retargetPending &= ~(1U << index);
     } else if (!validBuilding(player, *config, group.building, group.buildingUID)
         || (config->policy != RandomNearbyRaid && (state.retargetPending & (1U << index)))) {

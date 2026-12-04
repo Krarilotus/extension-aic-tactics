@@ -189,7 +189,6 @@ void __cdecl countCombatUnit(int unit)
 void __cdecl completeCombatCensus()
 {
     completeReserveCensus();
-    completeRaidUnitCensus();
     configurationLocked = 1;
     combatCensusTick = at<unsigned int>(nativeBindings.gameTick);
     combatCensusValid = 1;
@@ -495,7 +494,10 @@ void __fastcall updateOffensiveRaids(void* aic, void*, int player)
     if (!offensiveActionsAllowed(player)) return;
     updateSiegeHarassment(aic, player);
     rejoinStrayRaiders(aic, player);
-    reinterpret_cast<PlayerAction>(nativeBindings.updateRaids)(aic, player);
+    {
+        RaidGateCensus census(player);
+        reinterpret_cast<PlayerAction>(nativeBindings.updateRaids)(aic, player);
+    }
     updateSplitRaids(aic, player);
 }
 

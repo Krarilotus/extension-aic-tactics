@@ -261,8 +261,10 @@ end
 
 -- The raid phase of the native raid update: a running raid countdown, or raid
 -- troops at the native raid maximum, leads each raid slot group (slots 180 to
--- 185) to the native activity check (+474) and its raid order (+637), and the
--- two moving slots to the activity check before their raid move (+713).
+-- 185) to the native activity check (+474) before its target choice and raid
+-- order (+637), and the two moving slots to the activity check before their
+-- raid move (+713). The recruitment role choice compares the raid troops with
+-- the native raid maximum before it recruits raiders.
 function M.resolveRaidPhase(game)
   local raid=game.updateRaids
   local function operand(offset,expected)
@@ -306,6 +308,10 @@ function M.resolveRaidPhase(game)
   for _,offset in ipairs({17,26}) do
     assert(core.readInteger(heights+offset)==game.unitRecords+0xBA,'AIC Tactics: incompatible native unit height')
   end
-  return {raidActivity=activity,raidOrderCall=raid+637,raidMoveCheck=raid+713}
+  local role=context.find('raid role check','8B 4C 24 1C 51 52 8B CF E8 ? ? ? ? 39 86 ? ? ? ? EB 17')
+  assert(context.call(role+8,'raid maximum')==game.raidMaximum
+      and core.readInteger(role+15)==game.players+0x30EC,
+    'AIC Tactics: inconsistent native raid role check')
+  return {raidActivity=activity,raidOrderCheck=raid+474,raidMoveCheck=raid+713,raidRoleCheck=role+13}
 end
 return M
