@@ -1,5 +1,6 @@
 #include "aic_tactics/runtime.hpp"
 #include "aic_tactics/groups.hpp"
+#include "aic_tactics/shc141_groups.hpp"
 
 namespace AicTactics {
 namespace SHC141 {
@@ -22,8 +23,10 @@ typedef void (__thiscall *RemoveUnit)(void*, int, int);
 typedef int (__thiscall *AddUnit)(void*, unsigned int, int);
 typedef void (__thiscall *AssaultBatch)(void*, int);
 typedef int (__thiscall *AreaRoute)(void*, int, int, int, int);
-typedef void (__thiscall *RefundBuilding)(void*, int, int, int);
+typedef int (__thiscall *ResourceGain)(void*, int, int, int);
 typedef void (__thiscall *DestroyBuilding)(void*, int);
+// The resources of the native building cost table: wood, stone, iron, pitch, gold.
+const int costResources[5] = {2, 4, 6, 7, 15};
 int activeForcePlayer;
 int activeForcePlacements;
 // Entries since the last tent that got its full crew.
@@ -69,12 +72,15 @@ int siegeCompositionSize(int character)
 
 int freePlayerTribes(int player)
 {
-    int count = 0;
-    for (int id = 1250 - player; id > 0; id -= 8) {
-        const unsigned int group = nativeBindings.tribes + id * nativeBindings.tribeStride;
-        if (*reinterpret_cast<const short*>(group + 0x40) == 0) ++count;
-    }
-    return count;
+    TribeAvailability available;
+    return queryTribeAvailability(reinterpret_cast<const unsigned char*>(nativeBindings.tribes + 0x28),
+        TribeCapacity, nativeBindings.tribeStride, player, available) ? available.freeSlots : 0;
+}
+
+// The player's stock of a resource, which the native debit and gain update.
+int stockOf(int player, int resource)
+{
+    return *reinterpret_cast<const int*>(nativeBindings.players + player * 0x39F4 + 0x4D0 + resource * 4);
 }
 
 // The player's attack engineer tribe (slot 18) when it is live, else 0.
@@ -303,20 +309,26 @@ bool admittedToTent(int unit, int tent)
 }
 
 // A placed tent none of whose crew the tent order assigned is deleted as the
-// player's delete command (29) does: the building's cost back in full while
-// its refund flag is clear, then destroyBuilding. Placement charged that cost
-// unless the charge's skip flag was set or the game mode was 1.
-bool cancelUnassignedTent(int player, const int* units, int size)
+// player's delete command (29) does: while the building's refund flag is
+// clear, the resources placement took from stock (before - now) go back
+// through the native gain; then destroyBuilding with the command's delete
+// flag set. Siege That (game mode 6) debits a separate account; its tents
+// stay.
+bool cancelUnassignedTent(int player, const int* units, int size, const int* before)
 {
     const int tent = *reinterpret_cast<const int*>(nativeBindings.siegeAnglePlacedBuilding);
     if (tent <= 0 || tent >= static_cast<int>(nativeBindings.buildingCapacity)) return false;
     for (int index = 0; index < size; ++index)
         if (assignedToTent(units[index], tent)) return false;
+    if (*reinterpret_cast<const int*>(nativeBindings.gameMode) == 6) return false;
     void* const buildings = reinterpret_cast<void*>(nativeBindings.buildings);
-    if (!*reinterpret_cast<const int*>(nativeBindings.buildingChargeSkip)
-        && *reinterpret_cast<const int*>(nativeBindings.gameMode) != 1
-        && *reinterpret_cast<const short*>(buildingAddress(tent) + 0x288) == 0)
-        reinterpret_cast<RefundBuilding>(nativeBindings.buildingRefund)(buildings, tent, player, 100);
+    const bool refund = *reinterpret_cast<const short*>(buildingAddress(tent) + 0x288) == 0;
+    for (int index = 0; refund && index < 5; ++index) {
+        const int taken = before[index] - stockOf(player, costResources[index]);
+        if (taken > 0)
+            reinterpret_cast<ResourceGain>(nativeBindings.resourceGain)(buildings, player, costResources[index], taken);
+    }
+    *reinterpret_cast<int*>(nativeBindings.deleteFlag) = 1;
     reinterpret_cast<DestroyBuilding>(nativeBindings.destroyBuilding)(buildings, tent);
     return true;
 }
@@ -399,11 +411,13 @@ int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tr
     int result = 0;
     if (size >= tentCrew(command) && crewConnected(player, units, size))
         for (int attempt = 0; attempt < 3; ++attempt) {
+            int before[5];
+            for (int index = 0; index < 5; ++index) before[index] = stockOf(player, costResources[index]);
             tentWalkCount = 0;
             tentWalkRecording = 1;
             result = place(troopValue, tribe, command, distance, instruction);
             tentWalkRecording = 0;
-            if (!result || !cancelUnassignedTent(player, units, size)) break;
+            if (!result || !cancelUnassignedTent(player, units, size, before)) break;
             result = 0;
         }
     if (result) {

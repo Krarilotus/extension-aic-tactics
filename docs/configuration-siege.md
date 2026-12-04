@@ -10,9 +10,10 @@ return to their attack group. A selected assault crew smaller than its
 engine's native crew, or with a member the game's area test cannot connect to
 the lead engineer, places no tent and goes the same way. When the game places
 an assault tent but gives none of its crew the order into it, the tent is
-deleted as the player's delete command does, with its cost refunded when
-placement charged it, and the game's search places it again elsewhere, at most
-three times. When the game gives some of the crew that order, the tent stays.
+deleted as the player's delete command deletes a building. The goods and gold
+placement took from stock go back, and the game's search places the tent again
+elsewhere, at most three times. In Siege That, which keeps its own siege
+account, the tent stays. When the game gives some of the crew that order, the tent stays.
 An engineer it could not send keeps that tent's crew group; the tent is its
 target only when the game set that target before turning down the walk, and
 Improved Siege Engines' retry can then send it again. An assault batch takes

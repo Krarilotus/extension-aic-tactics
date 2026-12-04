@@ -55,6 +55,8 @@ function M.new(game)
   local tentWalkHook
   local assaultPlacementHook
   function native.preflightAssaultCrewRecovery()
+    -- The batch hook reads the authored siege lists from AIC Loader's records.
+    bindings.requireBindings(game, {'AICLayout'})
     local context = require('native-context')
     local target = context.call(game.siegeAssaultPlacementCall, 'AI assault siege construction')
     assert(target == (assaultPlacementHook or game.siegePlaceTent),

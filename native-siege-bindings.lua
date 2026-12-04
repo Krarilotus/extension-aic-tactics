@@ -126,24 +126,40 @@ function M.resolve(game)
   else
     context.verify(failureExit, 'native building placement failure exit', epilogue)
   end
-  -- Placement charges the building cost through this call; its first test is
-  -- the skip flag, then game mode 1 skips too.
+  -- Placement charges the building cost through this call; it reads the game
+  -- mode second.
   context.verify(buildingOwner + 0x6f3, 'native building placement charge',
     '8B 4C 24 24 8B 54 24 1C 6A 00 51 52 B9 ? ? ? ? E8')
   local charge = context.call(buildingOwner + 0x704, 'native building placement charge')
   context.verify(charge, 'native building placement charge',
     '51 83 3D ? ? ? ? 00 57 8B F9 0F 85 ? ? ? ? 53 8B 1D ? ? ? ? 83 FB 01 0F 84')
-  -- The player's delete command (29): refund at the command's percent while
-  -- the building's refund flag is clear, then destroyBuilding.
+  -- The player's delete command (29): while the building's refund flag is
+  -- clear, the refund, whose wood-to-gold gains go through processResourceGain;
+  -- then the delete flag and destroyBuilding, which reads and clears it.
   local delete = context.find('native building delete command',
     '66 83 BE ? ? ? ? 00 C7 05 ? ? ? ? 01 00 00 00 5F 75 1E A1 ? ? ? ? 8B 0D ? ? ? ? '..
     '8B 15 ? ? ? ? 50 51 52 B9 ? ? ? ? E8 ? ? ? ? 85 ED 74')
   context.verify(delete + 0x93, 'native building delete command',
     '8B 0D ? ? ? ? 51 B9 ? ? ? ? E8 ? ? ? ? 5E 5D 59 C3')
   local buildingState = core.readInteger(delete + 0x2a)
+  local deleteFlag = core.readInteger(delete + 0xa)
+  local refund = context.call(delete + 0x2e, 'native building refund')
+  context.verify(refund + 0x479, 'native building refund gain', '6A 07 57 B9 ? ? ? ? E8')
+  local gain = context.call(refund + 0x481, 'native resource gain')
+  context.verify(gain, 'native resource gain',
+    '83 EC 0C 53 55 8B 6C 24 18 56 8B 74 24 20 57 56 8B D9 55 89 5C 24 18 E8 ? ? ? ? '..
+    '8B 7C 24 28 3B C7 0F 8C ? ? ? ? 85 FF 7E ? 56 8B CB E8 ? ? ? ? 83 F8 28 89 44 24 28 '..
+    '75 ? 69 ED 7D 0E 00 00 03 EE 01 3C AD')
+  local destroy = context.call(delete + 0x9f, 'native building destroy')
+  context.verify(destroy, 'native building destroy',
+    '53 8B 5C 24 08 8B C3 69 C0 2C 03 00 00 55 56 8B F1 57 8D 3C 30 66 C7 87 E4 00 00 00 03 00 '..
+    '83 3D ? ? ? ? 00')
   assert(core.readInteger(buildingOwner + 0x700) == buildingState
       and core.readInteger(delete + 0x9b) == buildingState
-      and core.readInteger(delete + 3) == buildingState + 0x29c,
+      and core.readInteger(refund + 0x47d) == buildingState
+      and core.readInteger(delete + 3) == buildingState + 0x29c
+      and core.readInteger(destroy + 0x20) == deleteFlag
+      and core.readInteger(gain + 0x48) == game.players + 0x4d0,
     'AIC Tactics: incompatible native building delete layout')
   local resourceCheck = context.find('native construction resource admission',
     '83 EC 18 8B 44 24 1C 53 55 56 57 89 4C 24 20 BE 01 00 00 00 '..
@@ -284,9 +300,8 @@ function M.resolve(game)
     siegePlacementFail = placementFail, siegeAnglePostPlace = postPlace,
     siegeAnglePlacedBuilding = placedBuilding, siegeAngleFailureReturn = placer + 0xfe,
     siegeTentCommands = tentCommands, siegeTentCrews = tentCrews, siegeTentWalkCall = tentWalkCall,
-    buildingRefund = context.call(delete + 0x2e, 'native building refund'),
-    destroyBuilding = context.call(delete + 0x9f, 'native building destroy'),
-    buildingChargeSkip = core.readInteger(charge + 3), gameMode = core.readInteger(charge + 0x14),
+    resourceGain = gain, destroyBuilding = destroy, deleteFlag = deleteFlag,
+    gameMode = core.readInteger(charge + 0x14),
     siegeTentAreaTest = tentAreaTest,
     siegeBuildingOwner = buildingOwner, siegeBuildingAdmission = admission,
     siegeResourceBypassAddress = resourceBypassAddress,
