@@ -136,21 +136,19 @@ combatant before utility units join it.
 The native raid update runs on every AI update and keeps its timer, countdown,
 slot checks, gathering and target bookkeeping. At the idle check before a raid
 slot group's target choice (or, for the two moving slots, before their raid
-move), a slot whose raid continues natively keeps its native order. Other slots
-wait at home until the fresh raid troops reach the native raid maximum: the raid
-troops not in split groups, without those of slots raiding natively up to the
-native raid maximum. Such a wave's troops then move into the split groups; those
-slots get no native target, order, move or countdown. The raid's full strength
-is the native raid maximum, divided into up to `RaidGroupCount` groups of at
-least `RaidMinGroupSize` and at least one, with the remainder going to the first
-planned groups. Surviving groups are topped up to that size, those with a live
-target first, and all split groups together hold at most the native raid
-maximum; new groups form while free group records last. Troops beyond that
-headroom stay in their slot as the next wave. A wave without any headroom raids
-natively, and its slots stay native until the native raid countdown runs out: a
-native target choice that finds no target ends it at once, and recruits that
-join those slots beyond the native raid maximum count as the next wave. New
-groups wait for the next native census before they select their first targets.
+move), a slot whose raid continues natively keeps its native order. Other
+slots wait at home until the fresh raid troops, the raid troops at home
+without slots raiding natively, reach the native raid maximum. Such a wave's
+troops then move into the split groups; those slots get no native target,
+order, move or countdown. The raid's full strength is the native raid maximum,
+divided into up to `RaidGroupCount` groups of at least `RaidMinGroupSize` and
+at least one, with the remainder going to the first planned groups. Surviving
+groups are topped up to that size, those with a live target first, and all
+split groups together hold at most the native raid maximum; new groups form
+while free group records last. Troops beyond that headroom stay in their
+slot as the next wave. A wave without any headroom raids natively, and its
+slots stay native until the native raid phase ends. New groups wait for the
+next native census before they select their first targets.
 
 The native raid census keeps counting every raider. The native raid update
 decides with the raiders not in split groups; recruitment decides with the
