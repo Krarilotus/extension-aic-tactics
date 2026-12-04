@@ -135,6 +135,7 @@ int __cdecl failedSiegeTent(int tribe, int point);
 int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tribe,
     int command, unsigned int distance, int instruction);
 void __fastcall buildLargerSiegeForce(void* aic, void*, int player);
+int __cdecl recordTentWalk(int unit, int result);
 int __cdecl siegeResourceAdmission(int player, int command);
 int __cdecl siegePaymentEnabledForGoldOffset(int playerStrideOffset);
 extern unsigned int integrityDigest[2];

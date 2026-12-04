@@ -53,16 +53,35 @@ function M.new(game)
   local largerSiegeInstalled = false
   local engineerRoleHook
   local intervalBytes = {0x8B,0x84,0xAA,0x64,0x01,0x00,0x00,0x8B,0xE8,0xF7,0xDD,0x1B,0xED,0x83,0xC5,0x02}
+  local tentWalkHook
   function native.preflightAssaultCrewRecovery()
-    local target = require('native-context').call(game.siegeAssaultPlacementCall,
-      'AI assault siege construction')
+    local context = require('native-context')
+    local target = context.call(game.siegeAssaultPlacementCall, 'AI assault siege construction')
     assert(target == (siegeRecoveryInstalled and native.placeSiegeTentAndRecoverEngineers
         or game.siegePlaceTent),
       'AIC Tactics: AI assault siege construction was replaced')
+    local walk = context.call(game.siegeTentWalkCall, 'AI assault tent walk')
+    assert(not tentWalkHook or walk == tentWalkHook, 'AIC Tactics: AI assault tent walk was replaced')
   end
   function native.activateAssaultCrewRecovery()
     if siegeRecoveryInstalled then return end
     native.preflightAssaultCrewRecovery()
+    -- Instruction 15's destination setter call also hands its result to the crew check.
+    local walk = game.siegeTentWalkCall
+    tentWalkHook = core.allocateAssembly([[
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      call setter
+      push eax
+      push dword [esp + 8]
+      call record
+      add esp, 8
+      ret 16
+    ]], {setter = require('native-context').call(walk, 'AI assault tent walk'),
+      record = native.recordTentWalk})
+    core.writeCode(walk, {core.callTo(tentWalkHook)})
     local site = game.siegeAssaultPlacementCall
     core.writeCode(site, {core.callTo(native.placeSiegeTentAndRecoverEngineers)})
     siegeRecoveryInstalled = true

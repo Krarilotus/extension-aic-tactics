@@ -75,6 +75,10 @@ def test_siege_payment_hooks_use_verified_owner_sites():
       game.siegePlaceTent=0x500500
       memory[game.siegeAssaultPlacementCall]=0xE8
       memory[game.siegeAssaultPlacementCall+1]=game.siegePlaceTent-game.siegeAssaultPlacementCall-5
+      game.siegeTentWalkCall=0x500450
+      memory[game.siegeTentWalkCall]=0xE8
+      memory[game.siegeTentWalkCall+1]=0x500900-game.siegeTentWalkCall-5
+      native.recordTentWalk=0x3105000
       for i,byte in ipairs({0x53,0xB9,0,0,0,0,0x89,0x96,0x30,0x49,0x55,0}) do
         memory[game.siegeBuildingAdmission+i-1]=byte
       end
@@ -90,13 +94,13 @@ def test_siege_payment_hooks_use_verified_owner_sites():
       native.placeSiegeTentAndRecoverEngineers=0x3103000
       native.preflightSiegePayment()
       native.activateSiegePayment()
-      assert(#allocations==3 and #writes==4)
+      assert(#allocations==4 and #writes==5)
       native.preflightSiegePayment()
       native.activateSiegePayment()
-      assert(#allocations==3 and #writes==4)
+      assert(#allocations==4 and #writes==5)
       memory[game.siegeAssaultPlacementCall+1]=0x500600-game.siegeAssaultPlacementCall-5
       assert(not pcall(native.preflightSiegePayment))
-      assert(#writes==4)
+      assert(#writes==5)
     ''')
 
 
@@ -111,13 +115,17 @@ def test_larger_assault_uses_verified_native_batch_and_recovery_calls():
       memory[game.siegeAssaultPlacementCall+1]=game.siegePlaceTent-game.siegeAssaultPlacementCall-5
       memory[game.siegeAssaultBatchCall]=0xE8
       memory[game.siegeAssaultBatchCall+1]=game.siegeAssaultBatch-game.siegeAssaultBatchCall-5
+      game.siegeTentWalkCall=0x500450
+      memory[game.siegeTentWalkCall]=0xE8
+      memory[game.siegeTentWalkCall+1]=0x500900-game.siegeTentWalkCall-5
+      native.recordTentWalk=0x3105000
       native.placeSiegeTentAndRecoverEngineers=0x3103000
       native.buildLargerSiegeForce=0x3104000
       native.preflightLargerSiegeForce()
       native.activateLargerSiegeForce()
       native.preflightLargerSiegeForce()
       native.activateLargerSiegeForce()
-      assert(#writes==2 and #allocations==0)
+      assert(#writes==3 and #allocations==1)
       memory[game.siegeAssaultBatchCall+1]=0x500800-game.siegeAssaultBatchCall-5
       assert(not pcall(native.preflightLargerSiegeForce))
     ''')

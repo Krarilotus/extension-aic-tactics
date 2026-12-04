@@ -166,6 +166,16 @@ function M.resolve(game)
     'AIC Tactics: incompatible native assault siege player layout')
   assert(core.readInteger(assault + 0x15d) == game.players + 0x3924,
     'AIC Tactics: incompatible native assault wave layout')
+  -- The batch's per-entry crew lookup: engine unit, crew and tent command tables.
+  context.verify(assault + 0x110, 'native siege crew tables',
+    '3B 0C 85 ? ? ? ? 74 0E 83 C0 01 83 F8 06 7C EF 8B 4C 24 14 EB 12 '..
+    '8B 0C 85 ? ? ? ? 8B 1C 85 ? ? ? ?')
+  local tentCrews = core.readInteger(assault + 0x12a)
+  local tentCommands = core.readInteger(assault + 0x131)
+  for index, command in ipairs({190, 191, 192, 193, 194, 358}) do
+    assert(core.readInteger(tentCommands + (index - 1) * 4) == command,
+      'AIC Tactics: incompatible native siege tent commands')
+  end
   local assaultPlacementCall = assault + 0x18b
   context.verify(assaultPlacementCall, 'native assault siege construction call',
     'E8 ? ? ? ? 83 C6 01 83 C7 04 83 FE 08 0F 8C ? ? ? ?')
@@ -179,6 +189,13 @@ function M.resolve(game)
   context.verify(placeTent + 0xff, 'native assault placed tent', '8B 0D ? ? ? ?')
   assert(core.readInteger(placeTent + 0x101) == placedBuilding,
     'AIC Tactics: incompatible native assault placed tent')
+  -- Instruction 15 calls the destination setter and writes order 8 whatever it returns.
+  context.verify(placeTent + 0x133, 'native assault tent order', 'B9 ? ? ? ? E8 ? ? ? ?')
+  assert(core.readInteger(placeTent + 0x134) == game.tribes,
+    'AIC Tactics: incompatible native assault tent order')
+  local tentWalkCall = context.call(placeTent + 0x138, 'native assault tent order') + 0x1d87
+  context.verify(tentWalkCall - 6, 'native tent walk',
+    '89 86 ? ? ? ? E8 ? ? ? ? 66 83 BD ? ? ? ? 1C 75 ? 66 C7 86 ? ? ? ? 09 00')
   context.verify(placeTent + 0x10e, 'native pending siege wave write',
     '69 C0 2C 03 00 00 6A 00 89 90 ? ? ? ?')
   local tribeAttackWave = core.readInteger(placeTent + 0x108) - game.tribes
@@ -234,6 +251,7 @@ function M.resolve(game)
     siegeTentPointX = pointX, siegeTribeIndexOffset = indexOffset,
     siegePlacementFail = placementFail, siegeAnglePostPlace = postPlace,
     siegeAnglePlacedBuilding = placedBuilding, siegeAngleFailureReturn = placer + 0xfe,
+    siegeTentCommands = tentCommands, siegeTentCrews = tentCrews, siegeTentWalkCall = tentWalkCall,
     siegeBuildingOwner = buildingOwner, siegeBuildingAdmission = admission,
     siegeResourceBypassAddress = resourceBypassAddress,
     siegeBuildingFailureExit = failureExit, siegeResourceCheck = resourceCheck,

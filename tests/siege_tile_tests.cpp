@@ -33,6 +33,8 @@ int addCalls;
 int crewMembers[4];
 int placedTent;
 int batchCalls;
+int tentCommands[6] = {190, 191, 192, 193, 194, 358};
+int tentCrews[6] = {2, 3, 4, 4, 1, 2};
 bool orphanMode;
 void setShort(unsigned char* memory, unsigned int offset, short value);
 
@@ -166,6 +168,8 @@ int main()
     setInt(buildings, 8, 5);
     nativeBindings.siegePlaceTent = reinterpret_cast<unsigned int>(&originalPlace);
     nativeBindings.siegeAnglePlacedBuilding = reinterpret_cast<unsigned int>(&placedTent);
+    nativeBindings.siegeTentCommands = reinterpret_cast<unsigned int>(tentCommands);
+    nativeBindings.siegeTentCrews = reinterpret_cast<unsigned int>(tentCrews);
     nativeBindings.popUnitFromTribe = reinterpret_cast<unsigned int>(&popCrew);
     nativeBindings.addUnitToTribe = reinterpret_cast<unsigned int>(&addCrew);
     setInt(players, 1 * 0x39F4 + 0x2300, 2);
@@ -340,7 +344,7 @@ int main()
     setShort(tribes, 2 * 0x334 + 0x5C, 0);
     batchCalls = 0;
     buildLargerSiegeForce(0, 0, 1);
-    assert(batchCalls == 0); // No source crew must not trigger a native batch.
+    assert(batchCalls == 1); // Without a source roster the game's batch runs once.
     freeSource();
     placeResult = 0;
     batchCalls = 0;

@@ -5,8 +5,10 @@ sites, tries another point in the game's search, and prevents construction on
 friendly units. A rejected harassment tent keeps the game's grid mark so the
 next search can try another site, and waits before retrying. If final assault
 placement fails, it restores the old reservation and
-returns the selected assault engineers to their attack group. Engineers the
-game cannot send into a placed assault tent return there too. `false` retains
+returns the selected assault engineers to their attack group. A selected
+assault crew smaller than its engine's native crew places no tent and returns
+there as well, as do engineers the game cannot send into a placed assault
+tent. `false` retains
 native placement. If absent, the
 AI inherits the module's **Protect units at siege sites** switch
 (`safeSiegePlacement`, default OFF).
@@ -56,11 +58,12 @@ catapults join only while the game's own range code is unchanged.
 `LargerSiegeForces` is an optional boolean, OFF by default. When true, the AI
 goes through its authored main-assault `SiegeEngine1..8` list again and again
 until its free attack engineers cannot crew the next engine. Each round is the
-game's own batch, which gives every tent its full crew. Engineers already on
-their way into a tent do not count again. Another round runs only while
-engineers get into their tents, and while native tribe slots and construction
-sites remain. This policy is separate from harassment and resource payment.
-The existing `AttMaxEngineers` limits the attack engineers.
+game's own batch and starts at the engine where the last round stopped.
+Dying engineers and engineers already on their way into a tent do not count.
+The list stops when the free attack engineers cannot crew the next engine,
+when a whole round of the list gets no full crew into a tent, or when native
+tribe slots run out. This policy is separate from harassment and resource
+payment. The existing `AttMaxEngineers` limits the attack engineers.
 
 ```json
 {
