@@ -126,6 +126,15 @@ int slotRaiders(int player, int slot)
     return raiders;
 }
 
+// The raiders of slots raiding natively that the fresh raiders exclude: the
+// native raid up to its full strength, the native raid maximum. Raiders beyond
+// it are fresh.
+int nativeShare(int player, int maximum)
+{
+    const int native = raidStates[player].nativeRaiders;
+    return native < maximum ? native : maximum > 0 ? maximum : 0;
+}
+
 // Gatehouses, gates and towers.
 bool elevating(int type)
 {
@@ -431,13 +440,13 @@ bool chooseTarget(void* aic, int player, int index, const RaidConfiguration& con
 }
 
 // Plans the admission of one raid update. A wave is admitted when the fresh
-// raiders at home, the raid census without slots whose raid continues
-// natively, reach the native raid maximum; during the native raid update the
-// census field counts the raiders not detached into split groups. The raid's
-// full strength is that maximum, divided into up to RaidGroupCount groups of
-// at least RaidMinGroupSize raiders, with the remainder going to the first
-// planned groups. Surviving groups with a live target are planned first, then
-// the other survivors; new groups form while free group records last.
+// raiders at home, the raid census without the native raid of slots whose raid
+// continues natively, reach the native raid maximum; during the native raid
+// update the census field counts the raiders not detached into split groups.
+// The raid's full strength is that maximum, divided into up to RaidGroupCount
+// groups of at least RaidMinGroupSize raiders, with the remainder going to the
+// first planned groups. Surviving groups with a live target are planned first,
+// then the other survivors; new groups form while free group records last.
 Admission& admission(void* aic, int player, const RaidConfiguration& config)
 {
     Admission& plan = admissions[player];
@@ -446,7 +455,7 @@ Admission& admission(void* aic, int player, const RaidConfiguration& config)
     plan.planned = true;
     const int maximum = reinterpret_cast<TwoQuery>(nativeBindings.raidMaximum)(aic,
         field(player, (nativeBindings.players + 0x2300)) - 1, player);
-    plan.wave = maximum > 0 && field(player, (nativeBindings.players + 0x30EC)) - raidStates[player].nativeRaiders >= maximum;
+    plan.wave = maximum > 0 && field(player, (nativeBindings.players + 0x30EC)) - nativeShare(player, maximum) >= maximum;
     if (!plan.wave) return plan;
     int groups = maximum / config.minimumSize;
     if (groups < 1) groups = 1;
@@ -733,13 +742,16 @@ int raidStaging(int player)
     return census > detached ? census - detached : 0;
 }
 
-// The fresh raiders at home: the staging count without slots whose raid
-// continues natively.
+// The fresh raiders at home: the staging count without the native raid of
+// slots whose raid continues natively.
 int raidWave(int player)
 {
     const int staging = raidStaging(player);
-    if (!configuration(player)) return staging;
-    const int native = raidStates[player].nativeRaiders;
+    if (!configuration(player) || !raidStates[player].nativeRaiders) return staging;
+    // The native AI state holds the AIC record of AI 1 at 0x2A4.
+    void* aic = reinterpret_cast<void*>(nativeBindings.aicRecords - 0x2A4);
+    const int native = nativeShare(player, reinterpret_cast<TwoQuery>(nativeBindings.raidMaximum)(aic,
+        field(player, (nativeBindings.players + 0x2300)) - 1, player));
     return staging > native ? staging - native : 0;
 }
 } // namespace
@@ -860,16 +872,14 @@ void updateSplitRaids(void* aic, int player)
     if (releasedSlots[player]) fillGroups(player);
     releasedSlots[player] = 0;
     admissions[player].planned = false;
-    // The native raid phase ends when its countdown is out and the raiders not
-    // in split groups are below the native raid maximum: the native update then
-    // gathers every raid slot at home. An emptied slot's raiders stay in the
-    // census and in nativeRaiders until the next census.
+    // The native raid phase ends when its countdown is out: the native target
+    // choice found no target, or no order renewed the countdown. The slots are
+    // then decided again at their next idle check. An emptied slot's raiders
+    // stay in the census and in nativeRaiders until the next census.
     if (state.nativeSlots) {
         for (int slot = 0; slot < 6; ++slot)
             if (size(raidSlot(player, slot), player) <= 0) state.nativeSlots &= ~(1U << slot);
-        if (field(player, (nativeBindings.players + 0x390C)) == 0
-            && raidStaging(player) < reinterpret_cast<TwoQuery>(nativeBindings.raidMaximum)(aic,
-                field(player, (nativeBindings.players + 0x2300)) - 1, player)) {
+        if (field(player, (nativeBindings.players + 0x390C)) == 0) {
             state.nativeSlots = 0;
             state.nativeRaiders = 0;
         }
