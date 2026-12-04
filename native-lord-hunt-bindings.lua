@@ -39,6 +39,11 @@ local breachMove = '85 C0 0F 84 02 01 00 00'
 -- state 5.
 local breachCallerSignature = 'E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? 8B 97 ? ? ? ? 52 56 B9 ? ? ? ? E8 ? ? ? ? '..
   '85 C0 0F 85 ? ? ? ? 8B 87 ? ? ? ? 50 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? C7 87 ? ? ? ? 05 00 00 00'
+-- A UnitsState climbing check: the unit's type (+0x8E of the unit record)
+-- indexes the game's per-type flag of units that climb onto towers and walls
+-- (OpenSHC UnitPropertiesDefinedData DAT_ABLE_TO_CLIMB_TOWERS); knights,
+-- horse archers, laddermen and siege engines have 0.
+local climbSignature = '0F BF 96 A2 06 00 00 8B 14 95 ? ? ? ? 33 DB 81 FD 8F 01 00 00'
 -- TileMapState layer offsets (OpenSHC Map/TileMapState.hpp).
 local logicLayer, wallOwnerLayer, areaLayer, rowTable = 0x165160, 0x2C6E50, 0x363ED0, 0x8A40F8
 
@@ -103,7 +108,31 @@ function M.resolve(game)
       and read(walk + 115) == finder and context.call(walk + 119, 'walking keep route') == route,
     'AIC Tactics: inconsistent native breached castle state')
 
-  result.keepBreachTest, result.keepWalkTest = keep, walk
+  -- The table lies in a readable, initialised data section of the game's
+  -- image (PE section flags 0x40000000 and 0x40, no code flag 0x20) and is the
+  -- game's flag of unit types that climb onto towers and walls, as decoded from
+  -- both editions: 0 for exactly the knight (28), the horse archer (74) and
+  -- the siege engines and their crews (29, 39 to 41, 58, 59, 77), 1 for every
+  -- other type.
+  local climb = context.find('unit tower climbing', climbSignature)
+  local climbing = read(climb + 10)
+  local image = 0x400000
+  local pe = image + read(image + 0x3C)
+  local flags = false
+  for section = 0, read(pe + 6) % 0x10000 - 1 do
+    local header = pe + 24 + read(pe + 20) % 0x10000 + section * 40
+    local start, kind = image + read(header + 12), read(header + 36)
+    flags = flags or (math.floor(kind / 0x40000000) % 2 == 1 and math.floor(kind / 0x40) % 2 == 1
+      and math.floor(kind / 0x20) % 2 == 0 and climbing >= start and climbing + 80 * 4 <= start + read(header + 8))
+  end
+  flags = flags and read(climb + 3) == game.unitRecords - game.units + 0x8E
+  local grounded = {[28] = 0, [29] = 0, [39] = 0, [40] = 0, [41] = 0, [58] = 0, [59] = 0, [74] = 0, [77] = 0}
+  for unitType = 0, 79 do
+    flags = flags and read(climbing + unitType * 4) == (grounded[unitType] or 1)
+  end
+  assert(flags, 'AIC Tactics: inconsistent native unit climbing check')
+
+  result.keepBreachTest, result.keepWalkTest, result.climbsTowers = keep, walk, climbing
   result.breachLordMove, result.breachAttack, result.breachEnd = breach + 52, breach + 0x49, breach + 0x13E
   return result
 end

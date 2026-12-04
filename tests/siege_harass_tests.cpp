@@ -68,6 +68,18 @@ void setupEngine(int id, int type)
     put<int>(group, 0x34, 200 + id);
     put<short>(group, 0x5C, 1);
 }
+
+void place(int id, int x, int y)
+{
+    put<short>(units + id * 0x490, 0xC4, static_cast<short>(x));
+    put<short>(units + id * 0x490, 0xC6, static_cast<short>(y));
+}
+
+void census(int engines)
+{
+    resetSiegeHarassCensus();
+    for (int id = 1; id <= engines; ++id) countSiegeHarassUnit(id);
+}
 }
 
 int main()
@@ -91,8 +103,9 @@ int main()
     put<int>(players + 1 * 0x39F4, 0x2300, 2);
     put<int>(players + 2 * 0x39F4, 0x2300, 3);
     put<int>(players + 1 * 0x39F4, 0x2BD8, 2);
+    // The attacker's keep lies west of the target keep.
     put<int>(players + 1 * 0x39F4, 0x98, 50);
-    put<int>(players + 1 * 0x39F4, 0x9C, 50);
+    put<int>(players + 1 * 0x39F4, 0x9C, 100);
     put<int>(players + 2 * 0x39F4, 0x98, 100);
     put<int>(players + 2 * 0x39F4, 0x9C, 100);
     put<int>(aic, 0x1EC, 10);
@@ -109,76 +122,105 @@ int main()
     countSiegeHarassUnit(2);
     assert(siegeHarassCensus[1].count == 2);
     assert(suppressNativeSiegeHarassMove(0x490) == 1);
+    // Fewer engines than the minimum walk to their waiting slots, ten tiles
+    // behind their firing slots on the side facing the attacker's keep.
     updateSiegeHarassment(aic, 1);
-    assert(pathCalls == 0 && moveCalls == 0);
+    assert(pathCalls == 2 && moveCalls == 2);
+    assert(moveX[1] == 46 && moveX[2] == 51);
+    assert(siegeHarassPlans[1].phase == 2 && siegeHarassPlans[1].compass == 5);
     setupEngine(3, 39);
-    tick = combatCensusTick = 1100;
-    resetSiegeHarassCensus();
-    for (int id = 1; id <= 3; ++id) countSiegeHarassUnit(id);
+    tick = combatCensusTick = 1400;
+    census(3);
     updateSiegeHarassment(aic, 1);
-    assert(pathCalls == 3 && moveCalls == 3);
-    assert(moveX[1] == 56 && moveX[2] == 61);
+    assert(moveCalls == 5);
+    for (int id = 1; id <= 3; ++id) place(id, moveX[id], moveY[id]);
+    // All waiting engines advance in the same update.
+    tick = combatCensusTick = 1800;
+    updateSiegeHarassment(aic, 1);
+    assert(moveCalls == 8);
+    assert(moveX[1] == 56 && moveX[2] == 61 && moveX[3] == 56);
     assert(moveX[1] != moveX[2] || moveY[1] != moveY[2]);
-    assert(moveX[2] != moveX[3] || moveY[2] != moveY[3]);
-    assert(siegeHarassPlans[1].phase == 1);
+    assert(moveX[1] != moveX[3] || moveY[1] != moveY[3]);
+    assert(siegeHarassPlans[1].phase == 3 && siegeHarassPlans[1].compass == 5);
+    // Firing engines get no order, also one firing away from its slot. An idle
+    // engine joins a free firing slot on the same side.
+    place(1, moveX[1], moveY[1]);
+    put<int>(units + 1 * 0x490, 0x3BC, 1);
+    put<int>(units + 2 * 0x490, 0x3BC, 1);
+    moveX[1] = moveX[2] = 0;
+    tick = combatCensusTick = 2200;
+    census(3);
+    updateSiegeHarassment(aic, 1);
+    assert(moveCalls == 9 && moveX[1] == 0 && moveX[2] == 0);
+    assert(moveX[3] == 56 && moveY[3] == 100);
+    assert(siegeHarassPlans[1].compass == 5);
     siegeHarassPolicy[1] = 2;
     assert(suppressNativeSiegeHarassMove(0x490) == 0);
-    tick = combatCensusTick = 1500;
+    tick = combatCensusTick = 2600;
     updateSiegeHarassment(aic, 1);
-    assert(moveCalls == 3);
+    assert(moveCalls == 9);
     siegeHarassPolicy[1] = 1;
+    // A month without a shot: try the next side and gather again.
+    put<int>(units + 1 * 0x490, 0x3BC, 0);
+    put<int>(units + 2 * 0x490, 0x3BC, 0);
+    tick = combatCensusTick = 3000;
+    census(3);
+    updateSiegeHarassment(aic, 1);
+    assert(siegeHarassPlans[1].compass == 6 && siegeHarassPlans[1].phase == 2);
+    assert(moveCalls == 12);
     siegeHarassMinimum[1] = 1; // Explicit zero: launch any ready engine.
     std::memset(&siegeHarassPlans[1], 0, sizeof(SiegeHarassPlan));
-    tick = combatCensusTick = 1600;
-    resetSiegeHarassCensus();
-    countSiegeHarassUnit(1);
+    tick = combatCensusTick = 3400;
+    census(1);
     updateSiegeHarassment(aic, 1);
-    assert(moveCalls == 4);
+    assert(moveCalls == 13 && moveX[1] == 36);
+    place(1, moveX[1], moveY[1]);
+    tick = combatCensusTick = 3800;
+    updateSiegeHarassment(aic, 1);
+    assert(moveCalls == 14 && moveX[1] == 46);
     combatCensus[2].lord = 0;
     updateSiegeHarassment(aic, 1);
     assert(siegeHarassPlans[1].target == 0);
-    // With a complete census but one blocked route, wait for a useful group
-    // initially and move the reachable members after the one-month timeout.
+    // With one blocked route, wait for a useful group initially and advance
+    // the waiting members after the one-month timeout.
     combatCensus[2].lord = 1;
     siegeHarassMinimum[1] = 4;
     blockedTribe = 3;
     std::memset(&siegeHarassPlans[1], 0, sizeof(SiegeHarassPlan));
-    tick = combatCensusTick = 2000;
-    resetSiegeHarassCensus();
-    for (int id = 1; id <= 3; ++id) countSiegeHarassUnit(id);
-    const int beforeBlocked = moveCalls;
+    for (int id = 1; id <= 3; ++id) place(id, 50, 50);
+    tick = combatCensusTick = 4000;
+    census(3);
     updateSiegeHarassment(aic, 1);
-    assert(moveCalls == beforeBlocked && pathCalls >= 3);
-    tick = combatCensusTick = 2800;
+    assert(moveCalls == 16);
+    place(1, moveX[1], moveY[1]);
+    place(2, moveX[2], moveY[2]);
+    tick = combatCensusTick = 4400;
     updateSiegeHarassment(aic, 1);
-    assert(moveCalls == beforeBlocked + 2);
-    const int previousX = moveX[1];
+    assert(moveCalls == 16);
+    tick = combatCensusTick = 4800;
+    updateSiegeHarassment(aic, 1);
+    assert(moveCalls == 18 && moveX[1] == 56 && moveX[2] == 61);
     siegeCatapultRange = 0x70;
     fireRange = 0x70;
     blockedTribe = 0;
     std::memset(&siegeHarassPlans[1], 0, sizeof(SiegeHarassPlan));
-    tick = combatCensusTick = 3000;
-    resetSiegeHarassCensus();
-    for (int id = 1; id <= 3; ++id) countSiegeHarassUnit(id);
+    for (int id = 1; id <= 3; ++id) place(id, 50, 50);
+    tick = combatCensusTick = 5000;
+    census(3);
     updateSiegeHarassment(aic, 1);
-    assert(moveX[1] == 30 && moveX[2] == 30 && moveX[1] < previousX);
-    const int beforeRetarget = moveCalls;
-    for (int id = 1; id <= 3; ++id) {
-        put<short>(units + id * 0x490, 0xC4, static_cast<short>(siegeHarassPlans[1].x));
-        put<short>(units + id * 0x490, 0xC6, static_cast<short>(siegeHarassPlans[1].y));
-    }
-    tick = combatCensusTick = 3400;
-    updateSiegeHarassment(aic, 1);
-    assert(moveCalls == beforeRetarget + 3); // No acquired target: choose another direction.
+    assert(moveX[1] == 20 && moveX[2] == 20);
     blockedTribe = 4; // Only one of three engines can reach the target.
     std::memset(&siegeHarassPlans[1], 0, sizeof(SiegeHarassPlan));
-    tick = combatCensusTick = 4000;
-    resetSiegeHarassCensus();
-    for (int id = 1; id <= 3; ++id) countSiegeHarassUnit(id);
+    for (int id = 1; id <= 3; ++id) place(id, 50, 50);
+    tick = combatCensusTick = 6000;
+    census(3);
     const int beforeSolo = moveCalls;
     updateSiegeHarassment(aic, 1);
-    tick = combatCensusTick = 4800;
+    assert(moveCalls == beforeSolo + 1);
+    place(1, moveX[1], moveY[1]);
+    tick = combatCensusTick = 6800;
     updateSiegeHarassment(aic, 1);
-    assert(moveCalls == beforeSolo); // Timeout must not launch a lone engine.
+    // Timeout must not launch a lone engine; the side yields too few slots.
+    assert(moveCalls == beforeSolo + 1 && siegeHarassPlans[1].compass == 6);
     return 0;
 }

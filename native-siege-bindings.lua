@@ -126,6 +126,41 @@ function M.resolve(game)
   else
     context.verify(failureExit, 'native building placement failure exit', epilogue)
   end
+  -- Placement charges the building cost through this call; it reads the game
+  -- mode second.
+  context.verify(buildingOwner + 0x6f3, 'native building placement charge',
+    '8B 4C 24 24 8B 54 24 1C 6A 00 51 52 B9 ? ? ? ? E8')
+  local charge = context.call(buildingOwner + 0x704, 'native building placement charge')
+  context.verify(charge, 'native building placement charge',
+    '51 83 3D ? ? ? ? 00 57 8B F9 0F 85 ? ? ? ? 53 8B 1D ? ? ? ? 83 FB 01 0F 84')
+  -- The player's delete command (29): while the building's refund flag is
+  -- clear, the refund, whose wood-to-gold gains go through processResourceGain;
+  -- then the delete flag and destroyBuilding, which reads and clears it.
+  local delete = context.find('native building delete command',
+    '66 83 BE ? ? ? ? 00 C7 05 ? ? ? ? 01 00 00 00 5F 75 1E A1 ? ? ? ? 8B 0D ? ? ? ? '..
+    '8B 15 ? ? ? ? 50 51 52 B9 ? ? ? ? E8 ? ? ? ? 85 ED 74')
+  context.verify(delete + 0x93, 'native building delete command',
+    '8B 0D ? ? ? ? 51 B9 ? ? ? ? E8 ? ? ? ? 5E 5D 59 C3')
+  local buildingState = core.readInteger(delete + 0x2a)
+  local deleteFlag = core.readInteger(delete + 0xa)
+  local refund = context.call(delete + 0x2e, 'native building refund')
+  context.verify(refund + 0x479, 'native building refund gain', '6A 07 57 B9 ? ? ? ? E8')
+  local gain = context.call(refund + 0x481, 'native resource gain')
+  context.verify(gain, 'native resource gain',
+    '83 EC 0C 53 55 8B 6C 24 18 56 8B 74 24 20 57 56 8B D9 55 89 5C 24 18 E8 ? ? ? ? '..
+    '8B 7C 24 28 3B C7 0F 8C ? ? ? ? 85 FF 7E ? 56 8B CB E8 ? ? ? ? 83 F8 28 89 44 24 28 '..
+    '75 ? 69 ED 7D 0E 00 00 03 EE 01 3C AD')
+  local destroy = context.call(delete + 0x9f, 'native building destroy')
+  context.verify(destroy, 'native building destroy',
+    '53 8B 5C 24 08 8B C3 69 C0 2C 03 00 00 55 56 8B F1 57 8D 3C 30 66 C7 87 E4 00 00 00 03 00 '..
+    '83 3D ? ? ? ? 00')
+  assert(core.readInteger(buildingOwner + 0x700) == buildingState
+      and core.readInteger(delete + 0x9b) == buildingState
+      and core.readInteger(refund + 0x47d) == buildingState
+      and core.readInteger(delete + 3) == buildingState + 0x29c
+      and core.readInteger(destroy + 0x20) == deleteFlag
+      and core.readInteger(gain + 0x48) == game.players + 0x4d0,
+    'AIC Tactics: incompatible native building delete layout')
   local resourceCheck = context.find('native construction resource admission',
     '83 EC 18 8B 44 24 1C 53 55 56 57 89 4C 24 20 BE 01 00 00 00 '..
     '50 B9 ? ? ? ? 89 74 24 14 C7 44 24 18 00 00 00 00 E8 ? ? ? ?')
@@ -166,6 +201,24 @@ function M.resolve(game)
     'AIC Tactics: incompatible native assault siege player layout')
   assert(core.readInteger(assault + 0x15d) == game.players + 0x3924,
     'AIC Tactics: incompatible native assault wave layout')
+  -- The batch's per-entry crew lookup: engine unit, crew and tent command tables.
+  context.verify(assault + 0x110, 'native siege crew tables',
+    '3B 0C 85 ? ? ? ? 74 0E 83 C0 01 83 F8 06 7C EF 8B 4C 24 14 EB 12 '..
+    '8B 0C 85 ? ? ? ? 8B 1C 85 ? ? ? ?')
+  local tentCrews = core.readInteger(assault + 0x12a)
+  local tentCommands = core.readInteger(assault + 0x131)
+  assert(core.readInteger(assault + 0x113) == tentCrews - 0x18,
+    'AIC Tactics: incompatible native siege engine table')
+  -- The crew budget at [esp + 0x10], debited before the selector and the
+  -- placement call with its four pushed arguments.
+  context.verify(assault + 0x139, 'native siege crew budget',
+    '3B 4C 24 10 7F ? 8B 54 24 2C 29 4C 24 10 51 8B 4C 24 24 52 E8 ? ? ? ? 85 C0 74 ? '..
+    '8B 54 24 24 66 8B 92 ? ? ? ? 8B C8 69 C9 ? ? ? ? 6A 0F 6A 3C 53 66 C7 81 ? ? ? ? 0B 00 '..
+    '66 89 A9 ? ? ? ? 66 89 91 ? ? ? ? 50 B9 ? ? ? ? E8')
+  for index, command in ipairs({190, 191, 192, 193, 194, 358}) do
+    assert(core.readInteger(tentCommands + (index - 1) * 4) == command,
+      'AIC Tactics: incompatible native siege tent commands')
+  end
   local assaultPlacementCall = assault + 0x18b
   context.verify(assaultPlacementCall, 'native assault siege construction call',
     'E8 ? ? ? ? 83 C6 01 83 C7 04 83 FE 08 0F 8C ? ? ? ?')
@@ -175,6 +228,22 @@ function M.resolve(game)
     '55 56 57 8B 6C 24 1C 8B FB 69 FF ? ? ? ?')
   assert(core.readInteger(placeTent + 16) == game.tribeStride,
     'AIC Tactics: incompatible native assault siege construction layout')
+  -- Both placers read the tent they just placed from the same native slot.
+  context.verify(placeTent + 0xff, 'native assault placed tent', '8B 0D ? ? ? ?')
+  assert(core.readInteger(placeTent + 0x101) == placedBuilding,
+    'AIC Tactics: incompatible native assault placed tent')
+  -- Instruction 15 calls the destination setter and writes order 8 whatever it returns.
+  context.verify(placeTent + 0x133, 'native assault tent order', 'B9 ? ? ? ? E8 ? ? ? ?')
+  assert(core.readInteger(placeTent + 0x134) == game.tribes,
+    'AIC Tactics: incompatible native assault tent order')
+  local tentWalkCall = context.call(placeTent + 0x138, 'native assault tent order') + 0x1d87
+  context.verify(tentWalkCall - 6, 'native tent walk',
+    '89 86 ? ? ? ? E8 ? ? ? ? 66 83 BD ? ? ? ? 1C 75 ? 66 C7 86 ? ? ? ? 09 00')
+  -- Its area test before that: area map at the unit's tile, path finder, area routine.
+  local tentAreaTest = tentWalkCall - 0x5b
+  context.verify(tentAreaTest, 'native tent area test',
+    '8B 86 ? ? ? ? 0F BF 04 45 ? ? ? ? 8B 4C 24 40 0F BF 96 ? ? ? ? '..
+    '6A 00 50 51 52 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 84')
   context.verify(placeTent + 0x10e, 'native pending siege wave write',
     '69 C0 2C 03 00 00 6A 00 89 90 ? ? ? ?')
   local tribeAttackWave = core.readInteger(placeTent + 0x108) - game.tribes
@@ -189,13 +258,6 @@ function M.resolve(game)
     '8B 44 24 04 69 C0 ? ? ? ? 03 C8 57 33 FF 33 C0 66 83 79 40 02')
   assert(core.readInteger(getUnit + 6) == game.tribeStride,
     'AIC Tactics: incompatible native tribe membership layout')
-  local unitCount = context.find('native assault siege equipment count',
-    '53 56 8B 74 24 0C 33 C0 57 BA ? ? ? ? B3 03 8D 78 15 '..
-    '66 83 7A FE 00 74 ? 0F BF 4A 08 3B CE 75 ? 38 9A 70 03 00 00 '..
-    '75 ? 66 39 BA 9C 03 00 00 74 ? 0F B7 0A 66 83 F9 27 74 ? '..
-    '66 83 F9 28 74 ? 66 83 F9 3A 74 ?')
-  assert(core.readInteger(unitCount + 10) == game.unitRecords + 0x490 + 0x8e,
-    'AIC Tactics: incompatible native siege equipment census')
   local harassTargeting = context.find('native siege target acquisition',
     '83 EC 10 53 55 56 57 8B 7C 24 24 8B C7 69 C0 90 04 00 00 '..
     '0F BF AC 08 ? ? ? ? 8D 34 08')
@@ -237,6 +299,11 @@ function M.resolve(game)
     siegeTentPointX = pointX, siegeTribeIndexOffset = indexOffset,
     siegePlacementFail = placementFail, siegeAnglePostPlace = postPlace,
     siegeAnglePlacedBuilding = placedBuilding, siegeAngleFailureReturn = placer + 0xfe,
+    siegeTentCommands = tentCommands, siegeTentCrews = tentCrews, siegeTentWalkCall = tentWalkCall,
+    resourceGain = gain, destroyBuilding = destroy, deleteFlag = deleteFlag,
+    gameMode = core.readInteger(charge + 0x14),
+    siegeChargeCall = buildingOwner + 0x704, siegeCharge = charge, buildingRefund = refund,
+    siegeTentAreaTest = tentAreaTest,
     siegeBuildingOwner = buildingOwner, siegeBuildingAdmission = admission,
     siegeResourceBypassAddress = resourceBypassAddress,
     siegeBuildingFailureExit = failureExit, siegeResourceCheck = resourceCheck,
@@ -245,12 +312,12 @@ function M.resolve(game)
     siegeGroupMove = groupMove, siegePlaceTent = placeTent,
     popUnitFromTribe = popUnit, siegeAssaultPlacementCall = assaultPlacementCall,
     siegeAssaultBatchCall = assaultCall, siegeAssaultBatch = assault,
-    tribeAttackWave = tribeAttackWave, siegeUnitCount = unitCount, siegeGetUnitForIndex = getUnit,
+    tribeAttackWave = tribeAttackWave, siegeGetUnitForIndex = getUnit,
     siegeHarassTargeting = harassTargeting,
     siegeRangeSelection = harassTargeting + 0x1f2,
     siegeCatapultSelector = core.readInteger(catapultCase + 1),
     siegeFireRange = harassTargeting + 0x1ec,
-    siegeCatapultPathGate = catapultGate,
+    siegeCatapultUpdate = catapultUpdate, siegeCatapultPathGate = catapultGate,
     siegeCatapultPathExit = catapultExit, siegeFirePathGate = fireGate,
     siegeFirePathExit = fireExit}
 end

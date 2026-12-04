@@ -73,8 +73,26 @@ def test_siege_payment_hooks_use_verified_owner_sites():
       game.siegeDirectExit=0x500300
       game.siegeAssaultPlacementCall=0x500400
       game.siegePlaceTent=0x500500
+      game.siegeAssaultBatchCall=0x500600
+      game.siegeAssaultBatch=0x500700
+      memory[game.siegeAssaultBatchCall]=0xE8
+      memory[game.siegeAssaultBatchCall+1]=game.siegeAssaultBatch-game.siegeAssaultBatchCall-5
       memory[game.siegeAssaultPlacementCall]=0xE8
       memory[game.siegeAssaultPlacementCall+1]=game.siegePlaceTent-game.siegeAssaultPlacementCall-5
+      game.siegeChargeCall,game.siegeCharge=0x500460,0x500b00
+      memory[game.siegeChargeCall]=0xE8
+      memory[game.siegeChargeCall+1]=game.siegeCharge-game.siegeChargeCall-5
+      native.chargeSiegePlacement=0x3106000
+      game.siegeTentWalkCall=0x500450
+      memory[game.siegeTentWalkCall]=0xE8
+      memory[game.siegeTentWalkCall+1]=0x500900-game.siegeTentWalkCall-5
+      game.siegeTentAreaTest=0x500480
+      game.areaMap,game.areaPathFinder,game.areaRoute=0x110800,0x110900,0x500a00
+      memory[game.siegeTentAreaTest+10]=game.areaMap
+      memory[game.siegeTentAreaTest+0x1f]=game.areaPathFinder
+      memory[game.siegeTentAreaTest+0x23]=0xE8
+      memory[game.siegeTentAreaTest+0x24]=game.areaRoute-game.siegeTentAreaTest-0x28
+      native.recordTentWalk=0x3105000
       for i,byte in ipairs({0x53,0xB9,0,0,0,0,0x89,0x96,0x30,0x49,0x55,0}) do
         memory[game.siegeBuildingAdmission+i-1]=byte
       end
@@ -88,15 +106,16 @@ def test_siege_payment_hooks_use_verified_owner_sites():
       native.siegeResourceAdmission=0x3101000
       native.siegePaymentEnabledForGoldOffset=0x3102000
       native.placeSiegeTentAndRecoverEngineers=0x3103000
+      native.buildLargerSiegeForce=0x3104000
       native.preflightSiegePayment()
       native.activateSiegePayment()
-      assert(#allocations==3 and #writes==4)
+      assert(#allocations==5 and #writes==7)
       native.preflightSiegePayment()
       native.activateSiegePayment()
-      assert(#allocations==3 and #writes==4)
+      assert(#allocations==5 and #writes==7)
       memory[game.siegeAssaultPlacementCall+1]=0x500600-game.siegeAssaultPlacementCall-5
       assert(not pcall(native.preflightSiegePayment))
-      assert(#writes==4)
+      assert(#writes==7)
     ''')
 
 
@@ -111,13 +130,27 @@ def test_larger_assault_uses_verified_native_batch_and_recovery_calls():
       memory[game.siegeAssaultPlacementCall+1]=game.siegePlaceTent-game.siegeAssaultPlacementCall-5
       memory[game.siegeAssaultBatchCall]=0xE8
       memory[game.siegeAssaultBatchCall+1]=game.siegeAssaultBatch-game.siegeAssaultBatchCall-5
+      game.siegeChargeCall,game.siegeCharge=0x500460,0x500b00
+      memory[game.siegeChargeCall]=0xE8
+      memory[game.siegeChargeCall+1]=game.siegeCharge-game.siegeChargeCall-5
+      native.chargeSiegePlacement=0x3106000
+      game.siegeTentWalkCall=0x500450
+      memory[game.siegeTentWalkCall]=0xE8
+      memory[game.siegeTentWalkCall+1]=0x500900-game.siegeTentWalkCall-5
+      game.siegeTentAreaTest=0x500480
+      game.areaMap,game.areaPathFinder,game.areaRoute=0x110800,0x110900,0x500a00
+      memory[game.siegeTentAreaTest+10]=game.areaMap
+      memory[game.siegeTentAreaTest+0x1f]=game.areaPathFinder
+      memory[game.siegeTentAreaTest+0x23]=0xE8
+      memory[game.siegeTentAreaTest+0x24]=game.areaRoute-game.siegeTentAreaTest-0x28
+      native.recordTentWalk=0x3105000
       native.placeSiegeTentAndRecoverEngineers=0x3103000
       native.buildLargerSiegeForce=0x3104000
       native.preflightLargerSiegeForce()
       native.activateLargerSiegeForce()
       native.preflightLargerSiegeForce()
       native.activateLargerSiegeForce()
-      assert(#writes==2 and #allocations==0)
+      assert(#writes==4 and #allocations==2)
       memory[game.siegeAssaultBatchCall+1]=0x500800-game.siegeAssaultBatchCall-5
       assert(not pcall(native.preflightLargerSiegeForce))
     ''')

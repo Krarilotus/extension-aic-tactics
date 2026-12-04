@@ -30,12 +30,15 @@ const int LordType = 55;
 const int OrderAttackUnit = 4;
 const int OrderAttackBuilding = 9;
 const int OrderAttackWall = 23;
+const int OrderStop = 31;
 const short AggressiveStance = 2;      // UnitStanceEnum
 const unsigned int ClosedTicks = 200;  // the way to the lord shut this long ends a hunt
 const unsigned int ReorderTicks = 80;  // hunters off the lord get the order again
 const int WallSearch = 30;             // tiles around the split troops searched for walls
-const int ReturnBudget = 32;           // members handed back per AI update
-const int ReachQueries = 8;            // area pairs tested per AI update
+// Returning hunt and split troops moved per AI update; forming a wave,
+// opening a split and moving leaving hunters aside are outside it.
+const int ReturnBudget = 32;
+const int ReachQueries = 32;           // area pairs per AI update, hunt and split troops each
 const int TargetableLimit = 100;       // the native targetable building list
 // The returning mask holds one bit per detached record; this bit asks for the
 // native return order once the groups of a finished attack are back.
@@ -114,7 +117,7 @@ int distance(int ax, int ay, int bx, int by)
     return dx > dy ? dx : dy;
 }
 
-struct Lord { int unit; unsigned int uid; int x; int y; int tile; };
+struct Lord { int unit; unsigned int uid; int x; int y; int tile; int height; };
 
 bool liveLord(int player, Lord& lord)
 {
@@ -125,7 +128,17 @@ bool liveLord(int player, Lord& lord)
     lord.x = at<short>(address + 0xC4);
     lord.y = at<short>(address + 0xC6);
     lord.tile = at<int>(address + 0xD4);
+    lord.height = at<short>(address + 0xBC);
     return true;
+}
+
+// The lord stands up on the keep of `player`: the building on his tile
+// (+0xD4) is that keep (+0x94); +0xBC is the height of the building a unit
+// stands on.
+bool onKeep(const Lord& lord, int player)
+{
+    const int keep = field(player, 0x94);
+    return lord.height > 0 && keep > 0 && tileBuilding(lord.tile) == keep;
 }
 
 int unitArea(int unit) { return area(at<int>(unitAddress(unit) + 0xD4)); }
@@ -133,33 +146,53 @@ int unitArea(int unit) { return area(at<int>(unitAddress(unit) + 0xD4)); }
 struct Reach {
     int player;
     int count;
-    bool skipped;                    // a pair was left untested for the budget
     int from[ReachQueries];
     int to[ReachQueries];
-    int result[ReachQueries];
+    int result[ReachQueries];        // 1: a walking route, 2: a route with climbing links
 };
 
+enum { Incapable = -2, Unreached = 0, Reached = 1 };
+
 // The game's own area test, without (mode 0) and with (mode 2) climbing
-// links: the two queries the AI uses to call a castle breached. Pairs beyond
-// the per-update budget count as unreachable.
-bool reaches(Reach& memo, int from, int to)
+// links: the two queries the AI uses to call a castle breached. `climbing`
+// accepts either route, otherwise only the walking route. A pair beyond the
+// per-update budget counts as out of reach.
+int route(Reach& memo, int from, int to, bool climbing)
 {
-    if (!from || !to) return false;
-    if (from == to) return true;
-    for (int index = 0; index < memo.count; ++index)
-        if (memo.from[index] == from && memo.to[index] == to) return memo.result[index] != 0;
-    if (memo.count == ReachQueries) {
-        memo.skipped = true;
-        return false;
+    if (!from || !to) return Unreached;
+    if (from == to) return Reached;
+    int index = 0;
+    while (index < memo.count && (memo.from[index] != from || memo.to[index] != to)) ++index;
+    if (index == memo.count) {
+        if (memo.count == ReachQueries) return Unreached;
+        void* finder = reinterpret_cast<void*>(nativeBindings.areaPathFinder);
+        const AreaRoute query = reinterpret_cast<AreaRoute>(nativeBindings.areaRoute);
+        const bool walks = query(finder, memo.player, to, from, 0) != 0;
+        memo.from[index] = from;
+        memo.to[index] = to;
+        memo.result[index] = walks ? 3 : query(finder, memo.player, to, from, 2) ? 2 : 0;
+        ++memo.count;
     }
-    void* finder = reinterpret_cast<void*>(nativeBindings.areaPathFinder);
-    const AreaRoute route = reinterpret_cast<AreaRoute>(nativeBindings.areaRoute);
-    const int result = route(finder, memo.player, to, from, 0) || route(finder, memo.player, to, from, 2) ? 1 : 0;
-    memo.from[memo.count] = from;
-    memo.to[memo.count] = to;
-    memo.result[memo.count++] = result;
-    return result != 0;
+    return memo.result[index] & (climbing ? 2 : 1) ? Reached : Unreached;
 }
+
+bool reaches(Reach& memo, int from, int to) { return route(memo, from, to, true) == Reached; }
+
+// Whether the unit can reach the lord. The game's flag of unit types that
+// climb onto towers and walls decides the route: a troop that climbs takes
+// routes with climbing links, others take walking routes and never reach a
+// lord on a building.
+int reachesLord(Reach& memo, int unit, const Lord& lord)
+{
+    const int type = at<short>(unitAddress(unit) + 0x8E);
+    const bool climber = type >= 0 && type < 80 && at<int>(nativeBindings.climbsTowers + type * 4) != 0;
+    if (lord.height > 0 && !climber) return Incapable;
+    return route(memo, unitArea(unit), area(lord.tile), climber);
+}
+
+// A hunter with this reach leaves the hunt: it cannot climb to the lord, or
+// it has no route while other hunters reach him.
+bool leaves(int reach, int reached) { return reach == Incapable || (reach == Unreached && reached); }
 
 // True once the lord's hiding change at `castle` has held for ClosedTicks;
 // another castle starts the count again. Callers clear it when it fails.
@@ -227,10 +260,16 @@ void insert(Candidate* list, int& count, const Candidate& entry)
 }
 
 // Marks a referenced group for return; the budgeted hand-back runs in
-// returnGroups. An empty record is cleared at once by the owner.
+// returnGroups, where the game's own attack group selection takes the troops
+// like its reinforcements. Hunters first get the native stop order, so their
+// attack on the lord ends at once. An empty record is cleared at once by the
+// owner.
 void handBack(void* aic, int player, LordHuntState& state, int& reference)
 {
     if (reference > 0) {
+        const DetachedGroup& group = detachedGroups[player][reference - 1];
+        if (group.duty == HuntDuty && detachedGroupSize(player, reference - 1) > 0)
+            order(group.tribe, OrderStop, 0, 0);
         returnDetachedGroup(aic, player, reference - 1, 0);
         if (detachedGroups[player][reference - 1].duty != NoDuty) state.returning |= 1 << (reference - 1);
     }
@@ -370,10 +409,10 @@ void checkHiding(int player, int ch, int phase, bool launch, LordHuntState& stat
     if (!lordArea || keepArea(origin) == lordArea) return;
     const int host = hidingHost(player, origin, lordArea);
     if (!host) return;
-    // Not hidden while any main army troop can walk to him: that is the hunt's job.
+    // Not hidden while any main army troop can reach him: that is the hunt's job.
     for (int index = 0; index < census.candidateCount; ++index) {
         const int entry = census.candidates[index];
-        if (entry >> 16 == MainArmySource && reaches(memo, unitArea(entry & 0xFFFF), lordArea)) return;
+        if (entry >> 16 == MainArmySource && reachesLord(memo, entry & 0xFFFF, lord) == Reached) return;
     }
     state.shelterTick = since;
     state.shelterHost = pending;
@@ -498,8 +537,8 @@ bool splitTargetHolds(int player, const LordHuntState& state)
 // The split troops have no siege plan: the melee troops attack the nearest
 // building of that castle they can walk to, then the next, else the nearest
 // wall they can stand next to, else they walk to the keep. Ranged troops
-// walk with them.
-void orderSplit(void* aic, int player, LordHuntState& state, Reach& memo)
+// walk with them. Their search has its own query budget.
+void orderSplit(void* aic, int player, LordHuntState& state)
 {
     if (!state.splitTo) return;
     if (state.splitGroup && detachedGroupSize(player, state.splitGroup - 1) <= 0)
@@ -520,6 +559,7 @@ void orderSplit(void* aic, int player, LordHuntState& state, Reach& memo)
     const int lead = detachedGroupLeader(player, (state.splitGroup ? state.splitGroup : state.shooterGroup) - 1);
     if (!lead) return;
     state.splitSearchTick = tick;
+    Reach memo = {player, 0};
     const int lx = at<short>(unitAddress(lead) + 0xC4), ly = at<short>(unitAddress(lead) + 0xC6);
     const int fromArea = unitArea(lead);
     DetachedGroup* melee = state.splitGroup ? &detachedGroups[player][state.splitGroup - 1] : 0;
@@ -570,9 +610,8 @@ void orderSplit(void* aic, int player, LordHuntState& state, Reach& memo)
 void startHunt(void* aic, int player, int share, int wave, int source, LordHuntState& state,
     const LordHuntCensus& census, const Lord& lord, Reach& memo)
 {
-    const int lordArea = area(lord.tile);
     Candidate list[LordHuntCandidateCapacity];
-    int reachable = 0, candidates = 0;
+    int reachable = 0;
     const int splitTribe = state.splitGroup ? detachedGroups[player][state.splitGroup - 1].tribe : -1;
     const int shooterTribe = state.shooterGroup ? detachedGroups[player][state.shooterGroup - 1].tribe : -1;
     for (int index = 0; index < census.candidateCount; ++index) {
@@ -583,18 +622,13 @@ void startHunt(void* aic, int player, int share, int wave, int source, LordHuntS
         const int tribe = at<short>(address + 0x2D8);
         if (source == MainArmySource ? tribe <= 0 || tribe >= TribeCapacity || slotOwner[tribe] != player
                 : tribe != splitTribe && tribe != shooterTribe) continue;
-        ++candidates;
-        if (!reaches(memo, unitArea(unit), lordArea)) continue;
+        if (reachesLord(memo, unit, lord) != Reached) continue;
         const Candidate candidate = {huntRank(at<short>(address + 0x42A)),
             distance(at<short>(address + 0xC4), at<short>(address + 0xC6), lord.x, lord.y), unit};
         insert(list, reachable, candidate);
     }
     if (!reachable) return;
-    int chosen = reachable;
-    if (wave == 1) {
-        chosen = (candidates * share + 99) / 100;
-        if (chosen > reachable) chosen = reachable;
-    }
+    const int chosen = wave == 1 ? (reachable * share + 99) / 100 : reachable;
     const int index = openDetachedGroup(player, HuntDuty);
     if (index < 0) return;
     DetachedGroup& group = detachedGroups[player][index];
@@ -612,8 +646,8 @@ void startHunt(void* aic, int player, int share, int wave, int source, LordHuntS
     }
     order(group.tribe, OrderAttackUnit, lord.unit, lord.uid);
     aggressive(group.tribe);
-    diagnostic("player %d: wave %d, %d of %d troops hunt the lord of player %d", player, wave, moved, candidates,
-        state.origin);
+    diagnostic("player %d: wave %d, %d of %d troops that reach him hunt the lord of player %d", player, wave, moved,
+        reachable, state.origin);
     state.huntWave = wave;
     state.huntSource = source;
     state.huntOrderTick = at<unsigned int>(nativeBindings.gameTick);
@@ -626,9 +660,37 @@ void huntLord(void* aic, int player, int share, LordHuntState& state, const Lord
 {
     const int lordArea = area(lord.tile);
     const unsigned int tick = at<unsigned int>(nativeBindings.gameTick);
-    if (state.huntGroup && detachedGroupSize(player, state.huntGroup - 1) > 0) {
-        const int leader = detachedGroupLeader(player, state.huntGroup - 1);
-        if (!leader || !reaches(memo, unitArea(leader), lordArea)) {
+    int members[LordHuntCandidateCapacity];
+    const int count = state.huntGroup
+        ? detachedGroupMembers(player, state.huntGroup - 1, members, LordHuntCandidateCapacity) : 0;
+    if (count) {
+        // The hunters are checked like candidates.
+        const int index = state.huntGroup - 1;
+        int reach[LordHuntCandidateCapacity], reached = 0, leaving = 0;
+        for (int member = 0; member < count; ++member) {
+            reach[member] = reachesLord(memo, members[member], lord);
+            reached += reach[member] == Reached;
+        }
+        for (int member = 0; member < count; ++member) leaving += leaves(reach[member], reached);
+        if (leaving == count) {
+            // Every hunter left for its unit type: the wave ends without its
+            // escalation.
+            handBack(aic, player, state, state.huntGroup);
+            if (state.huntWave >= 2) state.phase |= LordHuntOver;
+            state.huntWave = 0;
+            state.huntClosedTick = 0;
+            return;
+        }
+        // The leaving troops move into a group of their own, which stops and
+        // returns; the others keep the hunt and its wave. With no record free
+        // they leave at a later update, and until then the hunt gets no new
+        // order.
+        int spare = leaving ? openDetachedGroup(player, HuntDuty) : -1;
+        for (int member = 0; member < count && spare >= 0; ++member)
+            if (leaves(reach[member], reached) && moveUnitToDetachedGroup(player, spare, members[member])) --leaving;
+        ++spare;
+        handBack(aic, player, state, spare);
+        if (!reached) {
             if (!state.huntClosedTick) state.huntClosedTick = tick ? tick : 1;
             if (tick - state.huntClosedTick >= ClosedTicks) {
                 diagnostic("player %d: the hunters cannot reach the lord of player %d; they return", player,
@@ -640,10 +702,11 @@ void huntLord(void* aic, int player, int share, LordHuntState& state, const Lord
             return;
         }
         state.huntClosedTick = 0;
+        const int leader = detachedGroupLeader(player, index);
         const unsigned int address = unitAddress(leader);
-        if (tick - state.huntOrderTick >= ReorderTicks
+        if (leader && !leaving && tick - state.huntOrderTick >= ReorderTicks
             && (at<short>(address + 0x39C) != OrderAttackUnit || at<short>(address + 0x39E) != lord.unit)) {
-            order(detachedGroups[player][state.huntGroup - 1].tribe, OrderAttackUnit, lord.unit, lord.uid);
+            order(detachedGroups[player][index].tribe, OrderAttackUnit, lord.unit, lord.uid);
             state.huntOrderTick = tick;
         }
         return;
@@ -724,7 +787,7 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     const int ch = character(player);
     const int phase = field(player, 0x2BA4);
     const int target = field(player, 0x2BD8);
-    Lord lord = {0, 0, 0, 0, 0};
+    Lord lord = {0, 0, 0, 0, 0, 0};
     if (!state.origin) {
         // An attack on a human player is followed once the native plan exists.
         if (!ch || !enabled(ch) || phase < 2 || phase > 6 || !human(target) || !liveLord(target, lord)) return change;
@@ -749,10 +812,7 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     const bool launch = census.attackTroops && (state.phase & LordHuntLaunched);
     if (census.attackTroops) state.phase &= ~LordHuntLaunched;
     if (state.host && target == state.origin) change.castle = state.host;
-    Reach memo;
-    memo.player = player;
-    memo.count = 0;
-    memo.skipped = false;
+    Reach memo = {player, 0};
     if (setting(lordHuntRetarget, ch, lordHuntRetargetFallback) == 1) {
         if (!(state.phase & LordHuntHidingDecided)) checkHiding(player, ch, phase, launch, state, census, lord, memo, change);
         else checkShelter(aic, player, ch, phase, state, census, lord, change);
@@ -764,16 +824,16 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     }
     // Native state 6 holds an attack on an emptied castle while its keep is
     // open. With no building left there, no hunters out, no split attacking a
-    // wall there and no eligible hunt candidate with a walking or climbing
-    // route to the lord, the army sieges the castle he hides in; with no such
+    // wall there and no eligible hunt candidate that can reach the lord, the
+    // army sieges the castle he hides in; with no such
     // castle the attack ends through the native cleanup.
-    if (phase == 6 && !change.phase && !state.host && target == state.origin && !state.huntGroup
+    if (enabled(ch) && phase == 6 && !change.phase && !state.host && target == state.origin && !state.huntGroup
         && field(state.origin, 0x3684) == 0 && !(state.splitTo == state.origin && splitTargetHolds(player, state))) {
         const int lordArea = area(lord.tile);
         bool reachable = !lordArea;
         for (int index = 0; index < census.candidateCount && !reachable; ++index)
-            reachable = reaches(memo, unitArea(census.candidates[index] & 0xFFFF), lordArea);
-        if (!reachable && !memo.skipped) {
+            reachable = reachesLord(memo, census.candidates[index] & 0xFFFF, lord) == Reached;
+        if (!reachable) {
             const int host = hidingHost(player, state.origin, lordArea);
             if (host) {
                 endSplit(aic, player, state);
@@ -790,10 +850,17 @@ SiegeRetarget updateLordHunt(void* aic, int player)
             }
         }
     }
-    orderSplit(aic, player, state, memo);
+    orderSplit(aic, player, state);
+    // The hunt runs while the army marches or assaults (native attack states 3
+    // to 6) and this decision keeps that state, and while the lord is off his
+    // keep; otherwise the native attack orders stand. His keep ends the hunt
+    // of this attack.
     const int share = setting(lordHuntShare, ch, lordHuntShareFallback);
-    if (share > 0) huntLord(aic, player, share, state, census, lord, memo);
+    const bool keep = share > 0 && onKeep(lord, state.origin);
+    if (share > 0 && phase >= 3 && !change.phase && !keep)
+        huntLord(aic, player, share, state, census, lord, memo);
     else {
+        if (keep && (state.huntGroup || state.huntWave)) state.phase |= LordHuntOver;
         handBack(aic, player, state, state.huntGroup);
         state.huntWave = 0;
     }

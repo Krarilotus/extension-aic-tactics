@@ -19,8 +19,8 @@ function M.new(native)
     for player = 0, 8 do
       local start = player * 24 + 1
       range(values[start], 3)
-      range(values[start + 1], 9)
-      range(values[start + 2], native.game.tribeMemberWords - 1)
+      -- Two spare words, restored as 0.
+      values[start + 1], values[start + 2] = 0, 0
       range(values[start + 3], 15)
       for group = 0, 3 do
         local offset = start + 4 + group * 5
@@ -43,15 +43,25 @@ function M.new(native)
     for index = 0, 9 * 1024 - 1 do range(values[offset + index], 2147483647) end
     offset = offset + 9 * 1024
     total = 0
+    -- A war dog cage counts each of its four dogs.
     for index = 0, 9 * 1024 - 1 do
-      range(values[offset + index], native.game.buildingCapacity)
+      range(values[offset + index], 4 * native.game.buildingCapacity)
       total = total + values[offset + index]
     end
-    range(total, native.game.buildingCapacity)
+    range(total, 4 * native.game.buildingCapacity)
     range(values[count], 1)
     return values
   end
   return {wordCount = count, validate = validate,
+    -- Whether a player has a split raid group.
+    holdsGroups = function(values)
+      for player = 1, 8 do
+        for group = 0, 3 do
+          if values[player * 24 + 5 + group * 5] ~= 0 then return true end
+        end
+      end
+      return false
+    end,
     capture = function()
       local values = {}
       for _, block in ipairs(blocks) do

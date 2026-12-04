@@ -67,6 +67,7 @@ struct NativeBindings {
     unsigned int returnAttack;
     unsigned int hasNoTroopsOrAllDiggers;
     unsigned int updateRaids;
+    unsigned int raidActivity;
     unsigned int combatValue;
     unsigned int troopValues;
     unsigned int marketPrice;
@@ -83,7 +84,6 @@ struct NativeBindings {
     unsigned int siegePlaceTent;
     unsigned int popUnitFromTribe;
     unsigned int siegeAssaultBatch;
-    unsigned int siegeUnitCount;
     unsigned int siegeGetUnitForIndex;
     unsigned int siegeFireRange;
     unsigned int attackPatrolDispatch;
@@ -101,6 +101,16 @@ struct NativeBindings {
     unsigned int tribeRallyCount;
     unsigned int keepWalkTest;     // canNavigateFromKeepToKeep (mode 0)
     unsigned int keepBreachTest;   // its climbing twin (mode 2)
+    unsigned int climbsTowers;     // per unit type: 1 when the type climbs onto towers and walls
+    unsigned int siegeAnglePlacedBuilding; // the tent both native siege placers just placed
+    unsigned int siegeTentCommands; // the assault batch's six tent commands
+    unsigned int siegeTentCrews;    // their native crews
+    unsigned int resourceGain;      // processResourceGain(player, resource, amount)
+    unsigned int destroyBuilding;
+    unsigned int deleteFlag;        // set by the delete command before destroyBuilding, which clears it
+    unsigned int gameMode;
+    unsigned int siegeCharge;       // processPlacementResourceLossForBuildingType(player, type, flag)
+    unsigned int buildingRefund;    // giveBackResourceForDestroyedBuilding(building, player, percent)
 };
 extern NativeBindings nativeBindings;
 int nativeRandom(void*);

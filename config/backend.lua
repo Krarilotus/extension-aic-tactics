@@ -44,8 +44,7 @@ function M.new(native)
       if core.readInteger(native.siegePaymentPolicy + ai * 4) ~= 0 then return true end
       if core.readInteger(native.siegeHarassPolicy + ai * 4) ~= 0
           or core.readInteger(native.siegeHarassMinimum + ai * 4) ~= 0 then return true end
-      if core.readInteger(native.largeSiegePolicy + ai * 4) ~= 0
-          or core.readInteger(native.siegeForceMaximum + ai * 4) ~= 0 then return true end
+      if core.readInteger(native.largeSiegePolicy + ai * 4) ~= 0 then return true end
       for _, name in ipairs(patrolArrays) do
         if core.readInteger(native[name] + ai * 4) ~= 0 then return true end
       end
@@ -73,7 +72,6 @@ function M.new(native)
     local previousHarass = core.readInteger(native.siegeHarassPolicy + ai * 4)
     local previousMinimum = core.readInteger(native.siegeHarassMinimum + ai * 4)
     local previousLarge = core.readInteger(native.largeSiegePolicy + ai * 4)
-    local previousForceMaximum = core.readInteger(native.siegeForceMaximum + ai * 4)
     local previousPatrol = {}
     for index, name in ipairs(patrolArrays) do
       previousPatrol[index] = core.readInteger(native[name] + ai * 4)
@@ -103,7 +101,6 @@ function M.new(native)
       or envelope.siege[3] ~= 0 or previousHarass ~= 0
       or envelope.siege[4] ~= 0 or previousMinimum ~= 0
       or envelope.siege[5] ~= 0 or previousLarge ~= 0
-      or envelope.siege[6] ~= 0 or previousForceMaximum ~= 0
     for index = 1, #patrolArrays do
       changesPolicy = changesPolicy or attacks[index] ~= 0 or previousPatrol[index] ~= 0
     end
@@ -233,7 +230,6 @@ function M.new(native)
       core.writeInteger(native.siegeHarassPolicy + ai * 4, envelope.siege[3])
       core.writeInteger(native.siegeHarassMinimum + ai * 4, envelope.siege[4])
       core.writeInteger(native.largeSiegePolicy + ai * 4, envelope.siege[5])
-      core.writeInteger(native.siegeForceMaximum + ai * 4, envelope.siege[6])
       for index, name in ipairs(patrolArrays) do core.writeInteger(native[name] + ai * 4, attacks[index]) end
       for index, name in ipairs(huntArrays) do core.writeInteger(native[name] + ai * 4, hunt[index]) end
       for word = 1, allyWords do
@@ -246,7 +242,6 @@ function M.new(native)
         core.writeInteger(native.siegeHarassPolicy + ai * 4, previousHarass)
         core.writeInteger(native.siegeHarassMinimum + ai * 4, previousMinimum)
         core.writeInteger(native.largeSiegePolicy + ai * 4, previousLarge)
-        core.writeInteger(native.siegeForceMaximum + ai * 4, previousForceMaximum)
         for index, name in ipairs(patrolArrays) do
           core.writeInteger(native[name] + ai * 4, previousPatrol[index])
         end

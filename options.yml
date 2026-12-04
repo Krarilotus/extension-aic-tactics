@@ -129,14 +129,6 @@ options:
     type: boolean
     value: false
 - hidden: true
-  name: siegeForceMax
-  url: aic-tactics.siegeForceMax
-  contents:
-    type: integer
-    value: 0
-    min: 0
-    max: 64
-- hidden: true
   name: patrolSpacing
   url: aic-tactics.patrolSpacing
   contents:

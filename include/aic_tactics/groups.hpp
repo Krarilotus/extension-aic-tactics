@@ -9,6 +9,8 @@ const int TribeCapacity = 1250;
 const int TileCapacity = 80400;
 unsigned int tribeAddress(int tribe);
 unsigned int unitAddress(int unit);
+// A living unit of the player that belongs to the given tribe.
+bool liveMember(int player, int unit, int tribe);
 // A native building record: buildings + 0x14 + id * 0x32C. Life 2 = standing.
 unsigned int buildingAddress(int building);
 const unsigned int BuildingLife = 0xD0, BuildingType = 0xD2, BuildingOwner = 0xD6;
@@ -69,6 +71,9 @@ bool moveUnitToDetachedGroup(int player, int index, int unit);
 // game's own attack-group selection; clears the record once the group is
 // empty. Returns the members still left.
 int returnDetachedGroup(void* aic, int player, int index, int budget);
+// Lists up to `capacity` living members in unit ID order and stops once the
+// group's size of members is visited. Returns the count.
+int detachedGroupMembers(int player, int index, int* units, int capacity);
 // Drops records whose tribe no longer matches its saved identity.
 void validateDetachedGroups();
 

@@ -26,8 +26,8 @@ struct RaidGroup {
 };
 struct RaidState {
     int decisionGroup;
-    int stagingGroup;
-    int stagingWord;
+    // Saved as 0.
+    int spare[2];
     unsigned int retargetPending;
     RaidGroup groups[4];
 };
@@ -38,6 +38,8 @@ extern int raidUnitPower[9][1024];
 extern int raidStaticDefenses[9][1024];
 extern unsigned int raidBuildingCensusTick;
 extern int raidBuildingCensusValid;
+// 1 once every raid hook is installed; the raid policies act only then.
+extern int raidCountActive;
 bool raidPoliciesEnabled();
 void rejoinStrayRaiders(void* aic, int player);
 void resetRaidUnitCensus();
@@ -45,7 +47,17 @@ void countRaidUnit(int unit, int power);
 void __cdecl resetRaidBuildingCensus();
 void __cdecl countRaidBuilding(int building);
 void __cdecl completeRaidBuildingCensus();
-bool updateSplitRaids(void* aic, int player);
+// The native activity check before a raid slot's target choice and raid order,
+// and before a moving raid slot's raid move. For an AI whose raid policy acts,
+// an idle slot is released to new split groups (1) when the raiders at home
+// reach two thirds of the native raid maximum and a new group can form;
+// otherwise it takes the native gathering branch (2).
+int __fastcall admitRaidSlot(void* aic, void*, int group, int slot, int engaged);
+// Hands back the split raid groups of an AI whose raid policy does not act.
+void returnSplitRaidGroups(void* aic, int player);
+// After the native raid update: moves the released raiders into new split
+// groups and runs one group's target decision.
+void updateSplitRaids(void* aic, int player);
 
 } // namespace SHC141
 } // namespace AicTactics

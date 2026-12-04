@@ -55,7 +55,8 @@ The native allocator still partitions army IDs between the eight players.
 Its function and native membership/path functions are reused. No pools are
 expanded. Recruitment, census, reserves, raids and save validators consume
 these shared bounds; reserve/raid transfer remains capped at 64 membership
-words and 16 transferred units per update. Saved cursor validation now covers
+words and 16 transferred units per update, apart from a raid group without a
+target, which returns at once. Saved cursor validation now covers
 Extreme's final word and rejects the first word beyond the pool.
 
 This also fixes a classic projectile-attribution bug: the production combat
@@ -127,7 +128,16 @@ nervousness, attack/raid state updates, return orders, combat values, damage,
 unit/building census, wave readiness, tunneler membership and scheduler callers.
 Repeated operands must agree with the shared pools, player fields, tick, census
 indices and original owners. The combat-value switch table and all dispatch
-indices are validated. Buy/sell price arithmetic is shared, so the native caller
+indices are validated. The raid phase belongs to raid targeting alone
+(`resolveRaidPhase`): in the raid update, the raid-countdown and raid-size
+branches, the activity check before the target choice, the raid order with its
+target and countdown writes, the slot table (slots 180–185) and the activity
+check before the raid move are verified in place. Both activity checks and the
+gathering check call one activity owner, the size branch calls the resolved raid
+maximum and the raid order calls the shared group order relay. The recruitment
+role choice's raid-size comparison is found by its own context and must call the
+same raid maximum and read the raid census. The unit height fields are verified
+at the catapult update's height check. Ally goods uses only the building census. Buy/sell price arithmetic is shared, so the native caller
 identifies the price function and its body is verified in place; the decoded
 price field is checked against the player layout on each game family.
 
@@ -383,7 +393,7 @@ required before promotion from a test candidate.
 
 The signed 0.0.14 Store-preview bundle also started a two-AI Extreme 1.41.1-E
 skirmish in an isolated UCP 3.0.7 install on GamerGrill. Wolf used
-`LargerSiegeForces=true, SiegeForceMax=10`; Saladin used explicit `false, 0`.
+`LargerSiegeForces=true`; Saladin used explicit `false`.
 The game saved `aic014.sav` and a fresh process loaded it without an extension
 error. A read-only, paused-game snapshot at tick 3365 found both distinct AI
 records, valid opposing teams and targets, and the 352-byte configuration ABI.

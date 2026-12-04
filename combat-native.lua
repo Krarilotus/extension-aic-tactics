@@ -1,7 +1,7 @@
 local M = {}
 
 function M.attach(native)
-  local installed, raidsInstalled = false, false
+  local installed, censusInstalled, raidsInstalled = false, false, false
   local game = native.game
   local sites, originals, calls = game.combatSites, game.combatOriginals, game.combatCalls
   local function loadSites()
@@ -21,12 +21,20 @@ function M.attach(native)
     end
   end
 
-  function native.preflightRaids()
-    if raidsInstalled then return end
+  function native.preflightBuildingCensus()
+    if censusInstalled then return end
     loadSites()
     for _, name in ipairs({'buildingReset','buildingCount','buildingComplete'}) do
       context.verify(sites[name],name,originals[name])
     end
+  end
+
+  function native.preflightRaids()
+    if raidsInstalled then return end
+    native.preflightBuildingCensus()
+    assert(context.call(game.raidOrderCheck,'raid order check')==game.raidActivity
+        and context.call(game.raidMoveCheck,'raid move check')==game.raidActivity,
+      'AIC Tactics: native raid phase was replaced')
   end
 
   local function jump(site, target, length)
@@ -45,9 +53,10 @@ function M.attach(native)
     jump(site, entry, length)
   end
 
-  function native.activateRaids()
-    if raidsInstalled then return end
-    native.preflightRaids()
+  -- The building census serves raid targeting and ally goods.
+  function native.activateBuildingCensus()
+    if censusInstalled then return end
+    native.preflightBuildingCensus()
     local reset = core.allocateAssembly([[
       pushfd
       pushad
@@ -82,7 +91,31 @@ function M.attach(native)
     jump(sites.buildingReset, reset, 5)
     jump(sites.buildingCount, count, 8)
     jump(sites.buildingComplete, complete, 8)
+    censusInstalled = true
+  end
+
+  function native.activateRaids()
+    if raidsInstalled then return end
+    native.preflightRaids()
+    native.activateBuildingCensus()
+    -- The activity checks take the native arguments; 2 enters the gathering
+    -- branch at its interval check.
+    local function admission(site)
+      return core.allocateAssembly([[
+        call admit
+        cmp eax, 2
+        je gather
+        jmp resume
+      gather:
+        jmp gathering
+      ]], {admit=native.admitRaidSlot, resume=(site+5), gathering=game.raidGathering})
+    end
+    local order, moving = admission(game.raidOrderCheck), admission(game.raidMoveCheck)
+    jump(game.raidOrderCheck, order, 5)
+    jump(game.raidMoveCheck, moving, 5)
     raidsInstalled = true
+    -- The raid policies act once every raid hook is in place.
+    core.writeInteger(native.raidCountActive, 1)
   end
 
   -- Legacy ai_attacktarget's short jump at the native target choice. Its

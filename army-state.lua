@@ -2,6 +2,9 @@ local M = {}
 function M.new(native)
   assert(native.reserveSize == 196, 'AIC Tactics: incompatible reserve state ABI')
   local count = 9 * 49
+  -- src/army.cpp hands back the reserves of AIs that no longer prepare during
+  -- attacks and rebuilds its group index.
+  local reconcile = core.exposeCode(native.restoreReserves, 0, 0)
   local function validate(values)
     assert(#values == count, 'AIC Tactics: invalid reserve state size')
     local function range(value, maximum)
@@ -23,30 +26,17 @@ function M.new(native)
     end
     return values
   end
-  local function rebuildIndex()
-    core.setMemory(native.reserveGroupOwner, 0, 1250 * 4)
-    core.setMemory(native.reserveGroupUID, 0, 1250 * 4)
-    if not native.game.players then return end
+  -- Whether a player's reserve names a group.
+  local function holdsGroups(values)
     for player = 1, 8 do
-      local character = core.readInteger((native.game.players + 0x2300) + player * 0x39F4)
-      if character >= 2 and character <= 17
-          and core.readInteger(native.configuration + (character - 1) * native.configurationSize + 316) == 1 then
-        for group = 0, 21 do
-          local address = native.reserves + player * 196 + 20 + group * 8
-          local id, uid = core.readInteger(address), core.readInteger(address + 4)
-          if id > 0 and id < 1250 then
-            local record = native.game.tribes + id * native.game.tribeStride
-            if core.readInteger(record + 0x34) == uid and core.readInteger(record + 0x2C) == player
-                and core.readSmallInteger(record + 0x40) == 2 then
-              core.writeInteger(native.reserveGroupOwner + id * 4, player)
-              core.writeInteger(native.reserveGroupUID + id * 4, uid)
-            end
-          end
-        end
+      local start = player * 49 + 1
+      for index = start + 5, start + 47, 2 do
+        if values[index] ~= 0 then return true end
       end
     end
+    return false
   end
-  return {wordCount = count, validate = validate,
+  return {wordCount = count, validate = validate, holdsGroups = holdsGroups,
     capture = function()
       local values = {}
       for index = 0, count - 1 do values[index + 1] = core.readInteger(native.reserves + index * 4) end
@@ -57,11 +47,11 @@ function M.new(native)
       for index, value in ipairs(values) do
         core.writeInteger(native.reserves + (index - 1) * 4, value >= 2147483648 and value - 4294967296 or value)
       end
-      rebuildIndex()
+      reconcile()
     end,
     initialize = function()
       core.setMemory(native.reserves, 0, count * 4)
-      rebuildIndex()
+      reconcile()
     end}
 end
 return M

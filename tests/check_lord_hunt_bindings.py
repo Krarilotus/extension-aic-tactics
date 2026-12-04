@@ -3,8 +3,8 @@
 Resolves the real layout, group-action and siege owners against every local
 reference executable, then runs the production lord hunt resolver on that
 image. It also checks the mode-0 twin of the keep breach test, and that a
-changed mode byte, area operand, wall layer operand or end of the breached
-castle orders is refused.
+changed mode byte, area operand, wall layer operand, end of the breached
+castle orders, shifted climbing table or second climbing site is refused.
 Usage: check_lord_hunt_bindings.py [projects-root]
 """
 import hashlib
@@ -24,6 +24,7 @@ FIXTURES = PROJECTS / 'Roadmap/Investigations/Tunnelers-Engineers/binary-identit
 # operand is the GameState object the keep breach test runs on.
 MARKET_CALLER = '8B 44 24 10 8B 15 ? ? ? ? 8D 9C 39 E5 01 00 00 50 B9 ? ? ? ? 8D 6C 32 46 E8 ? ? ? ? 6A 00'
 MODE_ZERO_TWIN = '66 3B C8 74 B1 0F BF C9 6A 00 51 0F BF D0 52 56 B9 ? ? ? ? E8'
+CLIMB = rb'\x0F\xBF\x96\xA2\x06\x00\x00\x8B\x14\x95....\x33\xDB\x81\xFD\x8F\x01\x00\x00'
 
 
 def runtime(image, base):
@@ -87,7 +88,12 @@ def check(identity):
     path_site = game['tribePath']
     wall_owner = game['wallOwnerCheck']
     breach = game['breachLordMove']
+    climb = re.search(CLIMB, bytes(image), re.S).start()
     checks = {
+        'climbOperandChanged': refused(lua, image, climb + 10, struct.pack('<i', game['climbsTowers'] + 4)),
+        'climbTableShifted': all(refused(lua, image, climb + 10, struct.pack('<i', game['climbsTowers'] + entries * 4))
+                                 for entries in (12, 54, 55, 72)),
+        'climbAmbiguous': refused(lua, image, climb + 0x400, bytes(image[climb:climb + 22])),
         'keepModeChanged': refused(lua, image, keep + 107 - base, b'\x00'),
         'areaOperandChanged': refused(lua, image, path_site + 51 - base, struct.pack('<i', game['areaMap'] + 2)),
         'wallLayerChanged': refused(lua, image, wall_owner + 21 - base, struct.pack('<i', game['tileWallOwner'] + 1)),
@@ -101,7 +107,7 @@ def check(identity):
             'tileMap': hex(game['siegeTileMap']), 'tileLogic': hex(game['tileLogic']),
             'tileWallOwner': hex(game['tileWallOwner']), 'gameState': hex(game['gameState']),
             'players': hex(game['players']), 'breachLordMove': hex(breach),
-            'keepWalkTest': hex(game['keepWalkTest']), 'refusals': checks}
+            'keepWalkTest': hex(game['keepWalkTest']), 'climbsTowers': hex(game['climbsTowers']), 'refusals': checks}
 
 
 if __name__ == '__main__':

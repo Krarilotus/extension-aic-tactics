@@ -1,5 +1,6 @@
 #include "aic_tactics/army.hpp"
 #include "aic_tactics/allies.hpp"
+#include "aic_tactics/groups.hpp"
 #include "aic_tactics/runtime.hpp"
 #include "aic_tactics/shc141_groups.hpp"
 #include <cstring>
@@ -21,9 +22,23 @@ template<class T> T& at(unsigned int address) { return *reinterpret_cast<T*>(add
 int& field(int player, unsigned int address) { return at<int>(address + player * PlayerStride); }
 int reservePlayer;
 int excludedCounts[9][11];
-typedef void (__thiscall *PlayerAction)(void*, int);
 typedef int (__thiscall *TwoQuery)(void*, int, int);
 typedef void (__thiscall *TwoAction)(void*, int, int);
+
+// Calls the native recruitment update as its native caller does, with the
+// player in EDI: patches inside it read the caller's saved EDI.
+void recruit(void* aic, int player)
+{
+    const unsigned int update = nativeBindings.recruitUpdate;
+    __asm {
+        push edi
+        mov edi, player
+        push edi
+        mov ecx, aic
+        call update
+        pop edi
+    }
+}
 
 bool enabled(int player)
 {
@@ -31,6 +46,13 @@ bool enabled(int player)
     const int character = field(player, (nativeBindings.players + 0x2300));
     return character >= 2 && character <= 17
         && configurations[character - 1].preparation == PrepareDuringAttack;
+}
+
+// A returning reserve keeps its owner while any of its groups has members,
+// also when its AI no longer prepares during attacks.
+bool owned(int player)
+{
+    return enabled(player) || (player >= 1 && player <= 8 && reserves[player].returning);
 }
 
 int playerAicValue(void* aic, int player, int offset)
@@ -112,26 +134,35 @@ bool destinationRoom(void* aic, int player, int role)
     if (role == 20) configured = playerAicValue(aic, player, 0x29C);
     if (configured < 1) configured = 1;
     if (configured > count) return false;
-    bool room = false;
-    for (int index = first; index < first + configured; ++index) {
-        const ReserveGroup group = activeGroup(player, index);
-        if (!validGroup(group, player)) {
-            // The native selector checks UID, not lifecycle. Wait for its
-            // pending deletion to retire the UID before admitting a purchase.
-            if (group.id > 0 && group.id < 1250
-                && at<unsigned int>(Tribes + group.id * nativeBindings.tribeStride + 0x34) == group.uid) return false;
-            TribeAvailability available;
-            return queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28),
-                1250, nativeBindings.tribeStride, player, available) && available.freeSlots > 0;
-        }
-        const int groupLimit = configured > 1 ? 1000 : 3200;
-        const int poolLimit = static_cast<int>(nativeBindings.unitCapacity);
-        if (size(group, player) < (groupLimit < poolLimit ? groupLimit : poolLimit)) room = true;
-    }
-    return room;
+    // The native selector allocates the first missing slot's group and waits
+    // for a group pending deletion; a slot outside the group records is no room.
+    // The free records are counted only when no live group has room.
+    if (groupRangeAvailable(player, slots[first], configured, 0, configured > 1)) return true;
+    TribeAvailability available;
+    const int freeGroups = queryTribeAvailability(reinterpret_cast<const unsigned char*>(Tribes + 0x28),
+        1250, nativeBindings.tribeStride, player, available) ? available.freeSlots : 0;
+    return groupRangeAvailable(player, slots[first], configured, freeGroups, configured > 1);
 }
 
-void transferReturningReserve(void* aic, int player)
+// Moves a live unit from `source` into the role's native attack group that the
+// native selector picks, when the role's groups have room. Native add/remove
+// maintain size, selection bits, unit group UID and movement speed. No raw
+// membership or unit-order writes.
+bool joinAttackGroup(void* aic, int player, int unit, int source, int role)
+{
+    if (!destinationRoom(aic, player, role)) return false;
+    typedef int (__thiscall *FindGroup)(void*, int, int, int);
+    const int destination = reinterpret_cast<FindGroup>(nativeBindings.findAttackGroup)(aic, player, unit, role);
+    if (destination <= 0 || destination >= 1250 || destination == source
+        || at<short>(Tribes + destination * nativeBindings.tribeStride + 0x40) != 2) return false;
+    reinterpret_cast<TwoAction>(nativeBindings.removeUnitFromTribe)(reinterpret_cast<void*>(Tribes), unit, source);
+    reinterpret_cast<TwoAction>(nativeBindings.addUnitToTribe)(reinterpret_cast<void*>(Tribes), unit, destination);
+    return true;
+}
+
+// A reserve whose AI no longer prepares during attacks drains into the native
+// attack groups regardless of the current role and army quotas.
+void transferReturningReserve(void* aic, int player, bool drain)
 {
     ReserveState& state = reserves[player];
     int moved = 0, inspectedWords = 0;
@@ -149,13 +180,15 @@ void transferReturningReserve(void* aic, int player)
             ++inspectedWords;
             continue;
         }
-        const int current = field(player, (nativeBindings.players + 0x2BA8) + (role - 10) * 4);
-        const int combat = field(player, (nativeBindings.players + 0x30F0)) - field(player, (nativeBindings.players + 0x2BA8));
-        if (current >= roleLimit(aic, player, role) || (role != 10 && combat >= combatLimit(aic, player))) {
-            state.transferSlot = (index + 1) % 22;
-            state.transferWord = 0;
-            ++inspectedWords;
-            continue;
+        if (!drain) {
+            const int current = field(player, (nativeBindings.players + 0x2BA8) + (role - 10) * 4);
+            const int combat = field(player, (nativeBindings.players + 0x30F0)) - field(player, (nativeBindings.players + 0x2BA8));
+            if (current >= roleLimit(aic, player, role) || (role != 10 && combat >= combatLimit(aic, player))) {
+                state.transferSlot = (index + 1) % 22;
+                state.transferWord = 0;
+                ++inspectedWords;
+                continue;
+            }
         }
         unsigned int bits = at<unsigned short>(Tribes + source.id * nativeBindings.tribeStride + 0x60 + state.transferWord * 2);
         ++inspectedWords;
@@ -166,20 +199,12 @@ void transferReturningReserve(void* aic, int player)
             const unsigned int address = Units + unit * 0x490;
             if (at<short>(address + 0x8C) != 2 || at<short>(address + 0x2A0) != 0 || at<int>(address + 0x3C8) <= 0
                 || at<short>(address + 0x42A) != role) continue;
-            if (!destinationRoom(aic, player, role)) return;
-            typedef int (__thiscall *FindGroup)(void*, int, int, int);
-            const int destination = reinterpret_cast<FindGroup>(nativeBindings.findAttackGroup)(aic, player, unit, role);
-            if (destination <= 0 || destination >= 1250 || destination == source.id
-                || at<short>(Tribes + destination * nativeBindings.tribeStride + 0x40) != 2) return;
-            // Native add/remove maintain size, selection bits, unit group UID
-            // and movement speed. No raw membership or unit-order writes.
-            reinterpret_cast<TwoAction>(nativeBindings.removeUnitFromTribe)(reinterpret_cast<void*>(Tribes), unit, source.id);
-            reinterpret_cast<TwoAction>(nativeBindings.addUnitToTribe)(reinterpret_cast<void*>(Tribes), unit, destination);
+            if (!joinAttackGroup(aic, player, unit, source.id, role)) return;
             ++field(player, (nativeBindings.players + 0x2BA8) + (role - 10) * 4);
             ++field(player, (nativeBindings.players + 0x30F0));
             ++moved;
-            if (moved == 16 || field(player, (nativeBindings.players + 0x2BA8) + (role - 10) * 4) >= roleLimit(aic, player, role)
-                || (role != 10 && field(player, (nativeBindings.players + 0x30F0)) - field(player, (nativeBindings.players + 0x2BA8)) >= combatLimit(aic, player))) {
+            if (moved == 16 || !drain && (field(player, (nativeBindings.players + 0x2BA8) + (role - 10) * 4) >= roleLimit(aic, player, role)
+                || (role != 10 && field(player, (nativeBindings.players + 0x30F0)) - field(player, (nativeBindings.players + 0x2BA8)) >= combatLimit(aic, player)))) {
                 wordFinished = false;
                 break;
             }
@@ -202,7 +227,7 @@ int __cdecl isReserveUnit(int unit)
     const int group = at<short>(address + 0x2D8);
     if (group <= 0 || group >= 1250) return 0;
     const int player = reserveGroupOwner[group];
-    if (!enabled(player) || at<short>(address + 0x96) != player
+    if (!owned(player) || at<short>(address + 0x96) != player
         || at<unsigned int>(address + 0x2E4) != reserveGroupUID[group]) return 0;
     ReserveGroup identity = {group, reserveGroupUID[group]};
     if (!validGroup(identity, player)) return 0;
@@ -237,7 +262,57 @@ void resetReserveCensus()
     std::memset(reserveGroupOwner, 0, sizeof(reserveGroupOwner));
     std::memset(reserveGroupUID, 0, sizeof(reserveGroupUID));
     std::memset(excludedCounts, 0, sizeof(excludedCounts));
-    for (int player = 1; player <= 8; ++player) if (enabled(player)) indexGroups(player);
+    for (int player = 1; player <= 8; ++player) if (owned(player)) indexGroups(player);
+}
+
+// After a save is restored: the reserve of an AI that no longer prepares during
+// attacks becomes a returning reserve while it names a group. Then the group
+// index is rebuilt for the reserves this module owns. Before any feature has
+// published the native bindings, no hook reads the reserves.
+void __cdecl restoreReserves()
+{
+    if (!nativeBindings.players) return;
+    for (int player = 1; player <= 8; ++player) {
+        if (enabled(player)) continue;
+        ReserveState& state = reserves[player];
+        state.deployed = 0;
+        state.returning = 0;
+        for (int index = 0; index < 22; ++index) if (state.groups[index].id) state.returning = 1;
+    }
+    resetReserveCensus();
+}
+
+void __cdecl reassignRole(int character, int from, int to, int type)
+{
+    if (!nativeBindings.players || !nativeBindings.aicRecords || !nativeBindings.findAttackGroup
+        || !nativeBindings.removeUnitFromTribe || !nativeBindings.addUnitToTribe
+        || character < 2 || character > 17 || from < 10 || from > 20 || to < 10 || to > 20 || from == to) return;
+    // The native AI state holds the AIC record of AI 1 at 0x2A4.
+    void* aic = reinterpret_cast<void*>(nativeBindings.aicRecords - 0x2A4);
+    for (int player = 1; player <= 8; ++player) {
+        if (field(player, (nativeBindings.players + 0x2300)) != character) continue;
+        int& fromCount = field(player, (nativeBindings.players + 0x2BA8) + (from - 10) * 4);
+        int& toCount = field(player, (nativeBindings.players + 0x2BA8) + (to - 10) * 4);
+        bool room = true;
+        for (int index = 0; index < 22 && room; ++index) {
+            const ReserveGroup source = activeGroup(player, index);
+            if (roles[index] != from || !validGroup(source, player)) continue;
+            for (int word = 0; word < static_cast<int>(nativeBindings.tribeMemberWords) && room; ++word) {
+                const unsigned int bits = at<unsigned short>(Tribes + source.id * nativeBindings.tribeStride + 0x60 + word * 2);
+                for (int bit = 0; bit < 16 && room; ++bit) {
+                    const int unit = word * 16 + bit;
+                    if (!(bits & (1U << bit)) || !liveMember(player, unit, source.id)) continue;
+                    const unsigned int address = Units + unit * 0x490;
+                    if (at<short>(address + 0x42A) != from || at<short>(address + 0x8E) != type) continue;
+                    room = toCount < roleLimit(aic, player, to) && joinAttackGroup(aic, player, unit, source.id, to);
+                    if (!room) break;
+                    at<short>(address + 0x42A) = static_cast<short>(to);
+                    if (fromCount > 0) --fromCount;
+                    ++toCount;
+                }
+            }
+        }
+    }
 }
 
 void countReserveUnit(int unit)
@@ -272,7 +347,7 @@ void completeReserveCensus()
 void __fastcall recruitWithReserve(void* aic, void*, int player)
 {
     if (!enabled(player) || !reserves[player].deployed || reserves[player].returning || reservePlayer) {
-        reinterpret_cast<PlayerAction>(nativeBindings.recruitUpdate)(aic, player);
+        recruit(aic, player);
         return;
     }
     ReserveState& state = reserves[player];
@@ -299,7 +374,7 @@ void __fastcall recruitWithReserve(void* aic, void*, int player)
     field(player, (nativeBindings.players + 0x2BA4)) = 0;
     field(player, (nativeBindings.players + 0x3108)) = state.recruitCursor;
     reservePlayer = player;
-    reinterpret_cast<PlayerAction>(nativeBindings.recruitUpdate)(aic, player);
+    recruit(aic, player);
     reservePlayer = 0;
     state.recruitCursor = field(player, (nativeBindings.players + 0x3108));
     field(player, (nativeBindings.players + 0x3108)) = savedCursor;
@@ -325,9 +400,14 @@ int __fastcall reserveRecruitType(void* aic, void*, int player, int role)
 
 void prepareArmyUpdate(void* aic, int player)
 {
-    if (!enabled(player)) return;
+    if (player < 1 || player > 8) return;
+    const bool prepares = enabled(player);
     ReserveState& state = reserves[player];
-    if (state.returning && field(player, (nativeBindings.players + 0x2BA4)) == 0) transferReturningReserve(aic, player);
+    if (!prepares && !state.returning) return;
+    if (state.returning && field(player, (nativeBindings.players + 0x2BA4)) == 0) transferReturningReserve(aic, player, !prepares);
+    if (prepares) return;
+    for (int index = 0; index < 22; ++index) if (size(state.groups[index], player) > 0) return;
+    std::memset(&state, 0, sizeof(state));
 }
 
 void finishArmyUpdate(int player, int phaseBefore)

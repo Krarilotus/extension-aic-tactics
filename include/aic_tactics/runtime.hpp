@@ -92,10 +92,9 @@ extern int safePlacementFallback;
 extern int engineerRoleFallback;
 extern int siegePaymentFallback;
 extern int siegePaymentPolicy[17];
+extern int releasedSiegeCrew;
 extern int largeSiegeFallback;
-extern int siegeForceMaximumFallback;
 extern int largeSiegePolicy[17];
-extern int siegeForceMaximum[17];
 extern int siegeHarassFallback;
 extern int siegeCatapultRange;
 extern int siegeHarassMinimumFallback;
@@ -115,13 +114,13 @@ struct SiegeHarassCensus {
 struct SiegeHarassPlan {
     int target;
     int lordUID;
-    unsigned int firstSeenTick;
+    // Gathering: start of the wait. Engaged: the advance or the last shot.
+    unsigned int phaseTick;
     unsigned int nextDecisionTick;
-    int cursor;
+    int side; // Side number of a saved plan without a compass octant, else 0.
     int phase;
-    int issuedCount;
-    int x;
-    int y;
+    int compass; // 1..8: the side's compass octant + 1.
+    int unused[2]; // Keeps the saved nine-word layout.
 };
 extern SiegeHarassCensus siegeHarassCensus[9];
 extern SiegeHarassPlan siegeHarassPlans[9];
@@ -137,6 +136,8 @@ int __cdecl failedSiegeTent(int tribe, int point);
 int __fastcall placeSiegeTentAndRecoverEngineers(void* troopValue, void*, int tribe,
     int command, unsigned int distance, int instruction);
 void __fastcall buildLargerSiegeForce(void* aic, void*, int player);
+int __cdecl recordTentWalk(int unit, int result);
+void __fastcall chargeSiegePlacement(void* buildings, void*, int player, int type, int flag);
 int __cdecl siegeResourceAdmission(int player, int command);
 int __cdecl siegePaymentEnabledForGoldOffset(int playerStrideOffset);
 extern unsigned int integrityDigest[2];

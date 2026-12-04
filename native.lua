@@ -50,47 +50,74 @@ function M.new(game)
   local siegeDirectHook
   local siegeHarassHooks
   local siegeRecoveryInstalled = false
-  local largerSiegeInstalled = false
   local engineerRoleHook
   local intervalBytes = {0x8B,0x84,0xAA,0x64,0x01,0x00,0x00,0x8B,0xE8,0xF7,0xDD,0x1B,0xED,0x83,0xC5,0x02}
+  local tentWalkHook
+  local assaultPlacementHook
   function native.preflightAssaultCrewRecovery()
-    local target = require('native-context').call(game.siegeAssaultPlacementCall,
-      'AI assault siege construction')
-    assert(target == (siegeRecoveryInstalled and native.placeSiegeTentAndRecoverEngineers
-        or game.siegePlaceTent),
+    -- The batch hook reads the authored siege lists from AIC Loader's records.
+    bindings.requireBindings(game, {'AICLayout'})
+    local context = require('native-context')
+    local target = context.call(game.siegeAssaultPlacementCall, 'AI assault siege construction')
+    assert(target == (assaultPlacementHook or game.siegePlaceTent),
       'AIC Tactics: AI assault siege construction was replaced')
+    local batch = context.call(game.siegeAssaultBatchCall, 'AI assault siege batch')
+    assert(batch == (siegeRecoveryInstalled and native.buildLargerSiegeForce
+        or game.siegeAssaultBatch),
+      'AIC Tactics: AI assault siege batch was replaced')
+    local charge = context.call(game.siegeChargeCall, 'building placement charge')
+    assert(charge == (siegeRecoveryInstalled and native.chargeSiegePlacement or game.siegeCharge),
+      'AIC Tactics: building placement charge was replaced')
+    local walk = context.call(game.siegeTentWalkCall, 'AI assault tent walk')
+    assert(not tentWalkHook or walk == tentWalkHook, 'AIC Tactics: AI assault tent walk was replaced')
+    local area = game.siegeTentAreaTest
+    assert(core.readInteger(area + 10) == game.areaMap and core.readInteger(area + 0x1f) == game.areaPathFinder
+        and context.call(area + 0x23, 'AI assault tent area test') == game.areaRoute,
+      'AIC Tactics: AI assault tent area test was replaced')
   end
   function native.activateAssaultCrewRecovery()
     if siegeRecoveryInstalled then return end
     native.preflightAssaultCrewRecovery()
-    local site = game.siegeAssaultPlacementCall
-    core.writeCode(site, {core.callTo(native.placeSiegeTentAndRecoverEngineers)})
+    -- Instruction 15's destination setter call also hands its result to the crew check.
+    local walk = game.siegeTentWalkCall
+    tentWalkHook = core.allocateAssembly([[
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      call setter
+      push eax
+      push dword [esp + 8]
+      call record
+      add esp, 8
+      ret 16
+    ]], {setter = require('native-context').call(walk, 'AI assault tent walk'),
+      record = native.recordTentWalk})
+    core.writeCode(walk, {core.callTo(tentWalkHook)})
+    -- A rejected crew's engineers go back into the batch's crew budget, which
+    -- the batch keeps at [esp + 0x10] before it pushes the placement's arguments.
+    assaultPlacementHook = core.allocateAssembly([[
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      call place
+      mov edx, dword [released]
+      mov dword [released], 0
+      add dword [esp + 0x24], edx
+      ret 16
+    ]], {place = native.placeSiegeTentAndRecoverEngineers, released = native.releasedSiegeCrew})
+    core.writeCode(game.siegeAssaultPlacementCall, {core.callTo(assaultPlacementHook)})
+    core.writeCode(game.siegeAssaultBatchCall, {core.callTo(native.buildLargerSiegeForce)})
+    core.writeCode(game.siegeChargeCall, {core.callTo(native.chargeSiegePlacement)})
     siegeRecoveryInstalled = true
   end
-  function native.preflightLargerSiegeForce()
-    native.preflightAssaultCrewRecovery()
-    local target = require('native-context').call(game.siegeAssaultBatchCall,
-      'AI assault siege batch')
-    assert(target == (largerSiegeInstalled and native.buildLargerSiegeForce
-        or game.siegeAssaultBatch),
-      'AIC Tactics: AI assault siege batch was replaced')
-  end
-  function native.activateLargerSiegeForce()
-    if largerSiegeInstalled then return end
-    native.preflightLargerSiegeForce()
-    native.activateAssaultCrewRecovery()
-    local site = game.siegeAssaultBatchCall
-    core.writeCode(site, {core.callTo(native.buildLargerSiegeForce)})
-    largerSiegeInstalled = true
-  end
-  function native.configureLargerSiegeForce(fallback, maximum)
+  function native.preflightLargerSiegeForce() native.preflightAssaultCrewRecovery() end
+  function native.activateLargerSiegeForce() native.activateAssaultCrewRecovery() end
+  function native.configureLargerSiegeForce(fallback)
     assert(type(fallback) == 'boolean',
       'AIC Tactics: largerSiegeForces must be boolean')
-    assert(type(maximum) == 'number' and maximum == math.floor(maximum)
-        and maximum >= 0 and maximum <= 64,
-      'AIC Tactics: siegeForceMax must be 0 to 64')
     core.writeInteger(native.largeSiegeFallback, native.enableOptional('LargerSiegeForce', fallback) and 1 or 0)
-    core.writeInteger(native.siegeForceMaximumFallback, maximum)
   end
   function native.preflightSafePlacement()
     native.preflightAssaultCrewRecovery()
@@ -702,14 +729,14 @@ handled:
   function native.activateAllyRelief() native.activateCombat() end
   function native.preflightAllyGoods()
     native.preflightCombat()
-    native.preflightRaids()
+    native.preflightBuildingCensus()
     allyBindings.preflight(game, allyGoldHooks)
   end
   function native.activateAllyGoods()
     if allyGoldHooks then return end
     native.preflightAllyGoods()
     native.activateCombat()
-    native.activateRaids()
+    native.activateBuildingCensus()
     allyGoldHooks = allyBindings.install(game, native.allyGoldRequestAllowed, native.allyGoldRequestCommand)
   end
   -- The keep order installs nothing; it runs in relief's hooks.
@@ -802,7 +829,7 @@ handled:
   local recruitment = {'AICLayout', 'Grace', 'Layout', 'Interval', 'Army', 'Groups', 'Recruitment', 'Queries'}
   local combat = {'AICLayout', 'Grace', 'Layout', 'Interval', 'Target', 'Army', 'Groups', 'Projectiles',
     'Recruitment', 'Queries', 'Market', 'Combat'}
-  local siege = {'Layout', 'Army', 'Groups', 'Market', 'Siege'}
+  local siege = {'Layout', 'Army', 'Groups', 'Market', 'Siege', 'Area'}
   local function plus(list, ...)
     local groups = {table.unpack(list)}
     for _, key in ipairs({...}) do groups[#groups + 1] = key end
@@ -812,7 +839,7 @@ handled:
   optional('Recruitment', 'weighted recruitment', recruitment)
   optional('Composition', 'defender composition', recruitment, 'Recruitment')
   optional('Combat', 'attack control', combat)
-  optional('Raids', 'raid targeting', combat, 'Combat')
+  optional('Raids', 'raid targeting', plus(combat, 'Siege', 'RaidPhase'), 'Combat')
   optional('SafePlacement', 'safe siege placement', siege)
   optional('SiegePayment', 'siege resource payment', siege, 'SafePlacement')
   optional('SiegeHarassment', 'coordinated siege harassment', plus(siege, 'GroupMove'), 'SafePlacement',
@@ -826,7 +853,7 @@ handled:
   optional('AllyRelief', 'ally relief', {'AICLayout', 'Layout', 'Army', 'Groups', 'Market', 'Siege', 'Allies', 'GroupMove',
     'Playable', 'Area'},
     'Combat')
-  optional('AllyGoods', 'ally goods', {'AICLayout', 'Layout', 'Market', 'Allies'}, 'Combat', 'Raids')
+  optional('AllyGoods', 'ally goods', {'AICLayout', 'Layout', 'Market', 'Allies'}, 'Combat')
   optional('AllyGates', 'relief gate opening', {'Layout', 'Gate'}, 'AllyRelief')
   optional('AllyReliefKeep', 'relief on the keep', {'Layout', 'Keep'}, 'AllyRelief')
   optional('TowerCrew', 'siege tower crews', {'Grace', table.unpack(siege)})

@@ -4,8 +4,25 @@
 sites, tries another point in the game's search, and prevents construction on
 friendly units. A rejected harassment tent keeps the game's grid mark so the
 next search can try another site, and waits before retrying. If final assault
-placement fails, it restores the old reservation and
-returns the selected assault engineers to their attack group. `false` retains
+placement fails, it restores the old reservation. The selected assault
+engineers can then crew the batch's later engines; those no later engine takes
+return to their attack group. A selected assault crew smaller than its
+engine's native crew, or with a member the game's area test cannot connect to
+the lead engineer, places no tent and goes the same way. When the game places
+an assault tent but gives none of its crew the order into it, the tent is
+deleted as the player's delete command deletes a building. What placement took
+from stock goes back; a good with no room left in the stockpiles is lost, as
+with the player's own delete. In Siege That, the game's refund restores its
+siege account. The game's search then places the tent again elsewhere, at most
+three times. When the game gives some of the crew that order, the tent stays.
+An engineer it could not send keeps that tent's crew group; the tent is its
+target only when the game set that target before turning down the walk, and
+Improved Siege Engines' retry can then send it again. An assault batch takes
+no more engines than free native tribe slots; when it can take every free
+attack engineer, one slot stays free to rebuild their group. Before each
+assault batch, idle attack engineers in another group, such as a crew group
+kept from an earlier wave or a save, rejoin their group.
+`false` retains
 native placement. If absent, the
 AI inherits the module's **Protect units at siege sites** switch
 (`safeSiegePlacement`, default OFF).
@@ -23,12 +40,29 @@ the native debit and skips the defensive path's extra gold subtraction when
 this policy is enabled. `false` retains native admission. Its module
 fallback, `actualSiegeResourcePayment`, is OFF.
 
-`CoordinatedSiegeHarassment` is an optional boolean. `true` gathers mobile
-catapults and fire ballistas before sending them to separate reachable firing
-positions using their current native target ranges. Its module fallback is OFF. `SiegeHarassMinEngines` is an optional
-integer from 0 to 20; it defaults to the module fallback of 3. The AI waits for
-that many ready engines, then permits a reachable pair after one game month (800
-ticks). Zero or one permits a single ready engine. The existing
+`CoordinatedSiegeHarassment` is an optional boolean. `true` makes mobile
+catapults and fire ballistas attack a castle together from one side. Its module
+fallback is OFF. `SiegeHarassMinEngines` is an optional integer from 0 to 20; it
+defaults to the module fallback of 3.
+
+- **One side per castle.** The engines attack from the compass direction
+  nearest to the AI's own keep. They try the next side only when they cannot
+  reach their firing places there, or when no engine has fired from it for one
+  game month (800 ticks).
+- **Firing engines stay.** An engine that aims or fires gets no new order, also
+  when other engines are built or lost. This includes an engine that fires from
+  where it was built.
+- **New engines join.** While an engine fires or a group advances, new engines
+  go straight to a free firing place on that side.
+- **A new group waits behind the line.** Otherwise the engines wait 10
+  tiles behind their firing places. When `SiegeHarassMinEngines` engines wait
+  there, they all advance at once; engines already firing from that side's
+  firing places count toward them.
+  If the game accepts fewer advance orders, they wait again. After one game month a waiting pair may advance; zero or one
+  lets a single engine go.
+
+Firing places stand at three quarters of the shorter engine range from the
+target keep, using the current native target ranges. The existing
 `HarassingSiegeEnginesMax` remains the total limit; it can already exceed eight
 without enlarging the eight-entry AIC composition array. These two fields are
 independent of payment.
@@ -36,14 +70,14 @@ With Rebalancer's ranges applied, the catapult range is Rebalancer's. Otherwise
 catapults join only while the game's own range code is unchanged.
 
 `LargerSiegeForces` is an optional boolean, OFF by default. When true, the AI
-repeats its authored main-assault `SiegeEngine1..8` mix while engineers, native
-tribe slots and safe construction sites remain available. A partly free native
-tribe pool can still produce a partial batch. `SiegeForceMax` is an
-optional integer from 0 to 64, with module fallback 0. It limits equipment
-already active or under construction in the current wave plus new construction;
-0 lets the available engineers determine the force size. This policy is
-separate from harassment and resource payment. The existing `AttMaxEngineers`
-still limits available crews.
+goes through its authored main-assault `SiegeEngine1..8` list again and again
+until its free attack engineers cannot crew the next engine. Each round is the
+game's own batch and starts at the engine where the last round stopped.
+Dying engineers and engineers already on their way into a tent do not count.
+The list stops when the free attack engineers cannot crew the next engine,
+when a whole round of the list gets no full crew into a tent, or when native
+tribe slots run out, as in every assault batch above. This policy is separate from harassment and resource
+payment. The existing `AttMaxEngineers` limits the attack engineers.
 
 ```json
 {
@@ -52,7 +86,6 @@ still limits available crews.
   "CoordinatedSiegeHarassment": true,
   "SiegeHarassMinEngines": 4,
   "LargerSiegeForces": true,
-  "SiegeForceMax": 10,
   "HarassingSiegeEnginesMax": 10
 }
 ```

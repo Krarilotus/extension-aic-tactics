@@ -68,7 +68,15 @@ function M.new(native)
       end
     end
   end
-  return {wordCount = size, capture = capture, validate = validate, restore = restore,
+  -- Whether a player has an attack target commitment or its lifecycle.
+  local function commits(values)
+    local targetOffset = 3 + 9 * 12
+    for index = targetOffset, targetOffset + 9 * 3 + 8 do
+      if values[index] ~= 0 then return true end
+    end
+    return false
+  end
+  return {wordCount = size, capture = capture, validate = validate, restore = restore, commits = commits,
     initialize = function()
       for _, block in ipairs(blocks) do core.setMemory(block[1], 0, block[2] * 4) end
     end}

@@ -8,14 +8,16 @@ local names = {'gameTick','rngState','rngValue','rngNext','initialDefenseTicks',
     'findSortieGroup','findAttackGroup','returnTribe','removeUnitFromTribe','relayRaidOrder','mapRows','attackGroupSlots','recruitUpdate','rangedSortieNative','meleeSortieNative',
     'recruitEuropean','recruitNonEuropean','scenarioMode','scenarioCustom','scenarioMission','moat','moatVacancies','findRecruitmentBuilding','attackRecruitType','raidMaximum',
     'defenseTypes','specialDefenders','defenseSlots','raidTypes','equipmentRecipes',
-    'selectAttackTarget','computeNervousness','updateAIPlayerState','returnAttack','hasNoTroopsOrAllDiggers','updateRaids','combatValue','troopValues','marketPrice','gameState',
+    'selectAttackTarget','computeNervousness','updateAIPlayerState','returnAttack','hasNoTroopsOrAllDiggers','updateRaids','raidActivity','combatValue','troopValues','marketPrice','gameState',
     'originalSiegeTileCheck','siegeTileOccupancyOffset','siegeTileMap','siegeTentPointX',
     'siegeTribeIndexOffset','siegePlacementFail','siegeResourceCheck','siegeGroupMove',
-    'clearGroupMoveFlags','siegePlaceTent','popUnitFromTribe','siegeAssaultBatch','siegeUnitCount',
+    'clearGroupMoveFlags','siegePlaceTent','popUnitFromTribe','siegeAssaultBatch',
     'siegeGetUnitForIndex','siegeFireRange',
     'attackPatrolDispatch','attackPatrolDestination','troopValueState','playableTiles',
     'areaMap','areaRoute','areaPathFinder','tileLogic','tileWallOwner',
-    'distanceLayers','distanceLayerIndex','tribeRallyPoints','tribeRallyCount','keepWalkTest','keepBreachTest'}
+    'distanceLayers','distanceLayerIndex','tribeRallyPoints','tribeRallyCount','keepWalkTest','keepBreachTest','climbsTowers',
+    'siegeAnglePlacedBuilding','siegeTentCommands','siegeTentCrews',
+    'resourceGain','destroyBuilding','deleteFlag','gameMode','siegeCharge','buildingRefund'}
 local function ownerLayout()
   local layout = modules.aicloader:getNativeAICLayout()
   assert(type(layout) == 'table' and layout.version == 1 and layout.characters == 16 and layout.stride == 676
@@ -54,6 +56,7 @@ local owners = {
   Queries = {'native-aic-queries'},
   Market = {'native-combat-bindings', 'resolveMarket'},
   Combat = {'native-combat-bindings'},
+  RaidPhase = {'native-combat-bindings', 'resolveRaidPhase'},
   Siege = {'native-siege-bindings'},
   GroupMove = {'native-siege-bindings', 'resolveGroupMove'},
   Engineer = {'native-role-bindings'},

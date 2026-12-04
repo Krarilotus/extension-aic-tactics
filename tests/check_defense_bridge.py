@@ -149,7 +149,7 @@ local bindings=require('native-bindings')
 preparedGame=bindings.resolve()
 bindings.requireBindings(preparedGame, {'AICLayout', 'Grace', 'Layout', 'Interval', 'Target'})
 package.loaded['aicTactics.dll']={configurationSize=352,configuration=0x3050000,
-  nativeBindings=0x3051000,nativeBindingsSize=376,allyBindings=0x3052000,allyBindingsSize=56,
+  nativeBindings=0x3051000,nativeBindingsSize=416,allyBindings=0x3052000,allyBindingsSize=56,
   resetDefenseCensus=0x3070000,countDefenseUnit=0x3070020}
 native=require('native').new(preparedGame)
 native.preflightCombat();native.preflightRaids()
@@ -376,12 +376,13 @@ if a.combat:
         'preserveRandomWaveRequirement','isReserveUnit','observedUnitDamage','observedEntityDamage',
         'observedFireDamage','updateOffensiveArmy','selectOpponent','updateOffensiveRaids',
         'returnFromAttack','recruitWithReserve','reserveRecruitType','resetRaidBuildingCensus',
-        'countRaidBuilding','completeRaidBuildingCensus']
+        'countRaidBuilding','completeRaidBuildingCensus','admitRaidSlot']
     native=g.native
     functions={name:0x3070100+i*32 for i,name in enumerate(names)}
     for name,address in functions.items(): native[name]=address
     for index,name in enumerate(['originalUnitDamage','originalEntityDamage','originalFireDamage','legacyTargetPolicy']):
         native[name]=0x306F000+index*4
+    native.raidCountActive=0x306F010
     g.core.writeInteger=put
     hooks=native.game.combatSites
     sites=[(hooks.unitReset,7,'resetCombatCensus',None),(hooks.unitCount,8,'countCombatUnit',UC_X86_REG_EBP),
@@ -392,6 +393,17 @@ if a.combat:
     original_combat={site:bytes(uc.mem_read(site,length)) for site,length,_,_ in sites}
     native.activateCombat(); native.activateRaids(); native.activateCombat(); native.activateRaids()
     wrapped_combat={site:bytes(uc.mem_read(site,length)) for site,length,_,_ in sites}
+    # Raid activation installs both activity checks with their gathering
+    # branch, leaves the raid move alone and then lets the raid policies act.
+    assert get(native.raidCountActive)==1
+    def calls(stub,target):
+        return any(uc.mem_read(stub+i,1)[0] in (0xE8,0xE9) and stub+i+5+get(stub+i+1)==target for i in range(32))
+    for site in (native.game.raidOrderCheck,native.game.raidMoveCheck):
+        assert uc.mem_read(site,1)[0]==0xE9,hex(site)
+        stub=site+5+get(site+1)
+        assert calls(stub,functions['admitRaidSlot']) and calls(stub,site+5) and calls(stub,native.game.raidGathering),hex(site)
+    move=native.game.updateRaids+852
+    assert bytes(uc.mem_read(move,5))==pe.get_data(move-base,5),hex(move)
     returns={'commitOpponent':1,'preserveRandomWaveRequirement':0,'isReserveUnit':0}
     combat_calls=[]
     inverse={address:name for name,address in functions.items()}

@@ -258,4 +258,57 @@ function M.resolve(game)
     marketPrice=market.marketPrice,gameState=market.gameState,
     combatSites=hooks,combatOriginals=original,combatCalls=calls}
 end
+
+-- The raid phase of the native raid update: a running raid countdown, or raid
+-- troops at the native raid maximum, leads each raid slot group (slots 180 to
+-- 185) to the native activity check (+474) before its target choice and raid
+-- order (+637), and the two moving slots to the activity check before their
+-- raid move (+713). Otherwise the slot gathers: the gathering branch (+323)
+-- checks the interval and the activity and moves the slot to one of its own
+-- buildings.
+function M.resolveRaidPhase(game)
+  local raid=game.updateRaids
+  local function operand(offset,expected)
+    assert(core.readInteger(raid+offset)==expected,'AIC Tactics: incompatible native raid phase operand')
+  end
+  context.verify(raid+285,'raid phase branches','83 BD ? ? ? ? 00 0F 85 89 00 00 00 8B 54 24 28 8B 44 24 1C 52 50 '..
+    '8B CB E8 ? ? ? ? 39 85 ? ? ? ? 7D 70 83 BD ? ? ? ? 00 0F 85 1C 02 00 00 8B 4C 24 10 6A 01 51 57 8B CB E8')
+  context.verify(raid+435,'raid order activity check','8B 4C 24 10 8B 04 8D ? ? ? ? 3D B6 00 00 00 0F 84 ED 00 00 00 '..
+    '3D B5 00 00 00 0F 84 E2 00 00 00 6A 00 51 57 8B CB E8 ? ? ? ? 85 C0 0F 85')
+  context.verify(raid+580,'raid order','8B 85 ? ? ? ? 50 8B CB E8 ? ? ? ? 8B F8 33 C0 3B F8 74 4A 8B CF 69 C9 2C 03 00 00 '..
+    '8B 91 ? ? ? ? 50 8B 44 24 18 8D 99 ? ? ? ? 52 57 6A 09 50 B9 ? ? ? ? E8 ? ? ? ? 8B 0B 8B 5C 24 20 '..
+    '66 89 BE ? ? ? ? 89 8E ? ? ? ? C7 85 ? ? ? ? 64 00 00 00')
+  context.verify(raid+694,'raid move activity check','83 BD ? ? ? ? 00 0F 85 A9 00 00 00 6A 00 51 57 8B CB E8 ? ? ? ? 85 C0')
+  operand(287,game.players+0x390C)
+  operand(317,game.players+0x30EC)
+  operand(325,game.players+0x2B78)
+  operand(582,game.players+0x2BD4)
+  operand(612,game.buildings+0x14+0xD8);operand(623,game.buildings+0x14+0xD8)
+  operand(633,game.units)
+  operand(651,game.tribes+game.tribeTargetBuilding);operand(657,game.tribes+game.tribeTargetBuildingUID)
+  operand(663,game.players+0x390C)
+  operand(696,game.players+0x2B78)
+  local slots=core.readInteger(raid+442)
+  for slot=0,5 do
+    assert(slots>0 and core.readInteger(slots+slot*4)==180+slot,'AIC Tactics: incompatible native raid slot table')
+  end
+  local activity=context.call(raid+474,'raid activity check')
+  assert(context.call(raid+310,'raid maximum')==game.raidMaximum
+      and context.call(raid+346,'raid gathering activity check')==activity
+      and context.call(raid+713,'raid move activity check')==activity
+      and context.call(raid+637,'raid order')==game.relayRaidOrder,
+    'AIC Tactics: inconsistent native raid phase owners')
+  -- The catapult's height check sums a unit's terrain height (+0xBA) and the
+  -- height of the building it stands on (+0xBC).
+  local heights=game.siegeCatapultUpdate+0x277
+  context.verify(heights,'unit height comparison','0F BF 96 ? ? ? ? 0F BF 87 ? ? ? ? 0F BF 8E ? ? ? ? 2B C2 '..
+    '0F BF 97 ? ? ? ? 2B C1 03 C2')
+  for _,offset in ipairs({3,10}) do
+    assert(core.readInteger(heights+offset)==game.unitRecords+0xBC,'AIC Tactics: incompatible native unit height')
+  end
+  for _,offset in ipairs({17,26}) do
+    assert(core.readInteger(heights+offset)==game.unitRecords+0xBA,'AIC Tactics: incompatible native unit height')
+  end
+  return {raidActivity=activity,raidOrderCheck=raid+474,raidMoveCheck=raid+713,raidGathering=raid+323}
+end
 return M

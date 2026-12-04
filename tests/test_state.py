@@ -15,8 +15,8 @@ def state():
         siegeHarassFallback=190400,siegeHarassMinimumFallback=190404,
         siegeHarassPolicy=190500,siegeHarassMinimum=190600,
         siegeHarassPlans=190700,siegeHarassPlanSize=36,
-        largeSiegeFallback=191100,siegeForceMaximumFallback=191104,
-        largeSiegePolicy=191200,siegeForceMaximum=191300,
+        largeSiegeFallback=191100,
+        largeSiegePolicy=191200,
         patrolOrders=191400,patrolFormation=191500,patrolSpacing=191600,
         patrolOrdersFallback=191700,patrolFormationFallback=191704,patrolSpacingFallback=191708,
         detachedGroups=200000,detachedGroupSize=48,
@@ -32,15 +32,18 @@ def state():
         siegeScreenExtraGroups=192400,siegeScreenExtraGroupsFallback=192320,
         patrolRoutes=210000,patrolRouteSize=40,
         allySettings=220000,allyFallback=221000,allyStates=221100,allyStateSize=264,
-        game={gameTick=0x1FE7DA8,initialDefenseTicks=0x4D34B1,aicRecords=0x23FC8E8+676,unitCapacity=2500,buildingCapacity=2000,tribeMemberWords=157,players=0x115BDF8,tribes=0x1667F78,tribeStride=0x334},
+        game={gameTick=0x1FE7DA8,initialDefenseTicks=0x4D34B1,aicRecords=0x23FC8E8+676,unitCapacity=2500,buildingCapacity=2000,tribeMemberWords=157,players=0x115BDF8,tribes=0x1667F78,tribeStride=0x334,
+          resolved={Layout=true}},
         defenseCensusTick=23000,defenseCensusValid=23004, legacyTargetPolicy=23008,
         incidentSize=2632,combatCensusTick=24000,combatCensusValid=24004,
         combatCensus=25000,targetStates=26000,targetLifecycle=27000,incidents=30000,
         reserveSize=196,reserves=60000,reserveGroupOwner=65000,reserveGroupUID=71000,
-        raidStateSize=96,raidStates=80000,raidGroupCensus=81000,
+        raidStateSize=96,raidStates=80000,raidGroupCensus=82000,
         raidUnitPower=90000,raidStaticDefenses=130000,raidBuildingCensusTick=170000,
         raidBuildingCensusValid=170004,captureIntegrityWithIdentity=180000,
-        observeIntegrityBoundaryWithIdentity=180008,integrityDigest=180004}
+        observeIntegrityBoundaryWithIdentity=180008,integrityDigest=180004,
+        preflightCombat=function()combatPreflights=(combatPreflights or 0)+1 end,
+        activateCombat=function()combatActivations=(combatActivations or 0)+1 end}
       version='0.0.20'
       core={readInteger=function(a)return memory[a] or 0 end,
         readString=function(a,n)
@@ -115,35 +118,49 @@ def test_larger_force_policy_is_part_of_saved_identity():
       memory[native.largeSiegePolicy+4*4]=2
       assert(state.identity()~=original)
       memory[native.largeSiegePolicy+4*4]=0
-      memory[native.siegeForceMaximum+4*4]=1
-      assert(state.identity()~=original)
-      memory[native.siegeForceMaximum+4*4]=0
-      memory[native.siegeForceMaximumFallback]=10
-      assert(state.identity()~=original)
+      assert(state.identity()==original)
     ''')
 
 
-def test_bad_payload_and_configuration_do_not_write():
+def test_bad_payload_does_not_write_and_changed_settings_keep_every_player():
     state().execute('''
+      -- Player 1 plays AI 4 and player 2 AI 9; both prepare during attacks and
+      -- have a deployed reserve group, an attack target and a siege plan.
+      memory[native.game.players+0x2300+0x39F4]=5
+      memory[native.game.players+0x2300+2*0x39F4]=10
+      memory[native.configuration+4*352+316]=1
+      memory[native.configuration+9*352+316]=1
+      for player=1,2 do
+        memory[native.reserves+player*196]=1
+        memory[native.reserves+player*196+20]=40+player
+        memory[native.targetStates+player*12]=3
+        memory[native.targetLifecycle+player*4]=1
+        memory[native.siegeHarassPlans+player*36]=3
+      end
       local bytes=state.capture()
       for _,bad in ipairs({bytes:sub(2),bytes..'x','bad'}) do
         assert(not pcall(state.restore,bad) and writes==0)
       end
-      memory[native.configuration+4*352+280]=0
-      assert(not pcall(state.restore,bytes) and writes==0)
-      memory[native.configuration+4*352+280]=1
-      memory[0x23FC8E8+676+0x184]=24
-      assert(not pcall(state.restore,bytes) and writes==0)
-      memory[0x23FC8E8+676+0x184]=0
-      assert(not pcall(require('state').new(native,false,version).restore,bytes) and writes==0)
-      memory[0x4D34B1]=800
-      assert(not pcall(state.restore,bytes) and writes==0)
-      memory[0x4D34B1]=0
-      memory[native.configuration+4*352+284]=800
-      assert(not pcall(state.restore,bytes) and writes==0)
-      memory[native.configuration+4*352+284]=0
       local bad=bytes:sub(1,#bytes-4)..string.char(255,255,255,127)
       assert(not pcall(state.restore,bad) and writes==0)
+      local function kept(player)
+        return memory[native.reserves+player*196]==1 and memory[native.reserves+player*196+4]==0
+          and memory[native.reserves+player*196+20]==40+player
+          and memory[native.targetStates+player*12]==3 and memory[native.targetLifecycle+player*4]==1
+          and memory[native.siegeHarassPlans+player*36]==3
+      end
+      -- Changed settings or AIC values of AI 4, or a changed setting for all
+      -- AIs, keep every player's records.
+      for _,change in ipairs({{native.configuration+4*352+280,0},{native.configuration+4*352+284,800},
+          {0x23FC8E8+676+3*676+0x184,24},{native.siegeHarassPolicy+4*4,1},{0x4D34B1,800}}) do
+        local saved=memory[change[1]]
+        memory[change[1]]=change[2]
+        state.restore(bytes)
+        assert(kept(1) and kept(2))
+        memory[change[1]]=saved
+      end
+      require('state').new(native,false,version).restore(bytes)
+      assert(kept(1) and kept(2))
     ''')
 
 
@@ -239,7 +256,7 @@ def test_invalid_late_state_rejected_before_any_write():
     state().execute('''
       for _,entry in ipairs({{native.reserves+196+12,22},{native.raidStates+96+12,16},
           {native.raidStates+96+16+16,8},{native.combatCensusValid,2},
-          {native.incidents+2632,2},{native.raidStaticDefenses+4096,2001}}) do
+          {native.incidents+2632,2},{native.raidStaticDefenses+4096,8001}}) do
         memory[entry[1]]=entry[2]
         local invalid=state.capture()
         memory[entry[1]]=0
@@ -251,6 +268,50 @@ def test_invalid_late_state_rejected_before_any_write():
       local captured
       state.callbacks:capture({put=function(_,_,data)captured=data end})
       assert(captured==bytes and writes==0)
+      -- Admission refuses an invalid save before any module restores.
+      memory[native.reserves+196+12]=22
+      local invalid=state.capture()
+      memory[native.reserves+196+12]=0
+      writes=0
+      local reader={exists=function()return true end,get=function()return invalid end}
+      assert(not pcall(state.callbacks.validate,state.callbacks,reader) and writes==0)
+      -- With every feature off, a reserve or split raid group still requires
+      -- this module, and its restore installs the combat hooks.
+      memory[native.configuration+4*352]=0
+      assert(not state.callbacks.isRequired())
+      memory[native.raidStates+96+16]=7
+      assert(state.callbacks.isRequired())
+      memory[native.raidStates+96+16]=0
+      memory[native.reserves+196+20]=41
+      assert(state.callbacks.isRequired())
+      local valid=state.capture()
+      reader.get=function()return valid end
+      combatActivations=0
+      -- A fresh process validates before any feature has resolved the Layout owner.
+      local pools={unitCapacity=2500,buildingCapacity=2000,tribeMemberWords=157}
+      for name in pairs(pools) do native.game[name]=nil end
+      native.game.resolved={}
+      package.loaded['native-layout']={resolve=function()return pools end}
+      state.callbacks:validate(reader)
+      assert(native.game.resolved.Layout==true and native.game.unitCapacity==2500)
+      combatPreflights=0
+      state.callbacks:deserialize(reader)
+      assert(combatActivations==1 and state.capture()==valid)
+      -- An owned restore is refused before any write when attack control
+      -- fails its preflight or its install.
+      local preflight,activate=native.preflightCombat,native.activateCombat
+      state.callbacks:validate(reader)
+      assert(combatPreflights==1)
+      native.preflightCombat=function()native.unavailableFeatures.Combat=true end
+      writes=0
+      assert(not pcall(state.callbacks.validate,state.callbacks,reader) and writes==0)
+      native.unavailableFeatures.Combat=nil
+      native.preflightCombat=preflight
+      native.activateCombat=function()native.unavailableFeatures.Combat=true end
+      state.callbacks:validate(reader)
+      assert(not pcall(state.callbacks.deserialize,state.callbacks,reader) and writes==0)
+      native.unavailableFeatures.Combat=nil
+      native.activateCombat=activate
     ''')
 
 
@@ -263,7 +324,7 @@ def test_native_only_optional_state_does_not_impose_new_package_requirement():
       other.callbacks:validate(reader)
       assert(writes==0)
       reader.required=true
-      -- A save made with other AIC settings loads with empty policy state.
+      -- A save made with other AIC settings is admitted.
       other.callbacks:validate(reader)
       assert(writes==0)
       reader.exists=function()return false end
@@ -369,24 +430,30 @@ def test_saved_hunt_split_and_census_survive_exactly():
       for index,value in ipairs(values) do assert(memory[hunt+(index-1)*4]==value) end
       assert(memory[census+12]==12+65536 and memory[native.lordHuntUnits+4]==3)
       assert(state.capture()==bytes)
-      -- A format-15 save loads: each record gains shelterTick and shelterHost
-      -- 0, and a record that left its hiding castle (phase 3) checks the
-      -- hiding again. A truncated one is refused. Its routes have 9 records of
-      -- 9 words per player.
+      -- A format-14 save with the package fingerprint loads: each ally record
+      -- gains reliefSize 0, each hunt record shelterTick and shelterHost 0,
+      -- and a record that left its hiding castle (phase 3) checks the hiding
+      -- again. Its routes have 9 records of 9 words per player. Each raid
+      -- record's second and third words become 0. A truncated one is refused.
       memory[hunt+16]=7
+      memory[native.raidStates+96]=3;memory[native.raidStates+96+12]=15
+      memory[native.raidStates+96+4]=5;memory[native.raidStates+96+8]=1
       bytes=state.capture()
       local first=bytes:find(string.pack('<I4I4I4I4',1,7001,3,1),1,true)-2*76
-      local old={'AICTACT\\015',bytes:sub(9,first-1)}
+      local old={'AICTACT\\014',string.rep('a',64),bytes:sub(9,first-1)}
       for player=0,8 do old[#old+1]=bytes:sub(first+player*76,first+player*76+67) end
       local tail=bytes:sub(first+9*76)
-      local routes=#tail-require('ally-state').new(native).wordCount*4-9*10*40
-      old[#old+1]=tail:sub(1,routes)..string.rep('\\0',9*9*36)..tail:sub(routes+9*10*40+1)
+      local allies=#tail-require('ally-state').new(native).wordCount*4
+      old[#old+1]=tail:sub(1,allies-9*10*40)..string.rep('\\0',9*9*36)
+      for player=0,8 do old[#old+1]=tail:sub(allies+player*264+1,allies+player*264+260) end
       old=table.concat(old)
       memory[hunt+16]=0;memory[hunt+68]=5;memory[hunt+72]=3
       state.restore(old)
       assert(memory[hunt+16]==6 and memory[hunt+68]==0 and memory[hunt+72]==0 and memory[hunt+64]==6050)
+      assert(memory[native.raidStates+96+4]==0 and memory[native.raidStates+96+8]==0
+        and memory[native.raidStates+96+12]==15)
       local ok,err=pcall(state.restore,old:sub(1,100))
-      assert(not ok and tostring(err):find('original AIC configuration'))
+      assert(not ok and tostring(err):find('unknown saved policy state format'))
     ''')
 
 
