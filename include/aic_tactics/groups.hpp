@@ -71,6 +71,12 @@ bool moveUnitToDetachedGroup(int player, int index, int unit);
 // game's own attack-group selection; clears the record once the group is
 // empty. Returns the members still left.
 int returnDetachedGroup(void* aic, int player, int index, int budget);
+// Lists up to `capacity` living members in unit ID order and stops once the
+// group's size of members is visited. Returns the count.
+int detachedGroupMembers(int player, int index, int* units, int capacity);
+// Hands one living member back like returnDetachedGroup; the group keeps its
+// duty. Returns whether a native role slot took it.
+bool returnDetachedMember(void* aic, int player, int index, int unit);
 // Drops records whose tribe no longer matches its saved identity.
 void validateDetachedGroups();
 

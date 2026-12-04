@@ -38,6 +38,7 @@ unsigned int nextUID = 900;
 int nextTribe = 40;
 bool connected[4][4];   // walking (mode 0)
 bool climbing[4][4];    // climbing links (mode 2)
+int towerClimbers[80];  // the game's per-type climbing flag: knights and horse archers 0
 int queries;
 int lastOrderTribe, lastOrder, lastOrderTarget;
 unsigned int lastOrderUID;
@@ -204,6 +205,8 @@ void setup(unsigned int stride)
     nativeBindings.gameState = reinterpret_cast<unsigned int>(players);
     nativeBindings.keepWalkTest = reinterpret_cast<unsigned int>(&keepWalk);
     nativeBindings.keepBreachTest = reinterpret_cast<unsigned int>(&keepClimb);
+    for (int type = 0; type < 80; ++type) towerClimbers[type] = type != 28 && type != 74;
+    nativeBindings.climbsTowers = reinterpret_cast<unsigned int>(towerClimbers);
     lastOrder = lastOrderTribe = 0;
     nativeBindings.players = reinterpret_cast<unsigned int>(players);
     nativeBindings.unitRecords = reinterpret_cast<unsigned int>(units);

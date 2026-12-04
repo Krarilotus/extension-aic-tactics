@@ -125,6 +125,49 @@ bool moveUnitToDetachedGroup(int player, int index, int unit)
     return true;
 }
 
+namespace {
+// A living member joins the native attack group of its role.
+bool handBackMember(void* aic, int player, int tribe, int unit)
+{
+    const int role = at<short>(unitAddress(unit) + 0x42A);
+    const int destination = role >= 10 && role <= 20
+        ? reinterpret_cast<FindGroup>(nativeBindings.findAttackGroup)(aic, player, unit, role) : 0;
+    if (destination <= 0 || destination >= TribeCapacity || destination == tribe
+        || at<short>(tribeAddress(destination) + 0x40) != 2) return false;
+    reinterpret_cast<TribeAction>(nativeBindings.removeUnitFromTribe)(
+        reinterpret_cast<void*>(nativeBindings.tribes), unit, tribe);
+    reinterpret_cast<TribeAction>(nativeBindings.addUnitToTribe)(
+        reinterpret_cast<void*>(nativeBindings.tribes), unit, destination);
+    return true;
+}
+} // namespace
+
+int detachedGroupMembers(int player, int index, int* units, int capacity)
+{
+    const int size = detachedGroupSize(player, index);
+    if (size <= 0) return 0;
+    const int tribe = detachedGroups[player][index].tribe;
+    int count = 0, visited = 0;
+    for (int word = 0; word < static_cast<int>(nativeBindings.tribeMemberWords) && visited < size; ++word) {
+        const unsigned int bits = at<unsigned short>(tribeAddress(tribe) + 0x60 + word * 2);
+        for (int bit = 0; bit < 16 && visited < size; ++bit) {
+            if (!(bits & (1U << bit))) continue;
+            ++visited;
+            if (count < capacity && liveMember(player, word * 16 + bit, tribe)) units[count++] = word * 16 + bit;
+        }
+    }
+    return count;
+}
+
+bool returnDetachedMember(void* aic, int player, int index, int unit)
+{
+    if (!detachedGroupValid(player, index)) return false;
+    DetachedGroup& group = detachedGroups[player][index];
+    if (!liveMember(player, unit, group.tribe) || !handBackMember(aic, player, group.tribe, unit)) return false;
+    if (detachedGroupSize(player, index) <= 0) std::memset(&group, 0, sizeof(group));
+    return true;
+}
+
 int returnDetachedGroup(void* aic, int player, int index, int budget)
 {
     if (!detachedGroupValid(player, index)) {
@@ -143,16 +186,7 @@ int returnDetachedGroup(void* aic, int player, int index, int budget)
         for (int bit = 0; bit < 16; ++bit) {
             if (!(bits & (1U << bit))) continue;
             const int unit = group.cursor * 16 + bit;
-            if (!liveMember(player, unit, group.tribe)) continue;
-            const int role = at<short>(unitAddress(unit) + 0x42A);
-            const int destination = role >= 10 && role <= 20
-                ? reinterpret_cast<FindGroup>(nativeBindings.findAttackGroup)(aic, player, unit, role) : 0;
-            if (destination <= 0 || destination >= TribeCapacity || destination == group.tribe
-                || at<short>(tribeAddress(destination) + 0x40) != 2) continue;
-            reinterpret_cast<TribeAction>(nativeBindings.removeUnitFromTribe)(
-                reinterpret_cast<void*>(nativeBindings.tribes), unit, group.tribe);
-            reinterpret_cast<TribeAction>(nativeBindings.addUnitToTribe)(
-                reinterpret_cast<void*>(nativeBindings.tribes), unit, destination);
+            if (!liveMember(player, unit, group.tribe) || !handBackMember(aic, player, group.tribe, unit)) continue;
             if (++moved == budget) { finished = false; break; }
         }
         if (finished) ++group.cursor;

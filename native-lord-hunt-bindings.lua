@@ -108,11 +108,22 @@ function M.resolve(game)
       and read(walk + 115) == finder and context.call(walk + 119, 'walking keep route') == route,
     'AIC Tactics: inconsistent native breached castle state')
 
+  -- The table lies between the scanned image and the unit pool and holds a
+  -- 0/1 flag for each of the 80 unit types: 0 for knights (28) and horse
+  -- archers (74), 1 for the lord (55).
   local climb = context.find('unit tower climbing', climbSignature)
-  assert(read(climb + 3) == game.unitRecords - game.units + 0x8E and read(climb + 10) > 0,
+  local climbing = read(climb + 10)
+  local flags = read(climb + 3) == game.unitRecords - game.units + 0x8E
+    and climbing >= 0x400000 and climbing + 80 * 4 <= game.units
+  for unitType = 0, 79 do
+    if not flags then break end
+    local flag = read(climbing + unitType * 4)
+    flags = flag == 0 or flag == 1
+  end
+  assert(flags and read(climbing + 28 * 4) == 0 and read(climbing + 74 * 4) == 0 and read(climbing + 55 * 4) == 1,
     'AIC Tactics: inconsistent native unit climbing check')
 
-  result.keepBreachTest, result.keepWalkTest, result.climbsTowers = keep, walk, read(climb + 10)
+  result.keepBreachTest, result.keepWalkTest, result.climbsTowers = keep, walk, climbing
   result.breachLordMove, result.breachAttack, result.breachEnd = breach + 52, breach + 0x49, breach + 0x13E
   return result
 end
