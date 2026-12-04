@@ -247,7 +247,7 @@ function M.new(native, legacyInterval, version)
     if #bytes == size + 64 and bytes:sub(#header + 1, #header + 64):match('^%x+$') then bytes = bytes:sub(1, #header) .. bytes:sub(#header + 65) end
     assert(#bytes == size and bytes:sub(1, #header) == header, 'AIC Tactics: unknown saved policy state format')
     local position = identityBytes + 1
-    local records = {}
+    local records = {aic = bytes:sub(identityBytes - aicBytes + 1, identityBytes)}
     for _, block in ipairs({{'census', 2 + censusWords}, {'combat', combat.wordCount}, {'army', army.wordCount},
         {'raids', raids.wordCount}, {'plans', harassWords}, {'groups', groups.wordCount},
         {'hunts', hunts.wordCount}, {'routes', routes.wordCount}, {'allies', allies.wordCount}}) do
@@ -303,6 +303,30 @@ function M.new(native, legacyInterval, version)
         value >= 2147483648 and value - 4294967296 or value)
     end
   end
+  -- The single-type attack roles with their AIC unit type fields: AttUnit2,
+  -- AttUnitPatrol, AttUnitBackup, AttUnitEngage and AttUnitSiegeDef.
+  local roleTypes = {{13, 0x248}, {16, 0x25C}, {17, 0x268}, {18, 0x274}, {19, 0x27C}}
+  -- Units keep the attack role that the AIC of their save gave their type.
+  -- Where the current AIC moved that type to another of these roles, its
+  -- members join that role once at load.
+  local function reassignRoles(saved)
+    if not native.game.aicRecords then return end
+    local reassign
+    for ai = 1, 16 do
+      local current = native.game.aicRecords + (ai - 1) * 676
+      for _, from in ipairs(roleTypes) do
+        local unitType = number(saved, (ai - 1) * 676 + from[2] + 1)
+        if unitType > 0 and unitType < 80 and core.readInteger(current + from[2]) ~= unitType then
+          for _, to in ipairs(roleTypes) do
+            if core.readInteger(current + to[2]) == unitType then
+              reassign = reassign or core.exposeCode(native.reassignRole, 4, 0)
+              reassign(ai + 1, from[1], to[1], unitType)
+            end
+          end
+        end
+      end
+    end
+  end
   -- Validates the entire payload before writing any state.
   local function restore(bytes)
     write(validate(bytes))
@@ -356,6 +380,7 @@ function M.new(native, legacyInterval, version)
         -- restored reserves are reconciled with the native bindings.
         if owns(records) then native.activateCombat() end
         write(records)
+        reassignRoles(records.aic)
       end,
     },
   }

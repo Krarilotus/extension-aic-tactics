@@ -268,6 +268,48 @@ void __cdecl restoreReserves()
     resetReserveCensus();
 }
 
+void __cdecl reassignRole(int character, int from, int to, int type)
+{
+    if (!nativeBindings.players || !nativeBindings.aicRecords || !nativeBindings.assignAttacker
+        || !nativeBindings.findAttackGroup || !nativeBindings.removeUnitFromTribe
+        || character < 2 || character > 17 || from < 10 || from > 20 || to < 10 || to > 20 || from == to) return;
+    // The native AI state holds the AIC record of AI 1 at 0x2A4.
+    void* aic = reinterpret_cast<void*>(nativeBindings.aicRecords - 0x2A4);
+    for (int player = 1; player <= 8; ++player) {
+        if (field(player, (nativeBindings.players + 0x2300)) != character) continue;
+        int& fromCount = field(player, (nativeBindings.players + 0x2BA8) + (from - 10) * 4);
+        int& toCount = field(player, (nativeBindings.players + 0x2BA8) + (to - 10) * 4);
+        bool room = true;
+        for (int index = 0; index < 22 && room; ++index) {
+            const ReserveGroup source = activeGroup(player, index);
+            if (roles[index] != from || !validGroup(source, player)) continue;
+            for (int word = 0; word < static_cast<int>(nativeBindings.tribeMemberWords) && room; ++word) {
+                const unsigned int bits = at<unsigned short>(Tribes + source.id * nativeBindings.tribeStride + 0x60 + word * 2);
+                for (int bit = 0; bit < 16 && room; ++bit) {
+                    const int unit = word * 16 + bit;
+                    if (!(bits & (1U << bit)) || unit <= 0 || unit >= static_cast<int>(nativeBindings.unitCapacity)) continue;
+                    const unsigned int address = Units + unit * 0x490;
+                    if (at<short>(address + 0x96) != player || at<short>(address + 0x2D8) != source.id
+                        || at<unsigned int>(address + 0x2E4) != source.uid || at<short>(address + 0x8C) != 2
+                        || at<short>(address + 0x2A0) != 0 || at<int>(address + 0x3C8) <= 0
+                        || at<short>(address + 0x42A) != from || at<short>(address + 0x8E) != type) continue;
+                    typedef int (__thiscall *FindGroup)(void*, int, int, int);
+                    const int destination = toCount < roleLimit(aic, player, to) && destinationRoom(aic, player, to)
+                        ? reinterpret_cast<FindGroup>(nativeBindings.findAttackGroup)(aic, player, unit, to) : 0;
+                    if (destination <= 0 || destination >= 1250 || destination == source.id
+                        || at<short>(Tribes + destination * nativeBindings.tribeStride + 0x40) != 2) { room = false; break; }
+                    // The native attack assignment sets the role and joins the
+                    // role's group; the native removal leaves the old group.
+                    reinterpret_cast<TwoAction>(nativeBindings.removeUnitFromTribe)(reinterpret_cast<void*>(Tribes), unit, source.id);
+                    reinterpret_cast<TwoAction>(nativeBindings.assignAttacker)(aic, unit, to);
+                    if (fromCount > 0) --fromCount;
+                    ++toCount;
+                }
+            }
+        }
+    }
+}
+
 void countReserveUnit(int unit)
 {
     if (!isReserveUnit(unit)) return;

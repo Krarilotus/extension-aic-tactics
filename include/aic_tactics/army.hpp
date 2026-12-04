@@ -24,6 +24,11 @@ bool reserveRoleAvailable(void* aic, int player, int role);
 int __cdecl isReserveUnit(int unit);
 void resetReserveCensus();
 void __cdecl restoreReserves();
+// After a save is restored whose AIC gave role `from` the unit type that the
+// current AIC gives role `to`: the validated members of that type in the
+// native groups of `from` join `to` through the native attack assignment,
+// while the native limit and groups of `to` have room.
+void __cdecl reassignRole(int character, int from, int to, int type);
 void countReserveUnit(int unit);
 void completeReserveCensus();
 void prepareArmyUpdate(void* aic, int player);
