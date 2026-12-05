@@ -109,6 +109,12 @@ options:
     type: boolean
     value: false
 - hidden: true
+  name: raidRetarget
+  url: aic-tactics.raidRetarget
+  contents:
+    type: boolean
+    value: false
+- hidden: true
   name: safeSiegePlacement
   url: aic-tactics.safeSiegePlacement
   contents:

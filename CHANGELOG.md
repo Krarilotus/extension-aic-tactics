@@ -1,5 +1,6 @@
 # 0.0.34
 
+- Raids whose target cannot be reached take another reachable building and go home when there is none. Split raid groups search all their candidates over their next decisions; native raids do it with the hidden module switch `raidRetarget` (default off).
 - Lord hunt stays on when a balance module, such as Rebalancer loaded before AIC Tactics, changes which unit types climb walls and towers (up to eight types). The hunt uses the changed flags.
 
 # 0.0.33

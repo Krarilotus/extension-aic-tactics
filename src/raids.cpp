@@ -4,6 +4,7 @@
 #include "aic_tactics/runtime.hpp"
 #include "aic_tactics/random.hpp"
 #include "aic_tactics/shc141_groups.hpp"
+#include <algorithm>
 #include <cstring>
 
 namespace AicTactics {
@@ -16,6 +17,7 @@ int raidStaticDefenses[9][1024];
 unsigned int raidBuildingCensusTick;
 int raidBuildingCensusValid;
 int raidCountActive;
+int raidRetargetFallback;
 
 namespace {
 const unsigned int PlayerStride = 0x39F4;
@@ -128,15 +130,63 @@ int category(int type)
     return -1;
 }
 
-bool validBuilding(int player, const RaidConfiguration& config, int id, unsigned int uid)
+// A complete, unburned food, industry or other raid building.
+bool raidable(int id)
 {
     if (id <= 0 || id >= 2000 || id >= at<int>((nativeBindings.buildings + 8))) return false;
     const unsigned int address = Buildings + 0x14 + id * 0x32C;
+    return at<short>(address + 0xD0) == 2 && at<short>(address + 0x2BE) == 0
+        && category(at<short>(address + 0xD2)) >= 0;
+}
+
+bool validBuilding(int player, const RaidConfiguration& config, int id, unsigned int uid)
+{
+    if (!raidable(id)) return false;
+    const unsigned int address = Buildings + 0x14 + id * 0x32C;
     const int owner = at<short>(address + 0xD6);
-    if (!hostile(player, owner) || !liveCensusLord(owner)) return false;
-    return at<short>(address + 0xD0) == 2 && at<unsigned int>(address + 0xD8) == uid
-        && at<short>(address + 0x2BE) == 0 && category(at<short>(address + 0xD2)) >= 0
+    return hostile(player, owner) && liveCensusLord(owner) && at<unsigned int>(address + 0xD8) == uid
         && (config.scope == AnyRaidEnemy || field(player, (nativeBindings.players + 0x2BD4)) == owner);
+}
+
+// The map tile of the building's entry, or 0.
+int entryTile(int building)
+{
+    const unsigned int address = Buildings + 0x14 + building * 0x32C;
+    const int x = at<short>(address + 0xFE), y = at<short>(address + 0x100);
+    if (x < 0 || x >= 400 || y < 0 || y >= 400) return 0;
+    const int tile = at<int>(nativeBindings.mapRows + y * 12) + x;
+    return tile > 0 && tile < 160000 ? tile : 0;
+}
+
+// Whether the group's leader is its member; the native area test starts at
+// the leader's tile.
+bool ledGroup(const ReserveGroup& tribe)
+{
+    const int leader = at<short>(Tribes + tribe.id * nativeBindings.tribeStride + 0x5A);
+    if (leader <= 0 || leader >= static_cast<int>(nativeBindings.unitCapacity)) return false;
+    const unsigned int unit = Units + leader * 0x490;
+    return at<short>(unit + 0x2D8) == tribe.id && at<unsigned int>(unit + 0x2E4) == tribe.uid;
+}
+
+// The native area tests of one target decision. Within one decision a tile in
+// an area that already failed fails without another test.
+struct AreaProbe {
+    int budget;
+    int failed[4];
+    int failedCount;
+};
+
+// 1 when the group can walk to the tile, 0 when it cannot and -1 when the
+// decision has no test left.
+int probe(void* aic, int tribe, AreaProbe& areas, int tile)
+{
+    const int area = at<short>(nativeBindings.areaMap + tile * 2);
+    for (int index = 0; index < areas.failedCount; ++index) if (areas.failed[index] == area) return 0;
+    if (areas.budget <= 0) return -1;
+    --areas.budget;
+    if (reinterpret_cast<TwoQuery>(nativeBindings.tribePath)(aic, tribe, tile)) return 1;
+    if (areas.failedCount < 4) areas.failed[areas.failedCount++] = area;
+    return 0;
 }
 
 void returnHome(void* aic, int player, const ReserveGroup& tribe)
@@ -228,18 +278,79 @@ int candidateScore(const Candidate& candidate, int fromX, int fromY,
 
 void retire(void* aic, int player, RaidGroup& group);
 
+// Candidates by score, then building ID.
+struct ScoreOrder {
+    const int* scores;
+    const Candidate* candidates;
+    bool operator()(int left, int right) const
+    {
+        return scores[left] != scores[right] ? scores[left] < scores[right]
+            : candidates[left].id < candidates[right].id;
+    }
+};
+
+// RandomNearby phases from this value on search the candidates in list order.
+const int RandomSearch = 2;
+
+void issue(RaidGroup& group, const Candidate& candidate, int cursor)
+{
+    group.building = candidate.id;
+    group.buildingUID = candidate.uid;
+    group.pathCursor = cursor;
+    attack(group);
+}
+
+// The search went through every candidate without a reachable one. The first
+// such search starts again; after the second in a row the group goes home and
+// keeps its records for its next decision.
+void searchFailed(void* aic, int player, RaidGroup& group)
+{
+    if (!(group.pathCursor & RaidSearchFailed)) {
+        group.pathCursor = RaidSearchFailed;
+        return;
+    }
+    group.pathCursor = 0;
+    group.building = 0;
+    group.buildingUID = 0;
+    returnHome(aic, player, group.tribe);
+}
+
+// Probes the candidates in `order` (list order without one) from the group's
+// search position, which counts from `offset`. The first reachable one becomes
+// the target. A search out of tests continues there at the next decision.
+void search(void* aic, int player, RaidGroup& group, const Candidate* candidates,
+    const int* order, int count, int offset, AreaProbe& areas)
+{
+    const int failed = group.pathCursor & RaidSearchFailed;
+    int position = (group.pathCursor & ~RaidSearchFailed) - offset;
+    if (position < 0 || position >= count) position = 0;
+    for (; position < count; ++position) {
+        const Candidate& candidate = candidates[order ? order[position] : position];
+        const int result = probe(aic, group.tribe.id, areas, candidate.tile);
+        if (result < 0) {
+            group.pathCursor = failed | (position + offset);
+            return;
+        }
+        if (result) {
+            issue(group, candidate, 0);
+            return;
+        }
+    }
+    searchFailed(aic, player, group);
+}
+
 // Gives the group a reachable target. A group whose scope has no raidable
-// building left leaves its raid; one without a usable candidate or whose path
-// checks fail keeps its position and current orders until its next decision.
-bool chooseTarget(void* aic, int player, int index, const RaidConfiguration& config, int probeBudget)
+// building left leaves its raid. A group without a usable candidate, or whose
+// search continues, keeps its position and current orders until its next
+// decision. A group whose candidates all fail their path checks in two
+// searches in a row goes home.
+bool chooseTarget(void* aic, int player, int index, const RaidConfiguration& config, AreaProbe& areas)
 {
     RaidGroup& group = raidStates[player].groups[index];
     if (!combatCensusValid || at<unsigned int>(nativeBindings.gameTick) - combatCensusTick > 1
         || !raidBuildingCensusValid || at<unsigned int>(nativeBindings.gameTick) - raidBuildingCensusTick > 1) return false;
-    const int leader = at<short>(Tribes + group.tribe.id * nativeBindings.tribeStride + 0x5A);
-    if (leader <= 0 || leader >= static_cast<int>(nativeBindings.unitCapacity)) return false;
-    const unsigned int unit = Units + leader * 0x490;
-    if (at<short>(unit + 0x2D8) != group.tribe.id || at<unsigned int>(unit + 0x2E4) != group.tribe.uid) return false;
+    if (!ledGroup(group.tribe)) return false;
+    const unsigned int unit = Units + at<short>(Tribes + group.tribe.id * nativeBindings.tribeStride + 0x5A) * 0x490;
     const int fromX = at<short>(unit + 0xC4), fromY = at<short>(unit + 0xC6);
     Candidate candidates[800];
     bool enemies[9] = {false};
@@ -275,13 +386,12 @@ bool chooseTarget(void* aic, int player, int index, const RaidConfiguration& con
                 if (other != index && raidStates[player].groups[other].building == building
                     && raidStates[player].groups[other].buildingUID == uid) reserved = true;
             if (reserved) continue;
+            const int tile = entryTile(building);
+            if (!tile) continue;
             const int x = at<short>(address + 0xFE), y = at<short>(address + 0x100);
-            if (x < 0 || x >= 400 || y < 0 || y >= 400) continue;
             int& penalty = cellPenalty[(y / 16) * 32 + x / 16];
             if (penalty == -2 && !exposure(enemies, x, y, raidGroupCensus[player][index].power, config.risk, penalty)) penalty = -1;
             if (penalty < 0) continue;
-            const int tile = at<int>(nativeBindings.mapRows + y * 12) + x;
-            if (tile <= 0 || tile >= 160000) continue;
             if (count >= 800) continue;
             const int type = at<short>(address + 0xD2);
             Candidate candidate = {building, uid, tile, x, y, type, penalty,
@@ -301,9 +411,15 @@ bool chooseTarget(void* aic, int player, int index, const RaidConfiguration& con
     const int focus = config.policy == NearestReachableRaid ? AnyRaidFocus : selectedFocus(config.focus);
     if (config.policy == RandomNearbyRaid) {
         // pathCursor is the saved phase for this policy: zero draws a new
-        // destination, one clears reachable buildings near the group.
+        // destination, one clears reachable buildings near the group and
+        // RandomSearch on searches every candidate after a failed draw.
+        const int phase = group.pathCursor & ~RaidSearchFailed;
+        if (phase >= RandomSearch) {
+            search(aic, player, group, candidates, 0, count, RandomSearch, areas);
+            return true;
+        }
         int local[8], localCount = 0;
-        if (group.pathCursor == 1) {
+        if (phase == 1) {
             for (int entry = 0; entry < count; ++entry) {
                 int dx = candidates[entry].x - fromX, dy = candidates[entry].y - fromY;
                 if (dx < 0) dx = -dx;
@@ -324,18 +440,18 @@ bool chooseTarget(void* aic, int player, int index, const RaidConfiguration& con
             }
         }
         if (localCount != 0) {
-            for (int probe = 0; probe < probeBudget && probe < localCount; ++probe) {
-                const Candidate& candidate = candidates[local[probe]];
-                if (!reinterpret_cast<TwoQuery>(nativeBindings.tribePath)(aic, group.tribe.id, candidate.tile)) continue;
-                group.building = candidate.id;
-                group.buildingUID = candidate.uid;
-                attack(group);
-                return true;
+            for (int entry = 0; entry < localCount; ++entry) {
+                const int result = probe(aic, group.tribe.id, areas, candidates[local[entry]].tile);
+                if (result < 0) break;
+                if (result) {
+                    issue(group, candidates[local[entry]], 1);
+                    return true;
+                }
             }
             group.pathCursor = 0;
             return true;
         }
-        group.pathCursor = 0;
+        group.pathCursor &= RaidSearchFailed;
         int maximumValue = 0;
         if (focus == HighValueRaidFocus) {
             for (int entry = 0; entry < count; ++entry) {
@@ -368,44 +484,29 @@ bool chooseTarget(void* aic, int player, int index, const RaidConfiguration& con
             }
         }
         if (selected < 0) return false;
-        for (int probe = 0; probe < probeBudget && probe < count; ++probe) {
-            const Candidate& candidate = candidates[(selected + probe) % count];
-            if (!reinterpret_cast<TwoQuery>(nativeBindings.tribePath)(aic, group.tribe.id, candidate.tile)) continue;
-            group.building = candidate.id;
-            group.buildingUID = candidate.uid;
-            group.pathCursor = 1;
-            attack(group);
-            return true;
+        for (int entry = 0; entry < count; ++entry) {
+            const Candidate& candidate = candidates[(selected + entry) % count];
+            const int result = probe(aic, group.tribe.id, areas, candidate.tile);
+            if (result < 0) {
+                group.pathCursor |= RandomSearch;
+                return true;
+            }
+            if (result) {
+                issue(group, candidate, 1);
+                return true;
+            }
         }
+        searchFailed(aic, player, group);
         return true;
     }
-    int ranked[8], rankedCount = 0;
+    int order[800], scores[800];
     for (int entry = 0; entry < count; ++entry) {
-        const int score = candidateScore(candidates[entry], fromX, fromY, focus,
-            config.policy == OpportunisticRaid);
-        int position = 0;
-        while (position < rankedCount) {
-            const Candidate& prior = candidates[ranked[position]];
-            const int priorScore = candidateScore(prior, fromX, fromY, focus,
-                config.policy == OpportunisticRaid);
-            if (score < priorScore || (score == priorScore && candidates[entry].id < prior.id)) break;
-            ++position;
-        }
-        if (position >= 8) continue;
-        if (rankedCount < 8) ++rankedCount;
-        for (int move = rankedCount - 1; move > position; --move) ranked[move] = ranked[move - 1];
-        ranked[position] = entry;
+        order[entry] = entry;
+        scores[entry] = candidateScore(candidates[entry], fromX, fromY, focus, config.policy == OpportunisticRaid);
     }
-    for (int probe = 0; probe < probeBudget && probe < rankedCount; ++probe) {
-        const Candidate& candidate = candidates[ranked[(group.pathCursor + probe) % rankedCount]];
-        if (!reinterpret_cast<TwoQuery>(nativeBindings.tribePath)(aic, group.tribe.id, candidate.tile)) continue;
-        group.building = candidate.id;
-        group.buildingUID = candidate.uid;
-        group.pathCursor = 0;
-        attack(group);
-        return true;
-    }
-    group.pathCursor = rankedCount ? (group.pathCursor + probeBudget) % rankedCount : 0;
+    const ScoreOrder byScore = {scores, candidates};
+    std::sort(order, order + count, byScore);
+    search(aic, player, group, candidates, order, count, 0, areas);
     return true;
 }
 
@@ -797,27 +898,69 @@ void updateSplitRaids(void* aic, int player)
     state.decisionGroup = (index + 1) % 4;
     RaidGroup& group = state.groups[index];
     if (size(group.tribe, player) <= 0) return;
+    // Two native area tests per decision.
+    AreaProbe areas = {2, {0}, 0};
     if (!group.building) {
         // A new group takes its first target after the census has counted its
         // combatants.
         if (raidGroupCensus[player][index].combatants == 0) return;
-        if (chooseTarget(aic, player, index, *config, 2)) state.retargetPending &= ~(1U << index);
+        if (chooseTarget(aic, player, index, *config, areas)) state.retargetPending &= ~(1U << index);
     } else if (!validBuilding(player, *config, group.building, group.buildingUID)
         || (config->policy != RandomNearbyRaid && (state.retargetPending & (1U << index)))) {
-        if (chooseTarget(aic, player, index, *config, 2)) state.retargetPending &= ~(1U << index);
+        if (chooseTarget(aic, player, index, *config, areas)) state.retargetPending &= ~(1U << index);
     } else {
         // Detect lost area connectivity at this group's native decision phase.
-        // Reserve the second path query for a bounded replacement attempt.
-        const unsigned int building = Buildings + 0x14 + group.building * 0x32C;
-        const int x = at<short>(building + 0xFE), y = at<short>(building + 0x100);
-        const int leader = at<short>(Tribes + group.tribe.id * nativeBindings.tribeStride + 0x5A);
-        if (leader <= 0 || leader >= static_cast<int>(nativeBindings.unitCapacity)) return;
-        const unsigned int unit = Units + leader * 0x490;
-        if (at<short>(unit + 0x2D8) != group.tribe.id || at<unsigned int>(unit + 0x2E4) != group.tribe.uid) return;
-        const int tile = x < 0 || x >= 400 || y < 0 || y >= 400 ? 0 : at<int>(nativeBindings.mapRows + y * 12) + x;
-        if (tile <= 0 || tile >= 160000 || !reinterpret_cast<TwoQuery>(nativeBindings.tribePath)(aic, group.tribe.id, tile))
-            chooseTarget(aic, player, index, *config, 1);
+        // The second area test goes to the search for a replacement.
+        if (!ledGroup(group.tribe)) return;
+        const int tile = entryTile(group.building);
+        if (tile && probe(aic, group.tribe.id, areas, tile) > 0) group.pathCursor &= ~RaidSearchFailed;
+        else chooseTarget(aic, player, index, *config, areas);
     }
+}
+
+int __fastcall chooseRaidBuilding(void* aic, int group, int opponent)
+{
+    typedef int (__thiscall *Choice)(void*, int);
+    const int chosen = reinterpret_cast<Choice>(nativeBindings.raidChoice)(aic, opponent);
+    if (!chosen || !raidRetargetFallback || group <= 0 || group >= TribeCapacity
+        || opponent < 1 || opponent > 8) return chosen;
+    const int player = at<int>(Tribes + group * nativeBindings.tribeStride + 0x2C);
+    if (player < 1 || player > 8 || configuration(player)) return chosen;
+    static const int ordinarySlots[4] = {0, 3, 4, 5};
+    int slot = 0;
+    while (slot < 4 && raidSlot(player, ordinarySlots[slot]).id != group) ++slot;
+    if (slot == 4) return chosen;
+    const ReserveGroup tribe = raidSlot(player, ordinarySlots[slot]);
+    const int tile = entryTile(chosen);
+    if (!validGroup(tribe, player) || !ledGroup(tribe) || !tile) return chosen;
+    unsigned int& searches = raidStates[player].nativeSearch;
+    const int shift = slot * 8;
+    const unsigned int last = (searches >> shift) & 0xFF;
+    searches &= ~(0xFFU << shift);
+    // The native choice and two alternatives per decision.
+    AreaProbe areas = {3, {0}, 0};
+    if (probe(aic, group, areas, tile)) return chosen;
+    int length = field(opponent, (nativeBindings.players + 0x3684));
+    if (length < 0 || length > 100) length = 0;
+    for (int position = last & 0x7F; position < length; ++position) {
+        const int building = at<short>((nativeBindings.players + 0x35BC) + opponent * PlayerStride + position * 2);
+        if (building == chosen || !raidable(building)
+            || at<short>(Buildings + 0x14 + building * 0x32C + 0xD6) != opponent) continue;
+        const int alternative = entryTile(building);
+        const int result = alternative ? probe(aic, group, areas, alternative) : 0;
+        if (result > 0) return building;
+        if (result < 0) {
+            searches |= ((last & 0x80) | position) << shift;
+            return chosen;
+        }
+    }
+    // A second search in a row without a reachable building sends the group home.
+    if (!(last & 0x80)) {
+        searches |= 0x80U << shift;
+        return chosen;
+    }
+    returnHome(aic, player, tribe);
+    return 0;
 }
 
 } // namespace SHC141

@@ -19,8 +19,19 @@ function M.new(native)
     for player = 0, 8 do
       local start = player * 24 + 1
       range(values[start], 3)
-      -- Two spare words, restored as 0.
-      values[start + 1], values[start + 2] = 0, 0
+      -- A byte for each ordinary native raid slot: a list position up to
+      -- 100, with 0x80 after a search without a reachable building. Formats
+      -- up to 17 kept raider counts here; a byte out of range starts that
+      -- slot's search again.
+      local search = 0
+      for slot = 3, 0, -1 do
+        local byte = math.floor(values[start + 1] / 256 ^ slot) % 256
+        if byte % 128 > 100 then byte = 0 end
+        search = search * 256 + byte
+      end
+      values[start + 1] = search
+      -- A spare word, restored as 0.
+      values[start + 2] = 0
       range(values[start + 3], 15)
       for group = 0, 3 do
         local offset = start + 4 + group * 5
@@ -28,7 +39,10 @@ function M.new(native)
         if values[offset] == 0 then range(values[offset + 1], 0) end
         range(values[offset + 2], native.game.buildingCapacity - 1)
         if values[offset + 2] == 0 then range(values[offset + 3], 0) end
-        range(values[offset + 4], 7)
+        -- The search position, at most 801, and 0x1000 after a search
+        -- without a reachable target.
+        range(values[offset + 4] % 0x1000, 801)
+        range(values[offset + 4], 0x1000 + 801)
       end
     end
     local offset = 9 * 24 + 1

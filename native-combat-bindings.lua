@@ -311,4 +311,23 @@ function M.resolveRaidPhase(game)
   end
   return {raidActivity=activity,raidOrderCheck=raid+474,raidMoveCheck=raid+713,raidGathering=raid+323}
 end
+
+-- The building choice of the ordinary raid slots (raid+589, inside the
+-- verified raid order): the first building of the raid opponent's list with
+-- the best rank in one of three native priority tables, picked by the random
+-- state; thiscall with the opponent.
+local raidChoiceSignature='8B 4C 24 04 69 C9 F4 39 00 00 53 0F B6 1D ? ? ? ? 56 8B B1 ? ? ? ? 33 C0 83 E3 07 '..
+  '85 F6 8D 50 2E 7E 67 55 57 8D A9 ? ? ? ? 89 74 24 14 0F BF 75 00 85 F6 74 47 33 C9 85 D2 7E 41 8B FE '..
+  '69 FF 2C 03 00 00 0F BF BF ? ? ? ? 8B FF 83 FB 01 7F 09 3B 3C 8D ? ? ? ? EB 15 83 FB 03 7F 09 '..
+  '3B 3C 8D ? ? ? ? EB 07 3B 3C 8D ? ? ? ? 75 04 8B D1 8B C6 83 C1 01 3B CA 7C D0 83 C5 02 83 6C 24 14 01 '..
+  '75 A7 5F 5D 5E 5B C2 04 00'
+function M.resolveRaidChoice(game)
+  local site=game.updateRaids+589
+  local choice=context.call(site,'raid building choice')
+  context.verify(choice,'raid building choice',raidChoiceSignature)
+  assert(core.readInteger(choice+21)==game.players+0x3684 and core.readInteger(choice+41)==game.players+0x35BC
+      and core.readInteger(choice+74)==game.buildings+0x14+0xD2,
+    'AIC Tactics: inconsistent native raid building choice')
+  return {raidChoiceCall=site,raidChoice=choice}
+end
 return M

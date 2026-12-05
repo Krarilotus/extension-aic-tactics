@@ -255,7 +255,7 @@ def test_saved_combat_reserve_and_raid_state_survives_exactly():
 def test_invalid_late_state_rejected_before_any_write():
     state().execute('''
       for _,entry in ipairs({{native.reserves+196+12,22},{native.raidStates+96+12,16},
-          {native.raidStates+96+16+16,8},{native.combatCensusValid,2},
+          {native.raidStates+96+16+16,802},{native.combatCensusValid,2},
           {native.incidents+2632,2},{native.raidStaticDefenses+4096,8001}}) do
         memory[entry[1]]=entry[2]
         local invalid=state.capture()
@@ -433,7 +433,7 @@ def test_saved_hunt_split_and_census_survive_exactly():
       -- gains reliefSize 0, each hunt record shelterTick and shelterHost 0,
       -- and a record that left its hiding castle (phase 3) checks the hiding
       -- again. Its routes have 9 records of 9 words per player. Each raid
-      -- record's second and third words become 0. A truncated one is refused.
+      -- record's third word becomes 0. A truncated one is refused.
       memory[hunt+16]=7
       memory[native.raidStates+96]=3;memory[native.raidStates+96+12]=15
       memory[native.raidStates+96+4]=5;memory[native.raidStates+96+8]=1
@@ -450,7 +450,7 @@ def test_saved_hunt_split_and_census_survive_exactly():
       memory[hunt+16]=0;memory[hunt+68]=5;memory[hunt+72]=3
       state.restore(old)
       assert(memory[hunt+16]==6 and memory[hunt+68]==0 and memory[hunt+72]==0 and memory[hunt+64]==6050)
-      assert(memory[native.raidStates+96+4]==0 and memory[native.raidStates+96+8]==0
+      assert(memory[native.raidStates+96+4]==5 and memory[native.raidStates+96+8]==0
         and memory[native.raidStates+96+12]==15)
       local ok,err=pcall(state.restore,old:sub(1,100))
       assert(not ok and tostring(err):find('unknown saved policy state format'))

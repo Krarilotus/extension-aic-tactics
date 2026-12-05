@@ -18,8 +18,7 @@ local huntFallbacks = {'lordHuntRetargetFallback', 'lordHuntSiegeFallback', 'lor
 local configurationBytes, aicBytes, censusWords, harassWords, waveWords = 16 * 352, 16 * 676, 9 * 80, 9 * 9, 9
 -- The saved identity: the header, 10 words for all AIs, 5 words for each of
 -- the AIs 1 to 16, and the configuration and AIC records of the AIs 1 to 16.
--- The word after largeSiegeFallback and the AI words after largeSiegePolicy
--- stay zero.
+-- The AI words after largeSiegePolicy stay zero.
 local identityBytes = #header + 10 * 4 + 5 * 16 * 4 + configurationBytes + aicBytes
 -- Per-AI ally settings: one word per setting and character.
 local allyBytes = #require('config.allies').settings * 4
@@ -90,6 +89,8 @@ function M.new(native, legacyInterval, version)
     if core.readInteger(native.siegePaymentFallback) ~= 0 then return true end
     if core.readInteger(native.siegeHarassFallback) ~= 0 then return true end
     if core.readInteger(native.largeSiegeFallback) ~= 0 then return true end
+    -- Native raid slots keep their target search in the raid records.
+    if core.readInteger(native.raidRetargetFallback) ~= 0 then return true end
     -- Lord hunt keeps detachments and their census in this section.
     if core.readInteger(native.lordHuntRetargetFallback) ~= 0
         or core.readInteger(native.lordHuntShareFallback) ~= 0 then return true end
@@ -144,7 +145,7 @@ function M.new(native, legacyInterval, version)
       .. word(core.readInteger(native.siegeHarassMinimumFallback))
       .. core.readString(native.siegeHarassPolicy + 4, 16 * 4)
       .. core.readString(native.siegeHarassMinimum + 4, 16 * 4)
-      .. word(core.readInteger(native.largeSiegeFallback)) .. word(0)
+      .. word(core.readInteger(native.largeSiegeFallback)) .. word(core.readInteger(native.raidRetargetFallback))
       .. core.readString(native.largeSiegePolicy + 4, 16 * 4) .. string.rep('\0', 16 * 4)
       .. core.readString(native.configuration + 352, configurationBytes)
       .. core.readString(native.game.aicRecords, aicBytes)

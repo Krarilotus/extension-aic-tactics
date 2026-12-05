@@ -57,10 +57,10 @@ template<class Sink> void visitIntegrity(Sink& digest, int legacyInterval,
     digest.word(static_cast<unsigned int>(siegeHarassMinimumFallback));
     digest.block(siegeHarassPolicy + 1, sizeof(int) * 16);
     digest.block(siegeHarassMinimum + 1, sizeof(int) * 16);
-    // The word after largeSiegeFallback and the block after largeSiegePolicy stay zero.
+    // The block after largeSiegePolicy stays zero.
     static const int reserved[16] = {};
     digest.word(static_cast<unsigned int>(largeSiegeFallback));
-    digest.word(0U);
+    digest.word(static_cast<unsigned int>(raidRetargetFallback));
     digest.block(largeSiegePolicy + 1, sizeof(int) * 16);
     digest.block(reserved, sizeof(reserved));
     digest.block(patrolMode + 1, sizeof(int) * 16);

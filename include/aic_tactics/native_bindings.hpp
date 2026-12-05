@@ -113,6 +113,7 @@ struct NativeBindings {
     unsigned int buildingRefund;    // giveBackResourceForDestroyedBuilding(building, player, percent)
     unsigned int tribeInstruction;  // giveTribeAnInstruction(tribe, instruction, target, uid, 0)
     unsigned int tribeAttackWave;   // the tribe's attack wave (short)
+    unsigned int raidChoice;        // the ordinary raid's building choice (opponent)
 };
 extern NativeBindings nativeBindings;
 int nativeRandom(void*);
