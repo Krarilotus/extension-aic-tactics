@@ -112,6 +112,14 @@ int keepArea(int player)
     return player >= 1 && player <= 8 && field(player, 0x94) ? area(field(player, 0x1E0)) : 0;
 }
 
+// The game's walking keep test from `player`'s keep, the AI's breach test
+// without ladders.
+bool keepWalkable(int player, int castle)
+{
+    return reinterpret_cast<KeepTest>(nativeBindings.keepWalkTest)(
+        reinterpret_cast<void*>(nativeBindings.gameState), player, castle) != 0;
+}
+
 int distance(int ax, int ay, int bx, int by)
 {
     const int dx = ax > bx ? ax - bx : bx - ax;
@@ -322,7 +330,7 @@ void endSplit(void* aic, int player, LordHuntState& state)
 void siege(LordHuntState& state, int castle, int phase, SiegeRetarget& change)
 {
     if (phase >= 3) state.phase |= LordHuntKeepsPlace;
-    else state.phase &= ~LordHuntKeepsPlace;
+    else state.phase &= ~(LordHuntKeepsPlace | LordHuntSkipsWait);
     state.host = castle == state.origin ? 0 : castle;
     change.castle = castle;
     change.phase = 1;
@@ -425,11 +433,14 @@ int hidingHost(int player, int origin, int lordArea)
     return 0;
 }
 
-// The castle whose keep area holds the lord: his own, an ally's, or 0.
+// The castle whose keep area holds the lord: an ally's, his own while the
+// walking keep test finds it shut, or 0. A castle open to walkers shares its
+// keep area with the field around it.
 int shelterOf(int player, int origin, int lordArea)
 {
     if (!lordArea) return 0;
-    return keepArea(origin) == lordArea ? origin : hidingHost(player, origin, lordArea);
+    if (keepArea(origin) == lordArea) return keepWalkable(player, origin) ? 0 : origin;
+    return hidingHost(player, origin, lordArea);
 }
 
 // The castle the attack has followed the lord to.
@@ -614,9 +625,8 @@ bool splitAttacks(int player, const LordHuntState& state)
 // Either of the game's own keep tests, walking or climbing, finds the castle open.
 bool keepOpen(int player, int castle)
 {
-    void* game = reinterpret_cast<void*>(nativeBindings.gameState);
-    return reinterpret_cast<KeepTest>(nativeBindings.keepWalkTest)(game, player, castle)
-        || reinterpret_cast<KeepTest>(nativeBindings.keepBreachTest)(game, player, castle);
+    return keepWalkable(player, castle) || reinterpret_cast<KeepTest>(nativeBindings.keepBreachTest)(
+        reinterpret_cast<void*>(nativeBindings.gameState), player, castle);
 }
 
 // The split troops have no siege plan. Until the game's keep tests find the
@@ -988,7 +998,14 @@ int __cdecl lordHuntBreachOpen(int player)
 int __cdecl lordHuntKeepsPlace(int player)
 {
     if (player < 1 || player > 8 || !(lordHunts[player].phase & LordHuntKeepsPlace)) return 0;
-    lordHunts[player].phase &= ~LordHuntKeepsPlace;
+    lordHunts[player].phase = (lordHunts[player].phase & ~LordHuntKeepsPlace) | LordHuntSkipsWait;
+    return 1;
+}
+
+int __cdecl lordHuntSkipsWait(int player)
+{
+    if (player < 1 || player > 8 || !(lordHunts[player].phase & LordHuntSkipsWait)) return 0;
+    lordHunts[player].phase &= ~LordHuntSkipsWait;
     return 1;
 }
 

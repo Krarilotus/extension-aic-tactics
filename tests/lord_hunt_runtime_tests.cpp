@@ -354,8 +354,9 @@ void siegeFollowsTheLordsShelters()
     census();
     SiegeRetarget change = updateLordHunt(AIC, Attacker);
     assert(change.castle == 0 && change.phase == 0 && state.host == Ally && state.splitGroup == split);
-    // Sheltered in his own keep area for 200 ticks: the siege goes home and
-    // the split troops rejoin.
+    // Sheltered in his own keep area, shut to walkers, for 200 ticks: the
+    // siege goes home and the split troops rejoin.
+    keepWalkOpen = 0;
     place(1, Human, 55, 0, 101, 102, Home);
     ++tick;
     census();

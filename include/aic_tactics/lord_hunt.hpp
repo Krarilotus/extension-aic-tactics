@@ -20,7 +20,8 @@ extern int lordHuntSplitFallback;
 enum LordHuntPhase {
     LordHuntHidingDecided = 1,  // the attack has followed the lord to a shelter
     LordHuntKeepsPlace = 2,     // the next attack state 1 leaves the army where it stands
-    LordHuntOver = 4            // both hunt waves are spent
+    LordHuntOver = 4,           // both hunt waves are spent
+    LordHuntSkipsWait = 8       // the next attack state 2 marches without waiting for the groups to stand
 };
 
 enum LordHuntSplitOrder { NoSplitOrder, SplitAttacksBuilding, SplitAttacksWall, SplitMoves };
@@ -89,9 +90,12 @@ int lordHuntSiegeCastle(int player, int opponent);
 int __cdecl lordHuntBreachOpen(int player);
 // Native attack state 1 is about to move every attack group to the rally by
 // the AI's own castle: 1 leaves them where they stand, once, after lord hunt
-// moved a marching or assaulting attack to another castle. Native state 2
-// then waits until they stand and state 3 marches them from there.
+// moved a marching or assaulting attack to another castle.
 int __cdecl lordHuntKeepsPlace(int player);
+// Native attack state 2 asks whether enough attack groups stand: 1 once after
+// lordHuntKeepsPlace left them where they were, so state 3 marches them from
+// there. Their old orders keep them walking, so the native test would wait.
+int __cdecl lordHuntSkipsWait(int player);
 
 } // namespace SHC141
 } // namespace AicTactics

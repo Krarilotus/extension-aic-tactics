@@ -48,6 +48,10 @@ local rallySignature = '8B 87 ? ? ? ? B9 01 00 00 00 3B C1 75 ? 56 8B CB E8 ? ? 
   '5D 5F 5E 5B C2 04 00'
 -- moveAttackTribesToLocations: AI players only, then the attack role table.
 local rallyMoveSignature = '83 EC 0C 56 8B 74 24 14 8B C6 69 C0 F4 39 00 00 83 B8 ? ? ? ? 00 0F 84'
+-- Attack state 2 right after state 1 (+79): the readiness test (+87) passes when
+-- the AIC's share of the attack groups has fewer than 20% of its members walking.
+local readySiteSignature = '83 F8 02 75 ? 56 8B CB E8'
+local readySignature = '83 EC 14 8B 44 24 18 69 C0 F4 39 00 00'
 -- A UnitsState climbing check: the unit's type (+0x8E of the unit record)
 -- indexes the game's per-type flag of units that climb onto towers and walls
 -- (OpenSHC UnitPropertiesDefinedData DAT_ABLE_TO_CLIMB_TOWERS); knights,
@@ -147,33 +151,42 @@ function M.resolve(game)
   assert(read(rally + 2) == game.players + 0x2BA4 and read(rally + 31) == game.players + 0x2BA4
       and read(rally + 54) == game.players + 0x2B98 and read(rallyMove + 18) == game.players + 0x2300,
     'AIC Tactics: inconsistent native attack rally')
+  context.verify(rally + 79, 'attack state 2', readySiteSignature)
+  local ready = context.call(rally + 87, 'attack readiness')
+  context.verify(ready, 'attack readiness', readySignature)
 
   result.keepBreachTest, result.keepWalkTest, result.climbsTowers = keep, walk, climbing
   result.breachLordMove, result.breachAttack, result.breachEnd = breach + 52, breach + 0x49, breach + 0x13E
   result.rallyCall, result.rallyMove = rally + 67, rallyMove
+  result.readyCall, result.attackReady = rally + 87, ready
   return result
 end
 
 -- `hooks` is nil before install, else the installed stubs.
 function M.preflight(game, hooks)
-  local site, rally = game.breachLordMove, game.rallyCall
+  local site, rally, ready = game.breachLordMove, game.rallyCall, game.readyCall
   if hooks then
     assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == hooks.breach,
       'AIC Tactics: the native breached castle orders were replaced; restart with compatible modules')
     assert(core.readByte(rally) == 0xE8 and rally + 5 + core.readInteger(rally + 1) == hooks.rally,
       'AIC Tactics: the native attack rally was replaced; restart with compatible modules')
+    assert(core.readByte(ready) == 0xE8 and ready + 5 + core.readInteger(ready + 1) == hooks.ready,
+      'AIC Tactics: the native attack readiness test was replaced; restart with compatible modules')
     return
   end
   context.verify(site, 'breached castle orders', breachMove)
   assert(context.call(rally, 'attack rally move') == game.rallyMove,
     'AIC Tactics: the native attack rally was replaced; restart with compatible modules')
+  assert(context.call(ready, 'attack readiness') == game.attackReady,
+    'AIC Tactics: the native attack readiness test was replaced; restart with compatible modules')
 end
 
 -- open(player) == 1 sends the group whose move to the lord failed, and the
 -- groups after it, against the castle without the lord; 0 ends the orders
 -- with 0 as before. keeps(player) == 1 leaves the attack groups where they
--- stand instead of the rally move of attack state 1.
-function M.install(game, open, keeps)
+-- stand instead of the rally move of attack state 1. skips(player) == 1 passes
+-- the readiness test of attack state 2.
+function M.install(game, open, keeps, skips)
   local site = game.breachLordMove
   local hook = core.allocateAssembly([[
     test eax, eax
@@ -206,9 +219,22 @@ moved:
 kept:
     ret 4
   ]], {keeps = keeps, rallyMove = game.rallyMove})
+  local ready = core.allocateAssembly([[
+    push ecx
+    push dword [esp + 8]
+    call skips
+    add esp, 4
+    pop ecx
+    test eax, eax
+    jnz passed
+    jmp attackReady
+passed:
+    ret 4
+  ]], {skips = skips, attackReady = game.attackReady})
   core.writeCode(site, {core.jmpTo(hook), 0x90, 0x90, 0x90})
   core.writeCode(game.rallyCall, {core.callTo(rally)})
-  return {breach = hook, rally = rally}
+  core.writeCode(game.readyCall, {core.callTo(ready)})
+  return {breach = hook, rally = rally, ready = ready}
 end
 
 return M
