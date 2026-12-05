@@ -500,21 +500,24 @@ coordinated:
     huntHooks = bindings.install(game, native.lordHuntBreachOpen, native.lordHuntKeepShut,
       native.lordHuntKeepsPlace, native.lordHuntSkipsWait)
   end
-  -- UCP2-Legacy ai_attackwave's target cycle, while that change is on. Each
-  -- AI player gets its cycle length before every native attack update and
-  -- when a map or save is read.
-  local applyAttackCycles
-  function native.configureAttackCycle()
-    local legacy = modules['ucp2-legacy']
-    local cycle = legacy and legacy:attackWaveCycle()
-    if not cycle then return end
-    core.writeInteger(native.attackCycle, cycle.counters)
-    core.writeInteger(native.attackCycle + 4, cycle.lengths)
-    core.writeInteger(native.attackCycle + 8, cycle.slider)
-    applyAttackCycles = core.exposeCode(native.applyAttackCycles, 0, 0)
+  -- The wall assault's target cycle: the hooks ask attackWaveLength per player
+  -- and run only from native AI code after the bindings are published.
+  local attackWaveHooks
+  function native.preflightAttackWave()
+    require('native-lord-hunt-bindings').preflightAttackWave(game, attackWaveHooks)
   end
-  function native.refreshAttackCycles()
-    if applyAttackCycles then applyAttackCycles() end
+  function native.activateAttackWave()
+    if attackWaveHooks then return end
+    native.preflightAttackWave()
+    for index, search in ipairs(game.attackWaveSearches) do
+      core.writeInteger(native.attackWaveSearches + (index - 1) * 4, search)
+    end
+    attackWaveHooks = require('native-lord-hunt-bindings').installAttackWave(game, native.attackWaveLength,
+      native.attackWaveSearch)
+  end
+  -- length: 6 + the building parts, or 0 for the native wall assault.
+  function native.configureAttackWave(length)
+    core.writeInteger(native.attackWaveFallback, native.enableOptional('AttackWave', length ~= 0) and length or 0)
   end
   function native.configureLordHunt(retarget, siege, share, split, buildings)
     if not native.enableOptional('LordHunt', retarget == 1 or share > 0) then retarget, share = 0, 0 end
@@ -867,6 +870,7 @@ handled:
   optional('PatrolRoutes', 'patrol routes', plus(patrol, 'Area', 'Walls'), 'AttackPatrols')
   optional('SiegeScreen', 'siege escorts', patrol)
   optional('LordHunt', 'lord hunt', plus(combat, 'Siege', 'Hunt', 'GroupMove'), 'Combat')
+  optional('AttackWave', 'attack waves', {'Layout', 'AttackWave'})
   optional('AllyRelief', 'ally relief', {'AICLayout', 'Layout', 'Army', 'Groups', 'Market', 'Siege', 'Allies', 'GroupMove',
     'Playable', 'Area'},
     'Combat')

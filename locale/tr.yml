@@ -5,6 +5,10 @@ patrolMode_routes: Akıllı rotalar (çevrele ve tara)
 patrolMode_vanilla: Tek grup (oyun davranışı)
 lordHuntRetarget: Saklanan insan lordu izle
 lordHuntRetarget_descr: İnsan lord ulaşılamayan bir müttefik kalesine saklanırsa kuşatmayı oraya taşır ve bir asker ona ulaşana dek surlara saldırmayı sürdürür.
+lordHuntShare: "Lord avı payı"
+lordHuntShare_descr: "Kale kulesi dışındaki insan lorda ulaşabilen askerlerden ona saldıranların yüzdesi. 0 avı kapatır."
+attackWave: "Sur saldırısında binalar"
+attackWave_descr: "Sur saldırısının her 6 + N hedefinden 4'ü sur, 2'si kule veya kapı binası, N'si bina olur. Gedik açılınca yedek dışındaki tüm saldırı grupları lorda yönelir."
 siegeScreen: Kuşatma savunması eşliği
 siegeScreen_descr: Çalışan kuşatma araçlarına kuşatma savunması gruplarını dağıtır; yakın dövüş önde, menzilli yanda durur.
 siegeScreen_engineApproach: Kuşatma araçlarının önü

@@ -2,7 +2,7 @@
 -- field uses the module setting from Customizations; an explicit value switches
 -- the feature for this character only. Stored per AI as 0 (use the module
 -- setting) or the chosen value + 1, like the siege fields. An absent
--- AICTactics_BuildingParts uses UCP2-Legacy's ai_attackwave slider.
+-- AICTactics_BuildingParts uses the module setting attackWave.
 -- AICTactics_PatrolOrders and AICTactics_PatrolFormation are read as
 -- AICTactics_PatrolMode while that is absent; AICTactics_PatrolSpacing is
 -- accepted and has no effect.
@@ -27,8 +27,8 @@ local numbers = {
 
 M.modes, M.screens = modes, screens
 -- The native per-AI arrays (int[17]) the compiled values go to; each has a
--- module setting word named <array>Fallback. attackBuildingParts follows them
--- without one.
+-- module setting word named <array>Fallback. attackBuildingParts follows them;
+-- its module setting is attackWaveFallback, a cycle length.
 M.arrays = {'patrolMode', 'patrolExtraGroups', 'patrolMinSize', 'patrolRadius', 'siegeScreen',
   'siegeScreenForward', 'siegeScreenExtraGroups'}
 
@@ -112,6 +112,21 @@ function M.fallbacks(config)
     values[index] = option(config, number[2], number[5], nil, number[3], number[4])
   end
   return modes[mode], values[1], values[2], values[3], screens[screen], values[4], values[5]
+end
+
+-- The module setting attackWave, {enabled, sliderValue = building parts}: the
+-- wall assault cycle length 6 + parts, or 0 for the game's wall assault.
+function M.waveFallback(config)
+  local wave = config and config.attackWave
+  if wave == nil then return 0 end
+  if type(wave) ~= 'table' or type(wave.enabled) ~= 'boolean'
+      or (wave.sliderValue ~= nil and type(wave.sliderValue) ~= 'number') then
+    log(ERROR, 'AIC Tactics: attackWave must be a table with enabled and sliderValue. Using the default.')
+    return 0
+  end
+  if not wave.enabled then return 0 end
+  local parts = require('config.settings')(wave, 'sliderValue', 1, nil, 0, 100)
+  return 6 + parts
 end
 
 return M

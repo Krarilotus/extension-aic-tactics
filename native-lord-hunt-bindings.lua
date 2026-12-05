@@ -58,9 +58,22 @@ local mainAssaultSignature = '8B 44 24 04 69 C0 F4 39 00 00 83 B8 ? ? ? ? 00 74 
   '3B 2C 95 ? ? ? ? 75 23 66 83 B8 ? ? ? ? 00 74 19 68 F2 03 00 00 51 B9 ? ? ? ? 66 C7 80 ? ? ? ? 02 00 '..
   'E8 ? ? ? ? 83 C6 01 83 C7 02 83 FE 08'
 -- The assignment: the tribe (ebx) and its first unit; its wall search for kind
--- 0x3F2 (+0x163), which UCP2-Legacy ai_attackwave replaces with a jump.
+-- 0x3F2 (+0x163), a call that the attack wave cycle replaces.
 local assignSignature = '83 EC 14 53 8B 5C 24 1C 56 57 8B F9 53 89 7C 24 18 33 F6 E8'
 local wallSearch = '50 B9 ? ? ? ? ? ? ? ? ? 85 C0 0F 84 70 01 00 00 81 7C 24 2C 14 04 00 00'
+-- The searches of the assignment for kinds 0x3F5 (buildings, +0x1C6 from the
+-- wall search call) and 0x3F6 (towers and gatehouses, +0x20E), each with the
+-- unit pushed and the troop value state in ecx.
+local searchKinds = {{0x1C6, '81 FE F5 03 00 00 75 10 50 B9'}, {0x20E, '81 FE F6 03 00 00 75 10 50 B9'}}
+-- sendUnitsToAttackBreachedCastle, before breachSignature: the test whether a
+-- group already went to the lord (-0x17, 5 bytes); set, the group raids (-2).
+local breachGroupTest = '83 7C 24 18 00 0F BF 9E ? ? ? ? 66 C7 86 ? ? ? ? 01 00 75 49'
+-- TroopValueState::recomputeAttackInfo(player, target), the wall target list
+-- of the player ([esp+0x30]): a wall tile stays out when one of the player's
+-- units already targets it (+5, getTileInTargetedBuildingTiles), and a
+-- neighbour tile flagged 0x10000100 (+0x23, 11 bytes) is no place to stand.
+local wallListSignature = '8B 4C 24 18 55 E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? A1 ? ? ? ? 8D 0C C7 8B 04 8D ? ? ? ? '..
+  '03 C5 F7 04 85 ? ? ? ? 00 01 00 10 75'
 -- updateAIPlayerState in attack state 1: recreate the engineers' group, set
 -- state 2, the gate paths, the approach tile on the way to the target nearest
 -- the AI's own campground (+0x2B98), then the move of every attack group to
@@ -108,6 +121,43 @@ function M.resolveWalls(game)
   return {tileLogic = logic, tileWallOwner = wallOwner, wallOwnerCheck = owner}
 end
 
+-- The per-unit wall assault assignment of the main army.
+local function assignment(game)
+  local read = core.readInteger
+  local mainAssault = context.find('main army wall assault', mainAssaultSignature)
+  local assign = context.call(mainAssault + 104, 'wall assault assignment')
+  context.verify(assign, 'wall assault assignment', assignSignature)
+  context.verify(assign + 0x15D, 'wall assault wall search', wallSearch)
+  assert(read(mainAssault + 26) == game.players + 0x310C + 192 * 2 and read(mainAssault + 91) == game.tribes,
+    'AIC Tactics: inconsistent native wall assault')
+  return assign
+end
+
+-- The wall assault's target cycle: the wall search call and the three
+-- searches it picks from, the breached castle's group test and the two tests
+-- of the wall target list.
+function M.resolveAttackWave(game)
+  local read = core.readInteger
+  local call = assignment(game) + 0x163
+  local searches = {context.call(call, 'wall assault wall search')}
+  local troops = read(call - 4)
+  for _, kind in ipairs(searchKinds) do
+    context.verify(call + kind[1] - 14, 'wall assault target search', kind[2])
+    searches[#searches + 1] = context.call(call + kind[1], 'wall assault target search')
+    assert(read(call + kind[1] - 4) == troops, 'AIC Tactics: inconsistent native wall assault searches')
+  end
+  -- Walls, then towers and gatehouses, then buildings.
+  searches[2], searches[3] = searches[3], searches[2]
+  local breach = context.find('breached castle orders', breachSignature)
+  context.verify(breach - 0x17, 'breached castle group test', breachGroupTest)
+  local list = context.find('wall target list', wallListSignature)
+  local flag = context.find('wall flag test', wallFlagSignature)
+  assert(read(list + 0x26) == read(flag + 11), 'AIC Tactics: inconsistent native wall target list')
+  return {attackWaveCall = call, attackWaveSearches = searches, attackWaveBreachTest = breach - 0x17,
+    attackWaveTaken = list + 5, attackWaveTakenTest = context.call(list + 5, 'targeted wall tile test'),
+    attackWaveFlags = list + 0x23, attackWaveLogic = read(list + 0x26)}
+end
+
 function M.resolve(game)
   local read = core.readInteger
   local result = M.resolveArea(game)
@@ -153,12 +203,7 @@ function M.resolve(game)
       and context.call(approach + 13, 'approach walking keep test') == walk
       and approach + 26 + read(approach + 22) == assault + 48,
     'AIC Tactics: inconsistent native attack state keep tests')
-  local mainAssault = context.find('main army wall assault', mainAssaultSignature)
-  local assign = context.call(mainAssault + 104, 'wall assault assignment')
-  context.verify(assign, 'wall assault assignment', assignSignature)
-  context.verify(assign + 0x15D, 'wall assault wall search', wallSearch)
-  assert(read(mainAssault + 26) == game.players + 0x310C + 192 * 2 and read(mainAssault + 91) == game.tribes,
-    'AIC Tactics: inconsistent native wall assault')
+  local assign = assignment(game)
 
   -- The table lies in a readable, initialised data section of the game's
   -- image (PE section flags 0x40000000 and 0x40, no code flag 0x20) and is the
@@ -329,6 +374,88 @@ passed:
   core.writeCode(game.rallyCall, {core.callTo(rally)})
   core.writeCode(game.readyCall, {core.callTo(ready)})
   return {breach = hook, dispatch = dispatch, walk = walk, climb = climb, rally = rally, ready = ready}
+end
+
+-- `hooks` is nil before installAttackWave, else its stubs.
+function M.preflightAttackWave(game, hooks)
+  local function calls(site, target)
+    return core.readByte(site) == 0xE8 and site + 5 + core.readInteger(site + 1) == target
+  end
+  if hooks then
+    assert(calls(game.attackWaveCall, hooks.search) and calls(game.attackWaveBreachTest, hooks.breach)
+        and calls(game.attackWaveTaken, hooks.taken) and calls(game.attackWaveFlags, hooks.flags),
+      'AIC Tactics: the native wall assault targets were replaced; restart with compatible modules')
+    return
+  end
+  context.verify(game.attackWaveBreachTest, 'breached castle group test', breachGroupTest)
+  context.verify(game.attackWaveFlags, 'wall target list', 'F7 04 85 ? ? ? ? 00 01 00 10 75')
+  assert(calls(game.attackWaveCall, game.attackWaveSearches[1])
+      and calls(game.attackWaveTaken, game.attackWaveTakenTest),
+    'AIC Tactics: the native wall assault targets were replaced; restart with compatible modules')
+end
+
+-- length(player) is the player's cycle length, 0 for the native wall assault.
+-- With a cycle, search(troops, unit) replaces the wall search, every attack
+-- group but the backup goes for the lord after the breach, and the player's
+-- wall target list keeps the wall tiles its units already target and stands
+-- on any neighbour tile of the right height.
+function M.installAttackWave(game, length, search)
+  -- At the group test: the AI at [esp+0x38] of the orders, the flag at [esp+0x18].
+  local breach = core.allocateAssembly([[
+    push eax
+    push ecx
+    push edx
+    push dword [esp + 0x48]
+    call waveLength
+    add esp, 4
+    test eax, eax
+    pop edx
+    pop ecx
+    pop eax
+    jnz every
+    cmp dword [esp + 0x1C], 0
+    ret
+every:
+    cmp eax, eax
+    ret
+  ]], {waveLength = length})
+  -- In the wall target list the player is at [esp+0x30], at the call after the pushed tile.
+  local taken = core.allocateAssembly([[
+    push ecx
+    push dword [esp + 0x3C]
+    call waveLength
+    add esp, 4
+    pop ecx
+    test eax, eax
+    jnz kept
+    jmp targeted
+kept:
+    xor eax, eax
+    ret 4
+  ]], {waveLength = length, targeted = game.attackWaveTakenTest})
+  local flags = core.allocateAssembly([[
+    push eax
+    push ecx
+    push edx
+    push dword [esp + 0x40]
+    call waveLength
+    add esp, 4
+    test eax, eax
+    pop edx
+    pop ecx
+    pop eax
+    jnz free
+    test dword [eax * 4 + logic], 0x10000100
+    ret
+free:
+    cmp eax, eax
+    ret
+  ]], {waveLength = length, logic = game.attackWaveLogic})
+  core.writeCode(game.attackWaveCall, {core.callTo(search)})
+  core.writeCode(game.attackWaveBreachTest, {core.callTo(breach)})
+  core.writeCode(game.attackWaveTaken, {core.callTo(taken)})
+  core.writeCode(game.attackWaveFlags, {core.callTo(flags), 0x90, 0x90, 0x90, 0x90, 0x90, 0x90})
+  return {search = search, breach = breach, taken = taken, flags = flags}
 end
 
 return M

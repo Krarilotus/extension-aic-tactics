@@ -5,6 +5,10 @@ patrolMode_routes: Schlaue Routen (kreisen & abfegen)
 patrolMode_vanilla: Eine Gruppe (Spielverhalten)
 lordHuntRetarget: Verstecktem Menschen-Lord folgen
 lordHuntRetarget_descr: Verlegt die Belagerung zur Burg eines Verbündeten, wenn ein menschlicher Lord dort unerreichbar steckt, und stürmt Mauern weiter, bis eine Einheit ihn erreicht.
+lordHuntShare: "Anteil der Lordjagd"
+lordHuntShare_descr: "Prozent der Truppen, die einen menschlichen Lord außerhalb seines Bergfrieds erreichen und ihn angreifen. 0 schaltet die Jagd ab."
+attackWave: "Gebäude beim Mauersturm"
+attackWave_descr: "Von je 6 + N Zielen des Mauersturms sind 4 Mauern, 2 Türme oder Torhäuser und N Gebäude. Nach einem Durchbruch greifen alle Angriffsgruppen außer der Reserve den Lord an."
 siegeScreen: Belagerungsschutz-Eskorte
 siegeScreen_descr: Verteilt Belagerungsschutz auf arbeitende Belagerungsgeräte, Nahkämpfer davor und Fernkämpfer daneben.
 siegeScreen_engineApproach: Vor den Belagerungsgeräten

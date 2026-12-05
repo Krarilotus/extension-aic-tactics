@@ -379,13 +379,13 @@
     },
     "AICTactics_LordHuntBreachBuildings": {
       "type": "boolean",
-      "description": "Once a unit of the attack reaches the lord after a breach, the main army, siege defence, vanguard and assassin troops keep splitting off to the target's buildings at this AI's building share (AICTactics_BuildingParts, else UCP2-Legacy ai_attackwave's value); the others go for the lord. Without ai_attackwave it has no effect. Absent uses the module setting (default false)."
+      "description": "Once a unit of the attack reaches the lord after a breach, the main army, siege defence, vanguard and assassin troops keep splitting off to the target's buildings at this AI's building share (AICTactics_BuildingParts, else the module setting attackWave); the others go for the lord. Without a building share it has no effect. Absent uses the module setting (default false)."
     },
     "AICTactics_BuildingParts": {
       "type": "integer",
       "minimum": 0,
       "maximum": 100,
-      "description": "This AI's building share in the wall assault: of every 6 + N target picks, 4 attack walls, 2 towers or gatehouses and N buildings, before and after a breach. Needs UCP2-Legacy ai_attackwave. Absent uses its value."
+      "description": "This AI's building share in the wall assault: of every 6 + N target picks, 4 attack walls, 2 towers or gatehouses and N buildings, before and after a breach; with it every attack group but the backup goes for the lord after a breach. Absent uses the module setting attackWave (default off)."
     },
     "AICTactics_AllyRelief": {
       "type": "boolean",

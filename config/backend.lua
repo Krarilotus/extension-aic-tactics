@@ -33,6 +33,7 @@ function M.new(native)
     if core.readInteger(native.siegePaymentFallback) ~= 0 then return true end
     if core.readInteger(native.siegeHarassFallback) ~= 0 then return true end
     if core.readInteger(native.largeSiegeFallback) ~= 0 then return true end
+    if core.readInteger(native.attackWaveFallback) ~= 0 then return true end
     if core.readInteger(native.allyFallback) ~= 0 or core.readInteger(native.allyFallback + 4) ~= 0 then
       return true
     end
@@ -124,8 +125,6 @@ function M.new(native)
       or envelope.siege[3] == 1
       -- Extra siege-defence groups are handed back from the per-AI attack update.
       or attacks[7] > 1
-      -- The per-AI attack update gives ai_attackwave the AI's cycle length.
-      or attacks[parts] ~= 0
     if compiled.mode == 1 then
       for _, row in ipairs(compiled.conditions) do
         if row.requiredFacts % 2 == 1 or row.forbiddenFacts % 2 == 1 then needsCombat = true end
@@ -154,6 +153,7 @@ function M.new(native)
     if allies[8] == 2 then native.preflightAllyGates() end
     if allies[9] == 2 then native.preflightAllyReliefKeep() end
     if attacks[crew] == 2 then native.preflightTowerCrew() end
+    if attacks[parts] ~= 0 then native.preflightAttackWave() end
     -- Per-AI values of a feature that is off are stored as unset.
     local off = native.unavailableFeatures
     if off.Recruitment then compiled.mode = 0 end
@@ -175,7 +175,7 @@ function M.new(native)
     if onRing and off.PatrolRoutes then attacks[1] = 1 end
     if off.SiegeScreen then attacks[5] = 0 end
     if off.Combat or off.SiegeScreen then attacks[7] = 0 end
-    if off.Combat then attacks[parts] = 0 end
+    if off.AttackWave then attacks[parts] = 0 end
     if off.LordHunt then hunt[1], hunt[3] = 0, 0 end
     if off.AllyRelief then allies[1] = 0 end
     if off.AllyGoods then allies[2] = 0 end
@@ -230,6 +230,7 @@ function M.new(native)
       if allies[8] == 2 then native.activateAllyGates() end
       if allies[9] == 2 then native.activateAllyReliefKeep() end
       if attacks[crew] == 2 then native.activateTowerCrew() end
+      if attacks[parts] ~= 0 then native.activateAttackWave() end
       writeRecord(ai, words)
       core.writeInteger(native.siegePaymentPolicy + ai * 4, envelope.siege[2])
       core.writeInteger(native.siegeHarassPolicy + ai * 4, envelope.siege[3])

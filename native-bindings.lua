@@ -64,6 +64,7 @@ local owners = {
   Patrol = {'native-patrol-bindings'},
   Playable = {'native-patrol-bindings', 'resolvePlayable'},
   Hunt = {'native-lord-hunt-bindings'},
+  AttackWave = {'native-lord-hunt-bindings', 'resolveAttackWave'},
   Area = {'native-lord-hunt-bindings', 'resolveArea'},
   Walls = {'native-lord-hunt-bindings', 'resolveWalls'},
   Allies = {'native-ally-bindings'},

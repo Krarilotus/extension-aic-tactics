@@ -55,6 +55,32 @@ options:
   contents:
     type: boolean
     value: false
+- category: ['{{ai}}', '{{improvements}}', '{{cat_attacks_raids}}']
+  name: lordHuntShare
+  header: '{{lordHuntShare}}'
+  text: '{{lordHuntShare_descr}}'
+  display: Number
+  url: aic-tactics.lordHuntShare
+  contents:
+    type: integer
+    value: 0
+    min: 0
+    max: 100
+- category: ['{{ai}}', '{{improvements}}', '{{cat_attacks_raids}}']
+  name: attackWave
+  header: '{{attackWave}}'
+  text: '{{attackWave_descr}}'
+  display: UCP2Slider
+  hasHeader: true
+  url: aic-tactics.attackWave
+  contents:
+    min: 0
+    max: 100
+    step: 1
+    decimals: 0
+    value:
+      enabled: false
+      sliderValue: 1
 - category: ['{{ai}}', '{{improvements}}', '{{cat_allies_outposts}}']
   name: ally_help
   display: GroupBox
@@ -128,14 +154,6 @@ options:
   contents:
     type: integer
     value: 50
-    min: 0
-    max: 100
-- hidden: true
-  name: lordHuntShare
-  url: aic-tactics.lordHuntShare
-  contents:
-    type: integer
-    value: 0
     min: 0
     max: 100
 - hidden: true

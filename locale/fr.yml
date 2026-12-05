@@ -5,6 +5,10 @@ patrolMode_routes: Itinéraires malins (contourner et balayer)
 patrolMode_vanilla: Un groupe (comportement du jeu)
 lordHuntRetarget: Suivre le seigneur humain caché
 lordHuntRetarget_descr: Déplace le siège vers le château d’un allié si le seigneur humain s’y cache hors d’atteinte, et poursuit l’assaut des murs jusqu’à pouvoir l’atteindre.
+lordHuntShare: "Part de la chasse au seigneur"
+lordHuntShare_descr: "Pourcentage des troupes pouvant atteindre un seigneur humain hors de son donjon qui l’attaquent. 0 désactive la chasse."
+attackWave: "Bâtiments lors de l’assaut des murs"
+attackWave_descr: "Sur 6 + N cibles de l’assaut des murs, 4 sont des murs, 2 des tours ou corps de garde et N des bâtiments. Après une brèche, tous les groupes d’attaque sauf la réserve visent le seigneur."
 siegeScreen: Escorte de défense de siège
 siegeScreen_descr: Répartit la défense de siège entre les engins actifs, la mêlée devant et les tireurs à côté.
 siegeScreen_engineApproach: Devant les engins de siège

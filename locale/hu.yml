@@ -5,6 +5,10 @@ patrolMode_routes: Okos útvonalak (körbe és söprés)
 patrolMode_vanilla: Egy csoport (játék működése)
 lordHuntRetarget: Bujkáló emberi lord követése
 lordHuntRetarget_descr: Áthelyezi az ostromot egy szövetséges várára, ha az emberi lord ott elérhetetlenül bujkál, és támadja a falakat, amíg egy egység el nem éri.
+lordHuntShare: "Lordvadászat aránya"
+lordHuntShare_descr: "Az emberi lordot a lakótornyán kívül elérő csapatok hány százaléka támadja meg. A 0 kikapcsolja a vadászatot."
+attackWave: "Épületek a falostromban"
+attackWave_descr: "A falostrom minden 6 + N célpontjából 4 fal, 2 torony vagy kapuház és N épület. Áttörés után a tartalékon kívül minden támadócsoport a lordra megy."
 siegeScreen: Ostromvédelmi kíséret
 siegeScreen_descr: "Szétosztja az ostromvédelmet a működő ostromgépek között: közelharcosok előttük, távolságiak mellettük."
 siegeScreen_engineApproach: Az ostromgépek előtt

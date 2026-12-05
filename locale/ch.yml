@@ -5,6 +5,10 @@ patrolMode_routes: 智能路线（双向绕行并清扫正面）
 patrolMode_vanilla: 仅一组（游戏行为）
 lordHuntRetarget: 追击躲藏的人类领主
 lordHuntRetarget_descr: 若人类领主躲进进攻部队无法抵达的盟友城堡，则将攻城转往该城堡，并在部队能抵达领主前持续猛攻城墙。
+lordHuntShare: "追猎领主比例"
+lordHuntShare_descr: "能抵达离开主堡的人类领主的部队中，前去攻击他的百分比。0 为关闭追猎。"
+attackWave: "攻城墙时的建筑目标"
+attackWave_descr: "攻城墙时每 6 + N 个目标中，4 个为城墙，2 个为塔楼或门楼，N 个为建筑。突破后，除后备队外的所有进攻部队都去攻击领主。"
 siegeScreen: 攻城护卫阵位
 siegeScreen_descr: 攻城器械作业时，将攻城护卫队分配到各器械旁：近战居前，远程居旁。
 siegeScreen_engineApproach: 攻城器械前方

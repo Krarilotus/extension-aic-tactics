@@ -52,14 +52,12 @@ local function enable(self, config)
       or 'AIC Tactics: checking settings. Press Start again when all players have responded.',0,0)
   end)
   -- The owners' answers are fixed for a match, so they are read when its map or save is read.
-  -- Each AI's building share then goes to ai_attackwave before its first wall assault pick.
   local callbacks = self.recruitmentState.callbacks
   for _, name in ipairs({'initialize', 'deserialize'}) do
     local read = callbacks[name]
     callbacks[name] = function(...)
       native.refreshOwnerAnswers()
-      read(...)
-      native.refreshAttackCycles()
+      return read(...)
     end
   end
   mapState:registerSection('aic-tactics', callbacks,
@@ -79,7 +77,7 @@ local function enable(self, config)
   native.configureEngineerRoles(roleCounting)
   native.configureAttackPatrols(table.unpack(patrols))
   native.configureLordHunt(table.unpack(hunt))
-  native.configureAttackCycle()
+  native.configureAttackWave(require('config.attacks').waveFallback(config))
   native.configureAllies(allies)
   native.configureTowerCrew(towerCrew)
   if diagnostics then

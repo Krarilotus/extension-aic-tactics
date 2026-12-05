@@ -20,7 +20,7 @@ def backend():
         siegeHarassFallback=22300,
         largeSiegePolicy=22400,
         largeSiegeFallback=22600,
-        patrolMode=22700,patrolModeFallback=23000,attackBuildingParts=22800,
+        patrolMode=22700,patrolModeFallback=23000,attackBuildingParts=22800,attackWaveFallback=22900,
         lordHuntRetarget=23100,lordHuntSiege=23200,lordHuntShare=23400,
         lordHuntSplit=23500,lordHuntBreachBuildings=23600,
         patrolExtraGroups=24100,patrolMinSize=24200,patrolRadius=24300,siegeScreen=24400,
@@ -39,6 +39,7 @@ def backend():
         preflightLargerSiegeForce=function()end,activateLargerSiegeForce=function()end,
         preflightAttackPatrols=function()patrolPreflights=(patrolPreflights or 0)+1 end,
         activateAttackPatrols=function()patrolActivations=(patrolActivations or 0)+1 end,
+        preflightAttackWave=function()end,activateAttackWave=function()waveActivations=(waveActivations or 0)+1 end,
         preflightPatrolRoutes=function()routePreflights=(routePreflights or 0)+1 end,
         activatePatrolRoutes=function()routeActivations=(routeActivations or 0)+1 end,
         preflightSiegeScreen=function()screenPreflights=(screenPreflights or 0)+1 end,
@@ -372,7 +373,7 @@ def test_patrol_fields_store_inherit_or_explicit_values_per_ai():
         assert(memory[native.patrolMode+28]==case[2])
       end
       prepare(8,{AICTactics_BuildingParts=2}).commit()
-      assert(memory[native.attackBuildingParts+32]==3 and backend.policyActive())
+      assert(memory[native.attackBuildingParts+32]==3 and backend.policyActive() and waveActivations==1)
     ''')
 
 

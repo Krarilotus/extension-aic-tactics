@@ -20,7 +20,9 @@ int lordHuntShareFallback = 50;
 int lordHuntSplitFallback = 50;
 int lordHuntBreachBuildingsFallback = 0;
 int attackBuildingParts[17];
-unsigned int attackCycle[3];
+int attackWaveFallback = 0;
+int attackWaveSteps[9];
+unsigned int attackWaveSearches[3];
 unsigned int lordHuntCycle[3];
 LordHuntState lordHunts[9];
 LordHuntCensus lordHuntCensus[9];
@@ -50,7 +52,8 @@ const int ReachQueries = 32;           // area pairs per AI update, hunt and spl
 const int TargetableLimit = 100;       // the native targetable building list
 // AIAttackWaveTarget of the wall assault assignment: buildings.
 const int BuildingsKind = 0x3F5;
-// ai_attackwave's cycle: steps from this one on pick buildings.
+// The wall assault cycle: steps from 4 pick towers or gatehouses, from this one on buildings.
+const int CycleTowerStep = 4;
 const int CycleBuildingStep = 6;
 // The returning mask holds one bit per detached record; this bit asks for the
 // native return order once the groups of a finished attack are back.
@@ -780,10 +783,10 @@ void attackLordStructure(void* aic, int player, LordHuntState& state, const Lord
         player, state.origin);
 }
 
-// In attack state 6 with the setting on and ai_attackwave's cycle in place,
-// the units of the roles that cycle serves before a breach (main army, siege
-// defence, vanguard and assassins) each take one step of the player's cycle,
-// from its counter, once per stay in state 6. The units whose step picks buildings
+// In attack state 6 with the setting on and a cycle with buildings, the units
+// of the roles that cycle serves before a breach (main army, siege defence,
+// vanguard and assassins) each take one step of the player's cycle, from its
+// step, once per stay in state 6. The units whose step picks buildings
 // move into one record and the native stop order ends their wall orders. At
 // the next AI update and every ReorderTicks after (startTick), the native
 // refresh of the wall assault's target lists and its assignment give the
@@ -794,10 +797,8 @@ void attackLordStructure(void* aic, int player, LordHuntState& state, const Lord
 void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, const LordHuntCensus& census,
     int castle, int phase)
 {
-    int* counter = attackCycle[0] ? reinterpret_cast<int*>(attackCycle[0]) + player : 0;
-    const int own = counter ? reinterpret_cast<const int*>(attackCycle[1])[player] : 0;
-    const int length = own ? own : static_cast<int>(attackCycle[2]);
-    const bool on = phase == 6 && counter && length > CycleBuildingStep
+    const int length = attackWaveLength(player);
+    const bool on = phase == 6 && length > CycleBuildingStep
         && setting(lordHuntBreachBuildings, ch, lordHuntBreachBuildingsFallback) == 1;
     if (!on) state.phase &= ~LordHuntBreachSplit;
     const int record = breachRecord(player);
@@ -819,7 +820,7 @@ void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, con
     }
     if (!on || (state.phase & LordHuntBreachSplit)) return;
     int picks[LordHuntCandidateCapacity];
-    int count = 0, cycled = 0, step = *counter;
+    int count = 0, cycled = 0, step = attackWaveSteps[player];
     for (int index = 0; index < census.candidateCount; ++index) {
         const int entry = census.candidates[index];
         const unsigned int address = unitAddress(entry & 0xFFFF);
@@ -827,7 +828,7 @@ void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, con
         const int tribe = at<short>(address + 0x2D8);
         if (entry >> 16 != MainArmySource || (role != 12 && role != 13 && role != 19 && role != 20)
             || tribe <= 0 || tribe >= TribeCapacity || slotOwner[tribe] != player) continue;
-        // A step at or above the length starts the cycle again, as in ai_attackwave.
+        // A step at or above the length starts the cycle again, as in attackWaveSearch.
         if (static_cast<unsigned int>(step) >= static_cast<unsigned int>(length)) step = 0;
         if (step >= CycleBuildingStep) picks[count++] = entry & 0xFFFF;
         ++step;
@@ -835,7 +836,7 @@ void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, con
     }
     const int index = count ? openDetachedGroup(player, BreachDuty) : -1;
     if (count && index < 0) return;
-    *counter = step;
+    attackWaveSteps[player] = step;
     state.phase |= LordHuntBreachSplit;
     if (!count) return;
     for (int pick = 0; pick < count; ++pick) moveUnitToDetachedGroup(player, index, picks[pick]);
@@ -1224,17 +1225,27 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     return change;
 }
 
-void applyAttackCycle(int player)
+int __cdecl attackWaveLength(int player)
 {
-    if (!attackCycle[0] || player < 1 || player > 8) return;
     const int ch = character(player);
-    reinterpret_cast<int*>(attackCycle[1])[player]
-        = ch && attackBuildingParts[ch] ? CycleBuildingStep + attackBuildingParts[ch] - 1 : 0;
+    if (!ch) return 0;
+    return attackBuildingParts[ch] ? CycleBuildingStep + attackBuildingParts[ch] - 1 : attackWaveFallback;
 }
 
-void __cdecl applyAttackCycles()
+int __fastcall attackWaveSearch(void* troops, void*, int unit)
 {
-    for (int player = 1; player <= 8; ++player) applyAttackCycle(player);
+    typedef int (__thiscall *Search)(void*, int);
+    const int tribe = at<short>(unitAddress(unit) + 0x2D8);
+    const int player = tribe > 0 && tribe < TribeCapacity ? at<int>(tribeAddress(tribe) + 0x2C) : 0;
+    const int length = attackWaveLength(player);
+    int search = 0;
+    if (length) {
+        int& step = attackWaveSteps[player];
+        if (static_cast<unsigned int>(step) >= static_cast<unsigned int>(length)) step = 0;
+        search = step < CycleTowerStep ? 0 : step < CycleBuildingStep ? 1 : 2;
+        step = step + 1 < length ? step + 1 : 0;
+    }
+    return reinterpret_cast<Search>(attackWaveSearches[search])(troops, unit);
 }
 
 int __cdecl lordHuntBreachOpen(int player)

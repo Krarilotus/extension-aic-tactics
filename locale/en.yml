@@ -5,6 +5,10 @@ patrolMode_routes: Smart routes (circle and sweep)
 patrolMode_vanilla: One group (game behaviour)
 lordHuntRetarget: Follow hiding human lord
 lordHuntRetarget_descr: Moves the siege to an ally's castle if a human lord hides there out of reach, and keeps assaulting walls until a troop can reach him.
+lordHuntShare: "Lord hunt share"
+lordHuntShare_descr: "Percent of the troops that can reach a human lord off his keep that go for him. 0 turns the hunt off."
+attackWave: "Buildings in the wall assault"
+attackWave_descr: "Of every 6 + N wall assault targets, 4 are walls, 2 towers or gatehouses and N buildings. After a breach, every attack group but the backup goes for the lord."
 siegeScreen: Siege defence escort
 siegeScreen_descr: Spreads siege defence groups across siege engines while they work, melee ahead and ranged beside them.
 siegeScreen_engineApproach: Ahead of siege engines

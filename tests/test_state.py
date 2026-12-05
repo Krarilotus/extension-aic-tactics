@@ -17,7 +17,8 @@ def state():
         siegeHarassPlans=190700,siegeHarassPlanSize=36,
         largeSiegeFallback=191100,
         largeSiegePolicy=191200,
-        patrolMode=191400,attackBuildingParts=191500,patrolModeFallback=191700,
+        patrolMode=191400,attackBuildingParts=191500,attackWaveFallback=191600,patrolModeFallback=191700,
+        attackWaveSteps=191720,
         detachedGroups=200000,detachedGroupSize=48,
         lordHuntRetarget=4000000,lordHuntSiege=4000100,
         lordHuntShare=4000300,lordHuntSplit=4000400,lordHuntBreachBuildings=4000600,
@@ -440,7 +441,8 @@ def test_saved_hunt_split_and_census_survive_exactly():
       local first=bytes:find(string.pack('<I4I4I4I4',1,7001,3,1),1,true)-2*76
       local old={'AICTACT\\014',string.rep('a',64),bytes:sub(9,first-1)}
       for player=0,8 do old[#old+1]=bytes:sub(first+player*76,first+player*76+67) end
-      local tail=bytes:sub(first+9*76)
+      -- Format 20 adds 9 attack wave steps after the ally records.
+      local tail=bytes:sub(first+9*76,#bytes-9*4)
       local allies=#tail-require('ally-state').new(native).wordCount*4
       old[#old+1]=tail:sub(1,allies-9*10*40)..string.rep('\\0',9*9*36)
       for player=0,8 do old[#old+1]=tail:sub(allies+player*264+1,allies+player*264+260) end

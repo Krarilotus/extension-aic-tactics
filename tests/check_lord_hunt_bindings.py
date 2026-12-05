@@ -1,8 +1,8 @@
 """Licensed-binary check for the lord hunt bindings.
 
 Resolves the real layout, group-action and siege owners against every local
-reference executable, then runs the production lord hunt resolver on that
-image. It also checks the mode-0 twin of the keep breach test, and that a
+reference executable, then runs the production lord hunt and attack wave
+resolvers on that image. It also checks the mode-0 twin of the keep breach test, and that a
 changed mode byte, area operand, wall layer operand, end of the breached
 castle orders, shifted climbing table or second climbing site is refused.
 Usage: check_lord_hunt_bindings.py [projects-root]
@@ -77,6 +77,7 @@ def check(identity):
     lua.execute('''
       sites=hunt.resolve(game)
       for key,value in pairs(sites) do game[key]=value end
+      for key,value in pairs(hunt.resolveAttackWave(game)) do game[key]=value end
       local keep=game.keepBreachTest
       local twin=context.find('mode-0 keep test',mode_zero_twin)
       assert(core.readInteger(twin+17)==game.areaPathFinder and context.call(twin+21,'twin')==game.areaRoute)
@@ -110,7 +111,10 @@ def check(identity):
             'keepWalkTest': hex(game['keepWalkTest']), 'climbsTowers': hex(game['climbsTowers']),
             'keepTestCalls': [hex(game['walkTestCalls'][i]) for i in (1, 2, 3)]
             + [hex(game['climbTestCalls'][i]) for i in (1, 2)],
-            'assignTargets': hex(game['assignTargets']), 'refusals': checks}
+            'assignTargets': hex(game['assignTargets']),
+            'attackWave': [hex(game[key]) for key in ('attackWaveCall', 'attackWaveBreachTest', 'attackWaveTaken',
+                                                       'attackWaveFlags')]
+            + [hex(game['attackWaveSearches'][i]) for i in (1, 2, 3)], 'refusals': checks}
 
 
 if __name__ == '__main__':

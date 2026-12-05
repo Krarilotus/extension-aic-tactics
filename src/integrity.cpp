@@ -66,6 +66,8 @@ template<class Sink> void visitIntegrity(Sink& digest, int legacyInterval,
     digest.block(patrolMode + 1, sizeof(int) * 16);
     digest.word(static_cast<unsigned int>(patrolModeFallback));
     digest.block(attackBuildingParts + 1, sizeof(int) * 16);
+    digest.word(static_cast<unsigned int>(attackWaveFallback));
+    digest.block(attackWaveSteps, sizeof(attackWaveSteps));
     digest.block(lordHuntRetarget + 1, sizeof(int) * 16);
     digest.block(lordHuntSiege + 1, sizeof(int) * 16);
     digest.block(lordHuntShare + 1, sizeof(int) * 16);
@@ -121,7 +123,7 @@ typedef char BoundaryCapacity[(sizeof(CharacterConfiguration) * 16 + 676 * 16
     + sizeof(targetLifecycle) + sizeof(incidents) + sizeof(reserves)
     + sizeof(raidStates) + sizeof(raidGroupCensus) + sizeof(raidUnitPower)
     + sizeof(raidStaticDefenses) + sizeof(siegeHarassPlans) + sizeof(detachedGroups)
-    + sizeof(lordHunts) + sizeof(lordHuntCensus) + sizeof(lordHuntUnits)
+    + sizeof(lordHunts) + sizeof(lordHuntCensus) + sizeof(lordHuntUnits) + sizeof(attackWaveSteps) + sizeof(int)
     + sizeof(int) * 98 + sizeof(patrolMode) * 2 + sizeof(lordHuntRetarget) * 5 + 128
     + sizeof(patrolMode) * 6 + sizeof(int) * 12 + sizeof(patrolRoutes)
     + sizeof(allySettings) + sizeof(allyFallback) + sizeof(allyStates) + 12

@@ -13,7 +13,7 @@ The native game recruits up to two attack patrol groups (`AttUnitPatrolGroupsCou
 | `AICTactics_SiegeScreen` | `siegeScreen` | `EngineApproach`, `Native` | `Native` | `EngineApproach` stations the siege-defence groups in front of their engines while the engines work. `Native` keeps the game's rally. |
 | `AICTactics_SiegeScreenForward` | `siegeScreenForward` | 0–10 tiles | 4 | How far in front of the engines, toward the target castle, melee siege-defence groups stand. Ranged groups stay at the engines. |
 | `AICTactics_SiegeScreenExtraGroups` | `siegeScreenExtraGroups` | 0–6 | 0 | Extra groups split off the two native siege-defence groups while the engines work (states 3–4), with `EngineApproach`. 0 keeps the AI's own groups. See [Extra siege-defence groups](#extra-siege-defence-groups). |
-| `AICTactics_BuildingParts` | UCP2-Legacy `ai_attackwave` | 0–100 | the Legacy value | This AI's building share in the wall assault. See [Building share](#building-share). |
+| `AICTactics_BuildingParts` | `attackWave` | 0–100 | off, 1 when on | This AI's building share in the wall assault. See [Building share](#building-share). |
 
 An absent field uses the module setting; an explicit value changes it for that character only. The numeric defaults are those Smarter Patrols was tested with.
 
@@ -83,13 +83,11 @@ The game has two siege-defence slots (190 and 191, `AttUnitSiegeDefGroupsCount` 
 
 ## Building share
 
-UCP2-Legacy's improved attack waves (`ai_attackwave`) choose the wall assault's targets in a cycle: of every 6 + N picks, 4 attack walls, 2 towers or gatehouses and N buildings. Its slider sets 6 + N for every AI. `AICTactics_BuildingParts` sets N for one AI:
+In the native wall assault each attacking unit searches walls. With a building share, AIC Tactics picks the target in a cycle instead: of every 6 + N picks, 4 attack walls, 2 towers or gatehouses and N buildings. The module setting `attackWave` (a switch with the value N, default off and 1) gives every AI that cycle; `AICTactics_BuildingParts` sets N for one AI, also while the setting is off. An AI with neither keeps the game's wall assault.
 
-- **Before the breach** UCP2-Legacy's target choice uses the AI's cycle.
-- **After the breach** `AICTactics_LordHuntBreachBuildings` splits troops off to buildings by the same cycle (see [lord hunt](configuration-lord-hunt.md)).
-- **Each AI player** keeps its own place in the cycle. AIC Tactics gives UCP2-Legacy the AI's cycle length when a map or save is read and before each native attack update.
-
-Without `ai_attackwave` the field has no effect.
+- **Each AI player** keeps its own step in the cycle, in AIC Tactics' saved state: steps 0 to 3 pick walls, 4 and 5 towers or gatehouses, the rest buildings. A step at or above a lowered cycle starts the cycle again.
+- **After a breach** every attack group but the backup goes for the lord. The game sends only the first group and lets the others raid buildings. `AICTactics_LordHuntBreachBuildings` splits troops off to buildings by the same cycle (see [lord hunt](configuration-lord-hunt.md)).
+- **Wall targets.** The AI's wall target list also keeps a wall tile one of its units already targets, and a wall tile whose only neighbours of the right height are walls, gatehouses or a keep. The game leaves both out.
 
 ## Example
 
@@ -120,7 +118,7 @@ More fragments are in `examples/attack-behaviour/`. They are examples and test f
 
 - **Native slots.** The native patrol and siege-defence slots are in every save; after a reload the next native order finds them again.
 - **Extra groups and routes.** Extra groups and route progress (point, direction, last progress tick, the leader's last tile, stalls) are saved in AIC Tactics' state and validated against the game's groups on load. A reload continues the same routes with the same troops; ring points come from the castle and map as saved, so a reload, a replay and every multiplayer peer pick the same points.
-- **Older saves.** AIC Tactics state in save format 16 is upgraded on load: its routes continue, and slot 15 starts its route at the point nearest it.
+- **Older saves.** AIC Tactics state in save format 16 is upgraded on load: its routes continue, and slot 15 starts its route at the point nearest it. Saves without attack wave steps (format 19 and older, and UCP2-Legacy `ai_attackwave` saves) start every player's cycle at step 0.
 - **Changed settings.** A save loads with changed settings and follows them from the next order. Surplus extra groups then rejoin the native groups. Route records of any earlier mode or formation continue; `Spread` sends each group to its place from where it stands.
 - **Without AIC Tactics.** While these features are on, AIC Tactics marks its saved state as required, so Map Extensions refuses the save without AIC Tactics.
 - **Replays and multiplayer.** Decisions use only synchronized game state at the native order, integer geometry and a fixed group order, without random numbers. Route records are part of the replay check. All peers must use the same values: they are part of AIC Tactics' multiplayer admission check.
@@ -130,7 +128,8 @@ More fragments are in `examples/attack-behaviour/`. They are examples and test f
 - **Smarter Patrols.** AIC Tactics provides what Smarter Patrols did; using both at once is not supported.
 - **Native sites.** AIC Tactics redirects the three native calls to the attack patrol dispatcher and the move order inside the native siege-defence rally. Each is verified unchanged before it is redirected; if another module already changed one, AIC Tactics refuses with a message instead of patching over it.
 - **Recruitment untouched.** AIC Tactics does not change how many patrol groups the game recruits into.
-- **UCP2-Legacy.** `AICTactics_BuildingParts` needs UCP2-Legacy 2.16.0 or later, whose `ai_attackwave` keeps one target cycle per player. Its other attack options touch different code and remain compatible.
+- **UCP2-Legacy.** The building share replaces UCP2-Legacy's improved attack waves (`ai_attackwave`), which AIC Tactics requires off. Legacy's slider value V is `attackWave` N = V − 6. Its other attack options touch different code and remain compatible.
+- **Wall assault sites.** AIC Tactics patches the wall search call of the wall assault, the breached castle's test whether a group already went to the lord, and the two tests of the wall target list. Each is verified unchanged before it is patched; if another module already changed one, the building share stays off with an error.
 - **Diagnostics.** With the module setting `diagnostics` on (default off), every extra patrol group that opens or returns to the AI's troops is written to the UCP log as an `[aic-tactics]` line.
 
 Smarter Patrols by Monsterfish, under GPL-3.0; see [CREDITS.md](../CREDITS.md).

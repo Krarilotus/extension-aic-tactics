@@ -5,6 +5,10 @@ patrolMode_routes: Rutas inteligentes (rodear y barrer)
 patrolMode_vanilla: Un grupo (comportamiento del juego)
 lordHuntRetarget: Seguir al señor humano oculto
 lordHuntRetarget_descr: Traslada el asedio al castillo de un aliado si el señor humano se oculta allí fuera de alcance, y sigue asaltando murallas hasta que una tropa pueda alcanzarlo.
+lordHuntShare: "Proporción de caza del señor"
+lordHuntShare_descr: "Porcentaje de las tropas que pueden alcanzar a un señor humano fuera de su torreón que van a por él. 0 desactiva la caza."
+attackWave: "Edificios en el asalto a las murallas"
+attackWave_descr: "De cada 6 + N objetivos del asalto a las murallas, 4 son murallas, 2 torres o casas de guardia y N edificios. Tras una brecha, todos los grupos de ataque salvo la reserva van a por el señor."
 siegeScreen: Escolta de defensa del asedio
 siegeScreen_descr: "Reparte la defensa del asedio entre las máquinas mientras trabajan: cuerpo a cuerpo delante y tiradores al lado."
 siegeScreen_engineApproach: Por delante de las máquinas
