@@ -11,12 +11,10 @@ namespace SHC141 {
 
 int lordHuntRetarget[17];
 int lordHuntSiege[17];
-int lordHuntSwitch[17];
 int lordHuntShare[17];
 int lordHuntSplit[17];
 int lordHuntRetargetFallback = 1;
 int lordHuntSiegeFallback = 0;
-int lordHuntSwitchFallback = 80;
 int lordHuntShareFallback = 50;
 int lordHuntSplitFallback = 50;
 LordHuntState lordHunts[9];
@@ -32,7 +30,9 @@ const int OrderAttackBuilding = 9;
 const int OrderAttackWall = 23;
 const int OrderStop = 31;
 const short AggressiveStance = 2;      // UnitStanceEnum
-const unsigned int ClosedTicks = 200;  // the way to the lord shut this long ends a hunt
+// The way to the lord shut this long ends a hunt; a new shelter held this
+// long draws the siege.
+const unsigned int ClosedTicks = 200;
 const unsigned int ReorderTicks = 80;  // hunters off the lord get the order again
 const int WallSearch = 30;             // tiles around the split troops searched for walls
 // Returning hunt and split troops moved per AI update; forming a wave,
@@ -285,14 +285,15 @@ void endSplit(void* aic, int player, LordHuntState& state)
     state.splitSize = 0;
 }
 
-// The attack goes back to the lord's own castle: a new plan while the army
-// is strong enough, else the native cleanup.
-void turnBack(int ch, int phase, LordHuntState& state, const LordHuntCensus& census, SiegeRetarget& change)
+// The siege goes to `castle` with a new native plan; an army that marches or
+// assaults (attack states 3 to 6) goes there from where it stands.
+void siege(LordHuntState& state, int castle, int phase, SiegeRetarget& change)
 {
-    state.host = 0;
-    change.castle = state.origin;
-    const __int64 required = static_cast<__int64>(state.peak) * setting(lordHuntSwitch, ch, lordHuntSwitchFallback);
-    change.phase = phase < 3 || static_cast<__int64>(census.attackTroops) * 100 >= required ? 1 : 8;
+    if (phase >= 3) state.phase |= LordHuntKeepsPlace;
+    else state.phase &= ~LordHuntKeepsPlace;
+    state.host = castle == state.origin ? 0 : castle;
+    change.castle = castle;
+    change.phase = 1;
 }
 
 // The owner frees records whose tribe is gone and reuses them for any duty,
@@ -388,73 +389,61 @@ int hidingHost(int player, int origin, int lordArea)
     return 0;
 }
 
-// `launch`: this is the first counted census of an attack followed from its
-// launch, which is judged as before the march. After the attack left a hiding
-// castle, the lord must hide for ClosedTicks before it turns again.
-void checkHiding(int player, int ch, int phase, bool launch, LordHuntState& state, const LordHuntCensus& census,
+// The castle whose keep area holds the lord: his own, an ally's, or 0.
+int shelterOf(int player, int origin, int lordArea)
+{
+    if (!lordArea) return 0;
+    return keepArea(origin) == lordArea ? origin : hidingHost(player, origin, lordArea);
+}
+
+// The castle the attack has followed the lord to.
+int followed(const LordHuntState& state)
+{
+    if (state.host) return state.host;
+    return state.splitTo && state.splitTo != state.origin ? state.splitTo : state.origin;
+}
+
+// The lord shelters in a castle no main army troop can reach: the siege
+// follows him there. The first shelter of an attack is followed at once, a
+// later one once he has stayed there for ClosedTicks. In the open the siege
+// stays where it is.
+void followLord(void* aic, int player, int ch, int phase, LordHuntState& state, const LordHuntCensus& census,
     const Lord& lord, Reach& memo, SiegeRetarget& change)
 {
     // The native update starts an attack in state 0 and plans it to state 2 in
     // one call, so the census before that call holds no attack troops.
-    if (!census.attackTroops) {
+    const int origin = state.origin;
+    const int shelter = census.attackTroops ? shelterOf(player, origin, area(lord.tile)) : 0;
+    if (!shelter || shelter == followed(state)) {
         clearShelter(state);
         return;
     }
-    // Cleared by every return until the lord is found hiding.
-    const unsigned int since = state.shelterTick;
-    const int pending = state.shelterHost;
-    clearShelter(state);
-    const int origin = state.origin;
-    const int lordArea = area(lord.tile);
-    if (!lordArea || keepArea(origin) == lordArea) return;
-    const int host = hidingHost(player, origin, lordArea);
-    if (!host) return;
-    // Not hidden while any main army troop can reach him: that is the hunt's job.
+    // Not sheltered while any main army troop can reach him: that is the hunt's job.
     for (int index = 0; index < census.candidateCount; ++index) {
         const int entry = census.candidates[index];
-        if (entry >> 16 == MainArmySource && reachesLord(memo, entry & 0xFFFF, lord) == Reached) return;
+        if (entry >> 16 == MainArmySource && reachesLord(memo, entry & 0xFFFF, lord) == Reached) {
+            clearShelter(state);
+            return;
+        }
     }
-    state.shelterTick = since;
-    state.shelterHost = pending;
-    if ((state.phase & LordHuntSwitchedBack) && !held(state, host)) return;
-    const __int64 required = static_cast<__int64>(state.peak) * setting(lordHuntSwitch, ch, lordHuntSwitchFallback);
-    if (phase >= 3 && !launch && static_cast<__int64>(census.attackTroops) * 100 < required) return;
+    if ((state.phase & LordHuntHidingDecided) && !held(state, shelter)) return;
+    clearShelter(state);
+    state.phase = (state.phase | LordHuntHidingDecided) & ~LordHuntOver;
     // His own castle still holds people and buildings: part of the army attacks it.
-    const int share = lordHuntUnits[origin] > 0 && field(origin, 0x3684) > 0
+    const int share = shelter != origin && lordHuntUnits[origin] > 0 && field(origin, 0x3684) > 0
         ? setting(lordHuntSplit, ch, lordHuntSplitFallback) : 0;
-    int splitTo = host;
-    if (setting(lordHuntSiege, ch, lordHuntSiegeFallback) == 0 || share == 0) {
-        state.host = host;
-        change.castle = host;
-        change.phase = 1;
-        splitTo = origin;
+    const bool home = share > 0 && setting(lordHuntSiege, ch, lordHuntSiegeFallback) == 1;
+    const int castle = home ? origin : shelter;
+    const int splitTo = share == 0 ? 0 : home ? shelter : origin;
+    if ((state.host ? state.host : origin) != castle) siege(state, castle, phase, change);
+    if (!splitTo) endSplit(aic, player, state);
+    else if (!state.splitTo) openSplit(player, state, census, splitTo, share);
+    else if (state.splitTo != splitTo) {
+        state.splitTo = splitTo;
+        state.splitOrder = NoSplitOrder;
     }
-    state.phase |= LordHuntHidingDecided;
-    clearShelter(state);
-    if (share > 0) openSplit(player, state, census, splitTo, share);
-    diagnostic("player %d: the lord of player %d hides in the castle of player %d; siege on player %d, "
-        "%d%% of the main army to player %d", player, origin, host, state.host ? host : origin, share, splitTo);
-}
-
-// The lord stayed out of the castle the attack turned to for ClosedTicks:
-// the split troops rejoin the army, the attack goes back to his own castle
-// and his hiding is checked again.
-void checkShelter(void* aic, int player, int ch, int phase, LordHuntState& state,
-    const LordHuntCensus& census, const Lord& lord, SiegeRetarget& change)
-{
-    const int hiding = state.host ? state.host : state.splitTo != state.origin ? state.splitTo : 0;
-    const int lordArea = area(lord.tile);
-    if (!hiding || !lordArea || lordArea == keepArea(hiding)) {
-        clearShelter(state);
-        return;
-    }
-    if (!held(state, hiding)) return;
-    clearShelter(state);
-    state.phase = (state.phase & ~LordHuntHidingDecided) | LordHuntSwitchedBack;
-    diagnostic("player %d: the lord of player %d left the castle of player %d; the split troops rejoin%s",
-        player, state.origin, hiding, state.host ? " and the siege returns to his castle" : "");
-    endSplit(aic, player, state);
-    if (state.host) turnBack(ch, phase, state, census, change);
+    diagnostic("player %d: the lord of player %d shelters in the castle of player %d; siege on player %d, "
+        "%d%% of the main army to player %d", player, origin, shelter, castle, share, splitTo);
 }
 
 // A building's entrance, else the tile below its corner.
@@ -794,7 +783,6 @@ SiegeRetarget updateLordHunt(void* aic, int player)
         state.origin = target;
         state.originLordUID = static_cast<int>(lord.uid);
         breachNoted[player] = 0;
-        if (phase == 2) state.phase |= LordHuntLaunched;
     }
     // The attack ended, its opponent changed, or the lord is gone.
     if (!ch || phase < 1 || phase > 6 || (target != state.origin && target != state.host)
@@ -806,21 +794,15 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     clearOwners(player);
     markOwners(player);
     const LordHuntCensus& census = lordHuntCensus[player];
-    const int force = at<int>(nativeBindings.aicRecords + (ch - 1) * 676 + 0x1F4);
-    if (census.attackTroops > state.peak) state.peak = census.attackTroops;
-    if (force > state.peak) state.peak = force;
-    const bool launch = census.attackTroops && (state.phase & LordHuntLaunched);
-    if (census.attackTroops) state.phase &= ~LordHuntLaunched;
     if (state.host && target == state.origin) change.castle = state.host;
     Reach memo = {player, 0};
-    if (setting(lordHuntRetarget, ch, lordHuntRetargetFallback) == 1) {
-        if (!(state.phase & LordHuntHidingDecided)) checkHiding(player, ch, phase, launch, state, census, lord, memo, change);
-        else checkShelter(aic, player, ch, phase, state, census, lord, change);
-    } else {
+    if (setting(lordHuntRetarget, ch, lordHuntRetargetFallback) == 1)
+        followLord(aic, player, ch, phase, state, census, lord, memo, change);
+    else {
         // Switched off during the attack, e.g. before a reload.
         clearShelter(state);
         endSplit(aic, player, state);
-        if (state.host && field(state.origin, 0x3684) > 0) turnBack(ch, phase, state, census, change);
+        if (state.host && field(state.origin, 0x3684) > 0) siege(state, state.origin, phase, change);
     }
     // Native state 6 holds an attack on an emptied castle while its keep is
     // open. With no building left there, no hunters out, no split attacking a
@@ -837,10 +819,8 @@ SiegeRetarget updateLordHunt(void* aic, int player)
             const int host = hidingHost(player, state.origin, lordArea);
             if (host) {
                 endSplit(aic, player, state);
-                state.host = host;
                 state.phase |= LordHuntHidingDecided;
-                change.castle = host;
-                change.phase = 1;
+                siege(state, host, phase, change);
                 diagnostic("player %d: the castle of player %d is empty; siege on player %d, where the lord hides",
                     player, state.origin, host);
             } else {
@@ -886,6 +866,13 @@ int __cdecl lordHuntBreachOpen(int player)
             player, state.origin, target);
     breachNoted[player] = open ? target : 0;
     return open;
+}
+
+int __cdecl lordHuntKeepsPlace(int player)
+{
+    if (player < 1 || player > 8 || !(lordHunts[player].phase & LordHuntKeepsPlace)) return 0;
+    lordHunts[player].phase &= ~LordHuntKeepsPlace;
+    return 1;
 }
 
 int lordHuntSiegeCastle(int player, int opponent)

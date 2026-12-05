@@ -153,14 +153,6 @@ options:
     min: 0
     max: 100
 - hidden: true
-  name: lordHuntSwitchPercent
-  url: aic-tactics.lordHuntSwitchPercent
-  contents:
-    type: integer
-    value: 80
-    min: 0
-    max: 100
-- hidden: true
   name: lordHuntShare
   url: aic-tactics.lordHuntShare
   contents:

@@ -1,10 +1,12 @@
 -- Per-character lord hunt settings. An absent field uses the module setting
 -- from Customizations; an explicit value changes it for this character only.
 -- Stored per AI as 0 (use the module setting) or the chosen value + 1.
+-- AICTactics_LordHuntSwitchPercent is accepted and has no effect.
+local ignored = 'AICTactics_LordHuntSwitchPercent'
 local M = {fields = {'AICTactics_LordHuntRetarget', 'AICTactics_LordHuntSiege',
-  'AICTactics_LordHuntSwitchPercent', 'AICTactics_LordHuntShare', 'AICTactics_LordHuntSplitShare'}}
+  ignored, 'AICTactics_LordHuntShare', 'AICTactics_LordHuntSplitShare'}}
 local sieges = {HidingCastle = 0, HomeCastle = 1}
-local percents = {'AICTactics_LordHuntSwitchPercent', 'AICTactics_LordHuntShare', 'AICTactics_LordHuntSplitShare'}
+local percents = {'AICTactics_LordHuntShare', 'AICTactics_LordHuntSplitShare'}
 
 M.sieges = sieges
 
@@ -34,12 +36,11 @@ function M.prepare(previous, spec, resetting, check)
   end
   local function stored(value) return value == nil and 0 or value + 1 end
   return result, {retarget == nil and 0 or retarget and 2 or 1, siege == nil and 0 or sieges[siege] + 1,
-    stored(result.AICTactics_LordHuntSwitchPercent), stored(result.AICTactics_LordHuntShare),
-    stored(result.AICTactics_LordHuntSplitShare)}
+    stored(result.AICTactics_LordHuntShare), stored(result.AICTactics_LordHuntSplitShare)}
 end
 
 function M.active(candidate)
-  for _, field in ipairs(M.fields) do if candidate[field] ~= nil then return true end end
+  for _, field in ipairs(M.fields) do if field ~= ignored and candidate[field] ~= nil then return true end end
   return false
 end
 
@@ -52,7 +53,7 @@ end
 -- Whether a compiled per-AI value turns the feature on for that AI even when
 -- the module setting is off.
 function M.enables(compiled)
-  return compiled[1] == 2 or compiled[4] > 1
+  return compiled[1] == 2 or compiled[3] > 1
 end
 
 -- Module settings: the defaults for every AI.
@@ -60,10 +61,9 @@ function M.fallbacks(config)
   local option = require('config.settings')
   local retarget = option(config, 'lordHuntRetarget', false)
   local siege = option(config, 'lordHuntSiege', 'HidingCastle', sieges)
-  local switch = option(config, 'lordHuntSwitchPercent', 80, nil, 0, 100)
   local share = option(config, 'lordHuntShare', 0, nil, 0, 100)
   local split = option(config, 'lordHuntSplitShare', 50, nil, 0, 100)
-  return retarget and 1 or 0, sieges[siege], switch, share, split
+  return retarget and 1 or 0, sieges[siege], share, split
 end
 
 return M

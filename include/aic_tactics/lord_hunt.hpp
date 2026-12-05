@@ -7,23 +7,20 @@ namespace SHC141 {
 // Lord hunt settings, indexed by installed AIC character 1..16. Each value is
 // 0 (use the module setting) or the character's choice + 1:
 // lordHuntRetarget 0 off, 1 on; lordHuntSiege 0 hiding castle, 1 home castle;
-// lordHuntSwitch, lordHuntShare and lordHuntSplit are percentages 0..100.
+// lordHuntShare and lordHuntSplit are percentages 0..100.
 extern int lordHuntRetarget[17];
 extern int lordHuntSiege[17];
-extern int lordHuntSwitch[17];
 extern int lordHuntShare[17];
 extern int lordHuntSplit[17];
 extern int lordHuntRetargetFallback;
 extern int lordHuntSiegeFallback;
-extern int lordHuntSwitchFallback;
 extern int lordHuntShareFallback;
 extern int lordHuntSplitFallback;
 
 enum LordHuntPhase {
-    LordHuntHidingDecided = 1,  // the attack follows the lord to a hiding castle
-    LordHuntSwitchedBack = 2,   // the attack left a hiding castle at least once
-    LordHuntOver = 4,           // both hunt waves are spent
-    LordHuntLaunched = 8        // followed from its launch (state 2), not yet judged
+    LordHuntHidingDecided = 1,  // the attack has followed the lord to a shelter
+    LordHuntKeepsPlace = 2,     // the next attack state 1 leaves the army where it stands
+    LordHuntOver = 4            // both hunt waves are spent
 };
 
 enum LordHuntSplitOrder { NoSplitOrder, SplitAttacksBuilding, SplitAttacksWall, SplitMoves };
@@ -37,7 +34,7 @@ struct LordHuntState {
     int host;                   // ally whose castle got the siege; 0 = origin's own
     int splitTo;                // castle the split troops attack; 0 = no split
     int phase;
-    int peak;                   // largest attack army of this attack
+    int unused;                 // keeps the saved record layout
     int huntGroup;
     int splitGroup;             // melee split troops
     int shooterGroup;           // ranged split troops
@@ -90,6 +87,11 @@ int lordHuntSiegeCastle(int player, int opponent);
 // of an attack lord hunt follows while the native keep tests find it open;
 // 0 keeps the native end of the orders.
 int __cdecl lordHuntBreachOpen(int player);
+// Native attack state 1 is about to move every attack group to the rally by
+// the AI's own castle: 1 leaves them where they stand, once, after lord hunt
+// moved a marching or assaulting attack to another castle. Native state 2
+// then waits until they stand and state 3 marches them from there.
+int __cdecl lordHuntKeepsPlace(int player);
 
 } // namespace SHC141
 } // namespace AicTactics

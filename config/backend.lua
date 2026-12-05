@@ -3,7 +3,7 @@ local lordHunt = require('config.lord-hunt')
 local patrolArrays = require('config.attacks').arrays
 local routesFormation = require('config.attacks').formations.Routes
 local M = {}
-local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntSwitch', 'lordHuntShare', 'lordHuntSplit'}
+local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntShare', 'lordHuntSplit'}
 -- Per-AI ally settings: one word per setting and character (src/allies.cpp allySettings).
 local allyWords = #require('config.allies').settings
 
@@ -171,7 +171,7 @@ function M.new(native)
     if onRoutes and off.PatrolRoutes then attacks[2] = 1 end
     if off.SiegeScreen then attacks[7] = 0 end
     if off.Combat or off.SiegeScreen then attacks[9] = 0 end
-    if off.LordHunt then hunt[1], hunt[4] = 0, 0 end
+    if off.LordHunt then hunt[1], hunt[3] = 0, 0 end
     if off.AllyRelief then allies[1] = 0 end
     if off.AllyGoods then allies[2] = 0 end
     if off.AllyGates then allies[8] = 0 end

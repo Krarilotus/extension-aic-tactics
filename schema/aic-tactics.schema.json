@@ -379,12 +379,6 @@
       ],
       "description": "Which castle gets the full siege when the army splits because the lord's own castle still has people and buildings. Absent uses the module setting (default HidingCastle)."
     },
-    "AICTactics_LordHuntSwitchPercent": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100,
-      "description": "During an attack, turn to another castle only while this percent of the army's largest size remains. Absent uses the module setting (default 80)."
-    },
     "AICTactics_LordHuntShare": {
       "type": "integer",
       "minimum": 0,

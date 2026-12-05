@@ -39,6 +39,15 @@ local breachMove = '85 C0 0F 84 02 01 00 00'
 -- state 5.
 local breachCallerSignature = 'E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? 8B 97 ? ? ? ? 52 56 B9 ? ? ? ? E8 ? ? ? ? '..
   '85 C0 0F 85 ? ? ? ? 8B 87 ? ? ? ? 50 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? C7 87 ? ? ? ? 05 00 00 00'
+-- updateAIPlayerState in attack state 1: recreate the engineers' group, set
+-- state 2, the gate paths, the approach tile on the way to the target nearest
+-- the AI's own campground (+0x2B98), then the move of every attack group to
+-- the rally around that tile (+67, moveAttackTribesToLocations).
+local rallySignature = '8B 87 ? ? ? ? B9 01 00 00 00 3B C1 75 ? 56 8B CB E8 ? ? ? ? 56 B9 ? ? ? ? '..
+  'C7 87 ? ? ? ? 02 00 00 00 E8 ? ? ? ? 56 8B CB E8 ? ? ? ? 39 AF ? ? ? ? 0F 8E ? ? ? ? 56 8B CB E8 ? ? ? ? '..
+  '5D 5F 5E 5B C2 04 00'
+-- moveAttackTribesToLocations: AI players only, then the attack role table.
+local rallyMoveSignature = '83 EC 0C 56 8B 74 24 14 8B C6 69 C0 F4 39 00 00 83 B8 ? ? ? ? 00 0F 84'
 -- A UnitsState climbing check: the unit's type (+0x8E of the unit record)
 -- indexes the game's per-type flag of units that climb onto towers and walls
 -- (OpenSHC UnitPropertiesDefinedData DAT_ABLE_TO_CLIMB_TOWERS); knights,
@@ -132,26 +141,39 @@ function M.resolve(game)
   end
   assert(flags, 'AIC Tactics: inconsistent native unit climbing check')
 
+  local rally = context.find('attack rally', rallySignature)
+  local rallyMove = context.call(rally + 67, 'attack rally move')
+  context.verify(rallyMove, 'attack rally move', rallyMoveSignature)
+  assert(read(rally + 2) == game.players + 0x2BA4 and read(rally + 31) == game.players + 0x2BA4
+      and read(rally + 54) == game.players + 0x2B98 and read(rallyMove + 18) == game.players + 0x2300,
+    'AIC Tactics: inconsistent native attack rally')
+
   result.keepBreachTest, result.keepWalkTest, result.climbsTowers = keep, walk, climbing
   result.breachLordMove, result.breachAttack, result.breachEnd = breach + 52, breach + 0x49, breach + 0x13E
+  result.rallyCall, result.rallyMove = rally + 67, rallyMove
   return result
 end
 
--- `hook` is nil before install, else the installed stub.
-function M.preflight(game, hook)
-  local site = game.breachLordMove
-  if hook then
-    assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == hook,
+-- `hooks` is nil before install, else the installed stubs.
+function M.preflight(game, hooks)
+  local site, rally = game.breachLordMove, game.rallyCall
+  if hooks then
+    assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == hooks.breach,
       'AIC Tactics: the native breached castle orders were replaced; restart with compatible modules')
+    assert(core.readByte(rally) == 0xE8 and rally + 5 + core.readInteger(rally + 1) == hooks.rally,
+      'AIC Tactics: the native attack rally was replaced; restart with compatible modules')
     return
   end
   context.verify(site, 'breached castle orders', breachMove)
+  assert(context.call(rally, 'attack rally move') == game.rallyMove,
+    'AIC Tactics: the native attack rally was replaced; restart with compatible modules')
 end
 
 -- open(player) == 1 sends the group whose move to the lord failed, and the
 -- groups after it, against the castle without the lord; 0 ends the orders
--- with 0 as before.
-function M.install(game, open)
+-- with 0 as before. keeps(player) == 1 leaves the attack groups where they
+-- stand instead of the rally move of attack state 1.
+function M.install(game, open, keeps)
   local site = game.breachLordMove
   local hook = core.allocateAssembly([[
     test eax, eax
@@ -172,8 +194,21 @@ ended:
 moved:
     jmp resume
   ]], {breachOpen = open, attack = game.breachAttack, finish = game.breachEnd, resume = site + 8})
+  local rally = core.allocateAssembly([[
+    push ecx
+    push dword [esp + 8]
+    call keeps
+    add esp, 4
+    pop ecx
+    test eax, eax
+    jnz kept
+    jmp rallyMove
+kept:
+    ret 4
+  ]], {keeps = keeps, rallyMove = game.rallyMove})
   core.writeCode(site, {core.jmpTo(hook), 0x90, 0x90, 0x90})
-  return hook
+  core.writeCode(game.rallyCall, {core.callTo(rally)})
+  return {breach = hook, rally = rally}
 end
 
 return M
