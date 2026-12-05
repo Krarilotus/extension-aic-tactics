@@ -20,8 +20,7 @@ def backend():
         siegeHarassFallback=22300,
         largeSiegePolicy=22400,
         largeSiegeFallback=22600,
-        patrolOrders=22700,patrolFormation=22800,patrolSpacing=22900,
-        patrolOrdersFallback=23000,patrolFormationFallback=23004,patrolSpacingFallback=23008,
+        patrolMode=22700,patrolModeFallback=23000,attackBuildingParts=22800,attackWaveFallback=22900,
         lordHuntRetarget=23100,lordHuntSiege=23200,lordHuntShare=23400,
         lordHuntSplit=23500,lordHuntBreachBuildings=23600,
         patrolExtraGroups=24100,patrolMinSize=24200,patrolRadius=24300,siegeScreen=24400,
@@ -40,6 +39,9 @@ def backend():
         preflightLargerSiegeForce=function()end,activateLargerSiegeForce=function()end,
         preflightAttackPatrols=function()patrolPreflights=(patrolPreflights or 0)+1 end,
         activateAttackPatrols=function()patrolActivations=(patrolActivations or 0)+1 end,
+        preflightAttackWave=function()end,activateAttackWave=function()waveActivations=(waveActivations or 0)+1 end,
+        preflightPatrolRoutes=function()routePreflights=(routePreflights or 0)+1 end,
+        activatePatrolRoutes=function()routeActivations=(routeActivations or 0)+1 end,
         preflightSiegeScreen=function()screenPreflights=(screenPreflights or 0)+1 end,
         activateSiegeScreen=function()screenActivations=(screenActivations or 0)+1 end,
         preflightAllyRelief=function()reliefPreflights=(reliefPreflights or 0)+1 end,
@@ -346,50 +348,60 @@ def test_random_nearby_raids_and_percentage_focus_are_per_ai():
 def test_patrol_fields_store_inherit_or_explicit_values_per_ai():
     backend().execute('''
       prepare(4,{}).commit()
-      for _,name in ipairs({'patrolOrders','patrolFormation','patrolSpacing'}) do
-        assert(memory[native[name]+16]==0)
-      end
+      assert(memory[native.patrolMode+16]==0 and memory[native.attackBuildingParts+16]==0)
       assert(patrolPreflights==nil and patrolActivations==nil)
-      prepare(4,{AICTactics_PatrolOrders='AllGroups'}).commit()
+      prepare(4,{AICTactics_PatrolMode='Spread'}).commit()
       -- The save-admission record stays identical to a native character's.
       for address=10000+4*352,10000+4*352+348,4 do assert((memory[address] or 0)==0) end
-      assert(memory[native.patrolOrders+16]==2 and memory[native.patrolFormation+16]==0)
-      assert(patrolPreflights==1 and patrolActivations==1)
-      prepare(5,{AICTactics_PatrolOrders='Native'}).commit()
-      assert(memory[native.patrolOrders+20]==1 and patrolActivations==1)
-      prepare(6,{AICTactics_PatrolFormation='Mirror',AICTactics_PatrolSpacing=20}).commit()
-      assert(memory[native.patrolOrders+24]==0 and memory[native.patrolFormation+24]==3)
-      assert(memory[native.patrolSpacing+24]==20)
-      local op=prepare(6,{AICTactics_PatrolFormation='Native'})
+      assert(memory[native.patrolMode+16]==2)
+      assert(patrolPreflights==1 and patrolActivations==1 and routeActivations==1)
+      prepare(5,{AICTactics_PatrolMode='Vanilla'}).commit()
+      assert(memory[native.patrolMode+20]==1 and patrolActivations==1)
+      local op=prepare(6,{AICTactics_PatrolMode='Routes'})
       op.commit()
-      assert(memory[native.patrolFormation+24]==1 and memory[native.patrolSpacing+24]==0)
+      assert(memory[native.patrolMode+24]==3)
       op.rollback()
-      assert(memory[native.patrolFormation+24]==3 and memory[native.patrolSpacing+24]==20)
+      assert(memory[native.patrolMode+24]==0)
+      -- Earlier order and formation fields load as a mode; spacing has no effect.
+      for _,case in ipairs({{{AICTactics_PatrolOrders='Native'},1},
+          {{AICTactics_PatrolOrders='AllGroups',AICTactics_PatrolFormation='Routes'},3},
+          {{AICTactics_PatrolOrders='AllGroups',AICTactics_PatrolFormation='Wing',AICTactics_PatrolSpacing=20},2},
+          {{AICTactics_PatrolOrders='AllGroups',AICTactics_PatrolFormation='Mirror'},2},
+          {{AICTactics_PatrolOrders='AllGroups'},2},{{AICTactics_PatrolFormation='Routes'},0},
+          {{AICTactics_PatrolMode='Vanilla',AICTactics_PatrolOrders='AllGroups'},1}}) do
+        prepare(7,case[1]).commit()
+        assert(memory[native.patrolMode+28]==case[2])
+      end
+      prepare(8,{AICTactics_BuildingParts=2}).commit()
+      assert(memory[native.attackBuildingParts+32]==3 and backend.policyActive() and waveActivations==1)
     ''')
 
 
 def test_patrol_field_values_are_validated():
     backend().execute('''
       for _,value in ipairs({3,41,10.5,'12',false}) do
-        assert(not pcall(prepare,4,{AICTactics_PatrolSpacing=value}))
+        assert(pcall(prepare,4,{AICTactics_PatrolSpacing=value}))
       end
+      assert(not pcall(prepare,4,{AICTactics_PatrolMode='Wing'}))
       assert(not pcall(prepare,4,{AICTactics_PatrolOrders='Both'}))
       assert(not pcall(prepare,4,{AICTactics_PatrolFormation='Ring'}))
-      assert(pcall(prepare,4,{AICTactics_PatrolSpacing=4}))
-      assert(pcall(prepare,4,{AICTactics_PatrolSpacing=40}))
+      for _,value in ipairs({-1,101,2.5,'2'}) do
+        assert(not pcall(prepare,4,{AICTactics_BuildingParts=value}))
+      end
       local fallback=require('config.attacks').fallbacks
-      local orders,formation,spacing,extra,minimum,radius,screen,forward=fallback(nil)
-      assert(orders==0 and formation==0 and spacing==12)
-      assert(extra==0 and minimum==4 and radius==12 and screen==0 and forward==4)
-      orders,formation,spacing=fallback({patrolOrders='Native',patrolFormation='Mirror',patrolSpacing=20})
-      assert(orders==0 and formation==2 and spacing==20)
-      assert(not pcall(fallback,{patrolSpacing=3}))
-      assert(select(9,fallback(nil))==0)
-      local screenExtra
-      orders,formation,spacing,extra,minimum,radius,screen,forward,screenExtra=fallback({patrolFormation='Routes',
+      local mode,extra,minimum,radius,screen,forward,screenExtra=fallback(nil)
+      assert(mode==0 and extra==0 and minimum==4 and radius==12 and screen==0 and forward==4 and screenExtra==0)
+      assert(fallback({patrolMode='Spread'})==1 and fallback({patrolMode='Routes'})==2)
+      assert(fallback({patrolOrders='Native',patrolFormation='Mirror'})==0)
+      assert(fallback({patrolOrders='AllGroups',patrolFormation='Routes'})==2)
+      assert(fallback({patrolOrders='AllGroups',patrolFormation='Wing',patrolSpacing=20})==1)
+      assert(fallback({patrolMode='Vanilla',patrolOrders='AllGroups'})==1)
+      assert(fallback({patrolMode='Routes',patrolOrders='Native'})==2)
+      assert(not pcall(fallback,{patrolMode='Wing'}))
+      mode,extra,minimum,radius,screen,forward,screenExtra=fallback({patrolMode='Routes',
         patrolExtraGroups=6,patrolMinSize=1,patrolRadius=100,siegeScreen='Native',siegeScreenForward=0,
         siegeScreenExtraGroups=6})
-      assert(formation==3 and extra==6 and minimum==1 and radius==100 and screen==0 and forward==0
+      assert(mode==2 and extra==6 and minimum==1 and radius==100 and screen==0 and forward==0
         and screenExtra==6)
       for _,bad in ipairs({{patrolExtraGroups=7},{patrolMinSize=0},{patrolRadius=3},{patrolRadius=101},
           {siegeScreenForward=11},{siegeScreen='Front'},{patrolExtraGroups=1.5},
@@ -401,30 +413,30 @@ def test_patrol_field_values_are_validated():
 
 def test_split_route_and_screen_fields_store_inherit_or_explicit_values():
     backend().execute('''
-      local op=prepare(4,{AICTactics_PatrolFormation='Routes',AICTactics_PatrolExtraGroups=0,
+      local op=prepare(4,{AICTactics_PatrolMode='Routes',AICTactics_PatrolExtraGroups=0,
         AICTactics_PatrolMinSize=6,AICTactics_PatrolRadius=20,AICTactics_SiegeScreen='Native',
         AICTactics_SiegeScreenForward=0})
       op.commit()
       -- The save-admission record stays identical to a native character's.
       for address=10000+4*352,10000+4*352+348,4 do assert((memory[address] or 0)==0) end
-      assert(memory[native.patrolFormation+16]==4 and memory[native.patrolExtraGroups+16]==1)
+      assert(memory[native.patrolMode+16]==3 and memory[native.patrolExtraGroups+16]==1)
       assert(memory[native.patrolMinSize+16]==7 and memory[native.patrolRadius+16]==21)
       assert(memory[native.siegeScreen+16]==1 and memory[native.siegeScreenForward+16]==1)
       assert(screenPreflights==nil and screenActivations==nil and backend.policyActive())
       op.rollback()
       for _,name in ipairs(require('config.attacks').arrays) do assert(memory[native[name]+16]==0) end
-      prepare(5,{AICTactics_SiegeScreen='EngineApproach',AICTactics_PatrolFormation='Wing'}).commit()
-      assert(memory[native.siegeScreen+20]==2 and memory[native.patrolFormation+20]==2)
+      prepare(5,{AICTactics_SiegeScreen='EngineApproach',AICTactics_PatrolMode='Spread'}).commit()
+      assert(memory[native.siegeScreen+20]==2 and memory[native.patrolMode+20]==2)
       assert(screenPreflights==1 and screenActivations==1)
-      prepare(6,{AICTactics_PatrolFormation='Native',AICTactics_PatrolExtraGroups=6}).commit()
-      assert(memory[native.patrolFormation+24]==1 and memory[native.patrolExtraGroups+24]==7)
+      prepare(6,{AICTactics_PatrolMode='Vanilla',AICTactics_PatrolExtraGroups=6}).commit()
+      assert(memory[native.patrolMode+24]==1 and memory[native.patrolExtraGroups+24]==7)
       -- Extra siege-defence groups are handed back from the combat owner's update.
       prepare(8,{AICTactics_SiegeScreenExtraGroups=2}).commit()
       assert(memory[native.siegeScreenExtraGroups+32]==3)
       for _,spec in ipairs({{AICTactics_PatrolExtraGroups=7},{AICTactics_PatrolExtraGroups=-1},
           {AICTactics_PatrolMinSize=0},{AICTactics_PatrolMinSize=51},{AICTactics_PatrolRadius=3},
           {AICTactics_PatrolRadius=101},{AICTactics_SiegeScreenForward=11},{AICTactics_SiegeScreen='Engines'},
-          {AICTactics_PatrolRadius='12'},{AICTactics_PatrolFormation='Clockwise'},
+          {AICTactics_PatrolRadius='12'},{AICTactics_PatrolMode='Clockwise'},
           {AICTactics_SiegeScreenExtraGroups=7}}) do
         assert(not pcall(prepare,7,spec))
       end
@@ -433,10 +445,10 @@ def test_split_route_and_screen_fields_store_inherit_or_explicit_values():
 
 def test_patrol_policy_requires_a_fresh_process_like_other_policies():
     backend().execute('''
-      prepare(4,{AICTactics_PatrolOrders='AllGroups'}).commit()
+      prepare(4,{AICTactics_PatrolMode='Spread'}).commit()
       assert(backend.policyActive())
       memory[native.game.gameTick]=500
-      assert(not pcall(prepare,5,{AICTactics_PatrolFormation='Wing'}))
+      assert(not pcall(prepare,5,{AICTactics_PatrolMode='Routes'}))
     ''')
 
 

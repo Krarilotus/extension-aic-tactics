@@ -1,8 +1,8 @@
 local M = {}
 local path = 'recruitment-state.bin'
-local header = 'AICTACT\019'
--- Format 17 has the same layout.
-local header17 = 'AICTACT\017'
+local header = 'AICTACT\020'
+-- Format 19 has no attack wave steps at the end; format 17 is format 19.
+local header19, header17 = 'AICTACT\019', 'AICTACT\017'
 -- Format 16 has 9 patrol route records of 9 words per player: no record for
 -- native slot 15, and the leader's best distance to the route point in place
 -- of its last tile.
@@ -15,7 +15,7 @@ local header14, allyWords14 = 'AICTACT\014', 65
 local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntShare', 'lordHuntSplit', 'lordHuntBreachBuildings'}
 local huntFallbacks = {'lordHuntRetargetFallback', 'lordHuntSiegeFallback', 'lordHuntShareFallback',
   'lordHuntSplitFallback', 'lordHuntBreachBuildingsFallback'}
-local configurationBytes, aicBytes, censusWords, harassWords = 16 * 352, 16 * 676, 9 * 80, 9 * 9
+local configurationBytes, aicBytes, censusWords, harassWords, waveWords = 16 * 352, 16 * 676, 9 * 80, 9 * 9, 9
 -- The saved identity: the header, 10 words for all AIs, 5 words for each of
 -- the AIs 1 to 16, and the configuration and AIC records of the AIs 1 to 16.
 -- The word after largeSiegeFallback and the AI words after largeSiegePolicy
@@ -51,8 +51,7 @@ function M.new(native, legacyInterval, version)
   local groups = require('group-state').new(native)
   local hunts = require('lord-hunt-state').new(native)
   local routes = require('patrol-state').new(native)
-  local attacks = require('config.attacks')
-  local patrolArrays, routesFormation = attacks.arrays, attacks.formations.Routes
+  local patrolArrays = require('config.attacks').arrays
   local allies = require('ally-state').new(native)
   local nativeIntegrity = core.exposeCode(native.captureIntegrityWithIdentity, 4, 0)
   local observeBoundary = core.exposeCode(native.observeIntegrityBoundaryWithIdentity, 4, 0)
@@ -97,7 +96,7 @@ function M.new(native, legacyInterval, version)
     -- Extra patrol and siege-defence groups and patrol routes keep their records in this section.
     if core.readInteger(native.patrolExtraGroupsFallback) ~= 0
         or core.readInteger(native.siegeScreenExtraGroupsFallback) ~= 0
-        or core.readInteger(native.patrolFormationFallback) == routesFormation then return true end
+        or core.readInteger(native.patrolModeFallback) ~= 0 then return true end
     -- Ally help keeps gifts and relief timers in this section.
     if core.readInteger(native.allyFallback) ~= 0 or core.readInteger(native.allyFallback + 4) ~= 0 then
       return true
@@ -105,13 +104,16 @@ function M.new(native, legacyInterval, version)
     if core.readString(native.allySettings + allyBytes, 16 * allyBytes) ~= string.rep('\0', 16 * allyBytes) then
       return true
     end
+    -- The attack wave steps are saved in this section.
+    if core.readInteger(native.attackWaveFallback) ~= 0 then return true end
     for ai = 1, 16 do
+      if core.readInteger(native.attackBuildingParts + ai * 4) ~= 0 then return true end
       for _, name in ipairs(huntArrays) do
         if core.readInteger(native[name] + ai * 4) ~= 0 then return true end
       end
       if core.readInteger(native.patrolExtraGroups + ai * 4) > 1
           or core.readInteger(native.siegeScreenExtraGroups + ai * 4) > 1
-          or core.readInteger(native.patrolFormation + ai * 4) == routesFormation + 1 then return true end
+          or core.readInteger(native.patrolMode + ai * 4) > 1 then return true end
       if core.readInteger(native.siegePaymentPolicy + ai * 4) ~= 0 then return true end
       if core.readInteger(native.siegeHarassPolicy + ai * 4) ~= 0
           or core.readInteger(native.siegeHarassMinimum + ai * 4) ~= 0 then return true end
@@ -154,6 +156,8 @@ function M.new(native, legacyInterval, version)
     local result = {identity(), version}
     for _, name in ipairs(patrolArrays) do result[#result + 1] = core.readString(native[name] + 4, 16 * 4) end
     for _, name in ipairs(patrolArrays) do result[#result + 1] = word(core.readInteger(native[name .. 'Fallback'])) end
+    result[#result + 1] = core.readString(native.attackBuildingParts + 4, 16 * 4)
+    result[#result + 1] = word(core.readInteger(native.attackWaveFallback))
     for _, name in ipairs(huntArrays) do result[#result + 1] = core.readString(native[name] + 4, 16 * 4) end
     for _, name in ipairs(huntFallbacks) do result[#result + 1] = word(core.readInteger(native[name])) end
     result[#result + 1] = core.readString(native.allySettings + allyBytes, 16 * allyBytes)
@@ -181,19 +185,23 @@ function M.new(native, legacyInterval, version)
     for _, value in ipairs(hunts.capture()) do result[#result + 1] = word(value) end
     for _, value in ipairs(routes.capture()) do result[#result + 1] = word(value) end
     for _, value in ipairs(allies.capture()) do result[#result + 1] = word(value) end
+    for player = 0, waveWords - 1 do
+      result[#result + 1] = word(core.readInteger(native.attackWaveSteps + player * 4))
+    end
     return table.concat(result)
   end
   local function payloadSize()
     return identityBytes + 8 + (censusWords + combat.wordCount + army.wordCount + raids.wordCount + harassWords
-      + groups.wordCount + hunts.wordCount + routes.wordCount + allies.wordCount) * 4
+      + groups.wordCount + hunts.wordCount + routes.wordCount + allies.wordCount + waveWords) * 4
   end
   -- A format-14 payload as format 15: each ally record gains reliefSize 0.
   -- A format-15 payload as format 16: each lord hunt record gains shelterTick
   -- and shelterHost 0, and a record that left its hiding castle checks the
   -- hiding again. A format-16 payload as format 17: each player gains an empty
   -- route for slot 15 before its other routes, and each route's distance word
-  -- becomes leaderX and leaderY 0. A format-17 payload is format 19. A payload
-  -- of another size is left to the size check.
+  -- becomes leaderX and leaderY 0. A format-17 payload is format 19. A
+  -- format-19 payload as format 20: every player's attack wave step 0. A
+  -- payload of another size is left to the size check.
   local function upgrade(bytes)
     local players = 9
     if bytes:sub(1, #header14) == header14 then
@@ -206,8 +214,8 @@ function M.new(native, legacyInterval, version)
       bytes = table.concat(result)
     end
     local routeBytes16 = players * routes16 * routeWords16 * 4
-    local size17 = payloadSize()
-    local size16 = size17 - routes.wordCount * 4 + routeBytes16
+    local size19 = payloadSize() - waveWords * 4
+    local size16 = size19 - routes.wordCount * 4 + routeBytes16
     -- Earlier saves carry a 64-character package fingerprint after the header.
     local function sized(size) return #bytes == size or #bytes == size + 64 end
     if bytes:sub(1, #header15) == header15 then
@@ -238,8 +246,9 @@ function M.new(native, legacyInterval, version)
       result[#result + 1] = bytes:sub(records + routeBytes16 + 1)
       bytes = table.concat(result)
     end
-    if bytes:sub(1, #header17) ~= header17 or not sized(size17) then return bytes end
-    return header .. bytes:sub(#header17 + 1)
+    if bytes:sub(1, #header17) == header17 and sized(size19) then bytes = header19 .. bytes:sub(#header17 + 1) end
+    if bytes:sub(1, #header19) ~= header19 or not sized(size19) then return bytes end
+    return header .. bytes:sub(#header19 + 1) .. string.rep('\0', waveWords * 4)
   end
   -- Reads and checks every saved record; any invalid record is an error.
   local function validate(bytes)
@@ -255,7 +264,8 @@ function M.new(native, legacyInterval, version)
     local records = {aic = bytes:sub(identityBytes - aicBytes + 1, identityBytes)}
     for _, block in ipairs({{'census', 2 + censusWords}, {'combat', combat.wordCount}, {'army', army.wordCount},
         {'raids', raids.wordCount}, {'plans', harassWords}, {'groups', groups.wordCount},
-        {'hunts', hunts.wordCount}, {'routes', routes.wordCount}, {'allies', allies.wordCount}}) do
+        {'hunts', hunts.wordCount}, {'routes', routes.wordCount}, {'allies', allies.wordCount},
+        {'waves', waveWords}}) do
       local values = {}
       for index = 0, block[2] - 1 do values[index + 1] = number(bytes, position + index * 4) end
       position = position + block[2] * 4
@@ -286,6 +296,8 @@ function M.new(native, legacyInterval, version)
     hunts.validate(records.hunts, records.groups)
     routes.validate(records.routes)
     allies.validate(records.allies)
+    -- The longest cycle is 6 + 100 picks.
+    for _, step in ipairs(records.waves) do assert(step < 106, 'AIC Tactics: invalid saved attack wave step') end
     return records
   end
   -- Writes checked records. Every player keeps its records with any current
@@ -303,6 +315,10 @@ function M.new(native, legacyInterval, version)
     hunts.restore(records.hunts, records.groups)
     routes.restore(records.routes)
     allies.restore(records.allies)
+    -- A step at or above the player's cycle length starts the cycle again.
+    for player, value in ipairs(records.waves) do
+      core.writeInteger(native.attackWaveSteps + (player - 1) * 4, value >= 2147483648 and value - 4294967296 or value)
+    end
     for index, value in ipairs(records.plans) do
       core.writeInteger(native.siegeHarassPlans + (index - 1) * 4,
         value >= 2147483648 and value - 4294967296 or value)
@@ -363,6 +379,7 @@ function M.new(native, legacyInterval, version)
     routes.initialize()
     allies.initialize()
     core.setMemory(native.siegeHarassPlans, 0, harassWords * 4)
+    core.setMemory(native.attackWaveSteps, 0, waveWords * 4)
   end
   local function writeState(self, handle)
     if type(legacyInterval) == 'function' and legacyInterval() == nil and not active() then return end

@@ -57,7 +57,7 @@ FIXTURE = """
   local spec = {}
   spec.AICTactics_SiegeTowerCrew = scenario ~= 'field off'
   local _, settings = config.prepare(nil, spec)
-  memory[native.configuration + 352 + 348] = settings[10]
+  memory[native.configuration + 352 + 348] = settings[8]
   local crew = require('siege-tower-crew')
   if scenario == 'missing module' then
     crew.register(nil, native, game)

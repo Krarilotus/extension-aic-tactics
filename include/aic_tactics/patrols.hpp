@@ -9,30 +9,23 @@ namespace SHC141 {
 
 // Attack patrol settings, indexed by installed AIC character 1..16. Each
 // value is 0 (use the module setting) or the character's choice + 1:
-// patrolOrders 1 native (slot 15 only), 2 every patrol group;
-// patrolFormation 1 native leader search, 2 wing, 3 mirror, 4 routes;
-// patrolSpacing the wing distance in tiles
-// (stored as the value itself); patrolExtraGroups the detached groups split off
+// patrolMode 1 vanilla (the native order of slot 15 only), 2 spread, 3 routes
+// (PatrolMode); patrolExtraGroups the detached groups split off
 // the native patrol slots; patrolMinSize the smallest group a split may leave;
 // patrolRadius the ring's walking distance from the target castle's defences;
 // siegeScreen 1 native rally, 2 engine approach; siegeScreenForward tiles;
 // siegeScreenExtraGroups the detached groups split off the native
 // siege-defence slots while the engine approach is on.
-extern int patrolOrders[17];
-extern int patrolFormation[17];
-extern int patrolSpacing[17];
+extern int patrolMode[17];
 extern int patrolExtraGroups[17];
 extern int patrolMinSize[17];
 extern int patrolRadius[17];
 extern int siegeScreen[17];
 extern int siegeScreenForward[17];
 extern int siegeScreenExtraGroups[17];
-// Module settings: orders 0/1, formation 0..3 (PatrolFormation), spacing,
-// extra groups 0..6, minimum size 1..50, radius 4..100, screen 0/1, forward 0..10,
-// extra siege-defence groups 0..6.
-extern int patrolOrdersFallback;
-extern int patrolFormationFallback;
-extern int patrolSpacingFallback;
+// Module settings: mode 0..2 (PatrolMode), extra groups 0..6, minimum size
+// 1..50, radius 4..100, screen 0/1, forward 0..10, extra siege-defence groups 0..6.
+extern int patrolModeFallback;
 extern int patrolExtraGroupsFallback;
 extern int patrolMinSizeFallback;
 extern int patrolRadiusFallback;
@@ -59,9 +52,10 @@ const int PatrolRoutesPerPlayer = 2 + DetachedGroupsPerPlayer;
 extern PatrolRoute patrolRoutes[9][PatrolRoutesPerPlayer];
 
 // Replaces the three native calls to the attack patrol dispatcher inside the
-// AI state update. Runs the unchanged native dispatcher for slot 15 first,
-// except with Routes, where slot 15 follows its own route. Then splits and
-// orders the other patrol groups when that is on for the character. Decisions
+// AI state update. In Vanilla runs the unchanged native dispatcher for slot 15.
+// In Spread and Routes splits the patrol groups and orders every one of them,
+// slot 15 first; the native dispatcher keeps slot 15 while it has no valid
+// group and leader. Decisions
 // use saved native records, the saved detached group records and the saved
 // route records only.
 void __fastcall dispatchAttackPatrols(void* aic, void*, int player);

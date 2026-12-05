@@ -19,16 +19,27 @@ extern int lordHuntSiegeFallback;
 extern int lordHuntShareFallback;
 extern int lordHuntSplitFallback;
 extern int lordHuntBreachBuildingsFallback;
-// The native per-unit wall assault assignment (tribes, tribe, kind), the
-// address of UCP2-Legacy ai_attackwave's target cycle counter (0 without that
-// cycle), its slider value, and the two native steps that refresh the wall
-// assault's target lists (aic, player, 0) and (aic, player).
-extern unsigned int lordHuntCycle[5];
+// Building parts of the wall assault, indexed by installed AIC character
+// 1..16: 0 uses attackWaveFallback, else the parts + 1. Of every 6 + parts
+// target picks, 4 attack walls, 2 towers or gatehouses and the parts
+// buildings.
+extern int attackBuildingParts[17];
+// The module setting: the cycle length 6 + parts, or 0 for the native wall search.
+extern int attackWaveFallback;
+// Each player's step in its cycle, saved.
+extern int attackWaveSteps[9];
+// The native searches of the wall assault, thiscall on the troop value state
+// with a unit: walls, towers or gatehouses, buildings.
+extern unsigned int attackWaveSearches[3];
+// The native per-unit wall assault assignment (tribes, tribe, kind), and the
+// two native steps that refresh the wall assault's target lists
+// (aic, player, 0) and (aic, player).
+extern unsigned int lordHuntCycle[3];
 
 enum LordHuntPhase {
     LordHuntHidingDecided = 1,  // the attack has followed the lord to a shelter
     LordHuntKeepsPlace = 2,     // the next attack state 1 leaves the army where it stands
-    LordHuntOver = 4,           // both hunt waves are spent
+    LordHuntOver = 4,           // both hunt waves fell while they reached the lord
     LordHuntSkipsWait = 8,      // the next attack state 2 marches without waiting for the groups to stand
     LordHuntBreachSplit = 16    // this stay in attack state 6 has split its building share off
 };
@@ -89,6 +100,13 @@ void countLordHuntUnit(int unit, int player, int type);
 // Runs after the native attack state update of an AI player. Under an ally
 // order it ends a hunt and returns no change.
 SiegeRetarget updateLordHunt(void* aic, int player);
+// The wall assault cycle length of an AI player: 6 + its building parts, the
+// module setting, or 0 (a human player, or the native wall search).
+int __cdecl attackWaveLength(int player);
+// Replaces the wall search of the wall assault (thiscall on the troop value
+// state, ret 4). With a cycle, the unit's owner takes its next step: steps 0
+// to 3 search walls, 4 and 5 towers or gatehouses, the rest buildings.
+int __fastcall attackWaveSearch(void* troops, void*, int unit);
 // The castle an attack on `opponent` sieges: the hiding castle while a
 // redirect for that opponent is active, otherwise the opponent's own.
 int lordHuntSiegeCastle(int player, int opponent);

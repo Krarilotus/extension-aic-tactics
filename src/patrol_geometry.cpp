@@ -40,50 +40,6 @@ int patrolDistance(TilePoint a, TilePoint b)
     return dx > dy ? dx : dy;
 }
 
-int wingPatrolStations(TilePoint first, TilePoint keep, TilePoint second, int spacing, TilePoint out[2])
-{
-    if (spacing <= 0) return 0;
-    const int direction = patrolOctant(keep.x - first.x, keep.y - first.y);
-    if (direction < 0) return 0;
-    int lx, ly, rx, ry;
-    patrolOctantVector((direction + 6) % 8, lx, ly);
-    patrolOctantVector((direction + 2) % 8, rx, ry);
-    // A diagonal step covers about 1.4 tiles; keep the gap close to `spacing`.
-    if (direction % 2) spacing = (spacing * 5 + 3) / 7;
-    const TilePoint left = point(first.x + lx * spacing, first.y + ly * spacing);
-    const TilePoint right = point(first.x + rx * spacing, first.y + ry * spacing);
-    const bool rightFirst = patrolDistance(right, second) < patrolDistance(left, second);
-    out[0] = rightFirst ? right : left;
-    out[1] = rightFirst ? left : right;
-    return 2;
-}
-
-int mirrorPatrolStations(TilePoint first, TilePoint keep, TilePoint home, TilePoint out[2])
-{
-    const int distance = patrolDistance(first, keep);
-    if (distance < 4 || distance > MirrorPatrolRadius) return 0;
-    const int axis = patrolOctant(home.x - keep.x, home.y - keep.y);
-    if (axis < 0) return 0;
-    const int vx = first.x - keep.x, vy = first.y - keep.y;
-    int mx, my;
-    switch (axis % 4) {
-    case 0: mx = vx; my = -vy; break;   // horizontal axis
-    case 2: mx = -vx; my = vy; break;   // vertical axis
-    case 1: mx = vy; my = vx; break;    // diagonal y = x
-    default: mx = -vy; my = -vx; break; // diagonal y = -x
-    }
-    // Near the home axis the reflection lands beside the first group (twice
-    // its sideways offset away). Use the keep's flanks instead.
-    if (3 * patrolDistance(point(mx, my), point(vx, vy)) < 2 * distance) {
-        out[0] = point(keep.x - vy, keep.y + vx);
-        out[1] = point(keep.x + vy, keep.y - vx);
-        return 2;
-    }
-    out[0] = point(keep.x + mx, keep.y + my);
-    out[1] = point(keep.x - vx, keep.y - vy);
-    return 2;
-}
-
 namespace {
 // 1024 * (cos, sin) of direction * 22.5 degrees, rounded.
 const int ringX[PatrolRingDirections] = {1024, 946, 724, 392, 0, -392, -724, -946,

@@ -16,17 +16,17 @@ local settings = {
   {'AICTactics_AllyRelief', 'allyRelief', 'boolean', nil, nil, false},
   {'AICTactics_AllyGoods', 'allyGoods', 'boolean', nil, nil, false},
   {'AICTactics_AllyGoldKeep', 'allyGoldKeep', 'integer', 0, 100000, 1000},
-  {'AICTactics_AllyRecruitGoldBuffer', 'allyRecruitGoldBuffer', 'integer', 0, 5000, 300},
+  {'AICTactics_AllyRecruitGoldBuffer', 'allyRecruitGoldBuffer', 'integer', 0, 100000, 300},
   {'AICTactics_AllyGoldSharePercent', 'allyGoldSharePercent', 'integer', 0, 100, 25},
   {'AICTactics_AllyMonthlyGivePercent', 'allyMonthlyGivePercent', 'integer', 0, 100, 30},
   {'AICTactics_AllyArmySharePercent', 'allyArmySharePercent', 'integer', 0, 100, 75},
   {'AICTactics_AllyReliefGates', 'allyReliefGates', 'boolean', nil, nil, false},
   {'AICTactics_AllyReliefKeep', 'allyReliefKeep', 'boolean', nil, nil, false},
-  {'AICTactics_AllyReliefMinMonths', 'allyReliefMinMonths', 'integer', 0, 12, 0},
+  {'AICTactics_AllyReliefMinMonths', 'allyReliefMinMonths', 'integer', 0, 120, 0},
   {'AICTactics_AllyReliefTopUp', 'allyReliefTopUp', 'boolean', nil, nil, true},
   {'AICTactics_AllyReliefEnds', 'allyReliefEnds', 'triggers', nil, nil, {'Threatened', 'WaveReady', 'AllyCalm'}},
-  {'AICTactics_AllyReliefMaxMonths', 'allyReliefMaxMonths', 'integer', 1, 12, 12},
-  {'AICTactics_AllyReliefPauseMonths', 'allyReliefPauseMonths', 'integer', 0, 12, 3},
+  {'AICTactics_AllyReliefMaxMonths', 'allyReliefMaxMonths', 'integer', 1, 120, 12},
+  {'AICTactics_AllyReliefPauseMonths', 'allyReliefPauseMonths', 'integer', 0, 120, 3},
 }
 M.settings = settings
 

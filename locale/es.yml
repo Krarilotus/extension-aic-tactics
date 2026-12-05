@@ -1,31 +1,30 @@
-patrolOrders: Grupos de patrulla de ataque
-patrolOrders_descr: Ordena a ambos grupos atacar cuando la IA dispone de un segundo grupo de patrulla.
-patrolOrders_all: Usar ambos grupos de patrulla de ataque
-patrolOrders_native: Predeterminado del juego
-patrolFormation: Ruta de las patrullas
-patrolFormation_descr: Elige adónde se dirigen los grupos de patrulla durante un ataque.
-patrolFormation_wing: "Junto al primer grupo"
-patrolFormation_mirror: Lado opuesto del castillo
-patrolFormation_native: Predeterminado del juego
-lordHuntRetarget: Atacar el castillo que refugia al señor humano
-lordHuntRetarget_descr: Redirige el ataque cuando el señor se refugia tras las murallas de un aliado en las que la IA no puede entrar.
-patrolFormation_routes: Rodear y barrer
-siegeScreen: Apostar tropas de la IA junto a máquinas de asedio
-siegeScreen_descr: Asigna grupos de escolta para proteger las máquinas de asedio mientras actúan.
-siegeScreen_engineApproach: Escoltar las máquinas
-siegeScreen_native: Predeterminado del juego
-siegeTowerCrew: Embarcar tropas de la IA en torres de asedio
-siegeTowerCrew_descr: Embarca a las tropas de escolta en las torres de asedio que avanzan hacia la muralla si está activado el embarque en Improved Siegeengines.
-allyRelief: "Enviar tropas a aliados bajo ataque"
-allyRelief_descr: "Pide tropas en la pantalla de aliados o recibe ayuda automáticamente cuando ataquen tu castillo."
-allyGoods: "Permitir que los aliados de la IA compartan suministros y oro"
-allyGoods_descr: "Pide oro en la pantalla de aliados mientras los aliados de la IA comparten suministros y oro según haga falta."
+patrolMode: Modo de patrulla
+patrolMode_descr: Cómo se mueven las patrullas de ataque alrededor del castillo objetivo antes de la brecha.
+patrolMode_spread: Repartidos (en un sentido)
+patrolMode_routes: Rutas inteligentes (rodear y barrer)
+patrolMode_vanilla: Un grupo (comportamiento del juego)
+lordHuntRetarget: Seguir al señor humano oculto
+lordHuntRetarget_descr: Traslada el asedio al castillo de un aliado si el señor humano se oculta allí fuera de alcance, y sigue asaltando murallas hasta que una tropa pueda alcanzarlo.
+lordHuntShare: "Proporción de caza del señor"
+lordHuntShare_descr: "Porcentaje de las tropas que pueden alcanzar a un señor humano fuera de su torreón que van a por él. 0 desactiva la caza."
+attackWave: "Edificios en el asalto a las murallas"
+attackWave_descr: "De cada 6 + N objetivos del asalto a las murallas, 4 son murallas, 2 torres o casas de guardia y N edificios. Tras una brecha, todos los grupos de ataque salvo la reserva van a por el señor."
+siegeScreen: Escolta de defensa del asedio
+siegeScreen_descr: "Reparte la defensa del asedio entre las máquinas mientras trabajan: cuerpo a cuerpo delante y tiradores al lado."
+siegeScreen_engineApproach: Por delante de las máquinas
+siegeScreen_native: Comportamiento del juego
+siegeTowerCrew: Dotación de torre de asedio
+siegeTowerCrew_descr: Embarca la defensa del asedio en torres rumbo a la muralla. Requiere torres escalables en Improved Siegeengines.
+allyRelief: "Socorro de tropas aliadas"
+allyRelief_descr: "Los aliados de la IA envían tropas de ataque inactivas a aliados amenazados y por petición humana."
+allyGoods: "Bienes y oro para aliados"
+allyGoods_descr: "Las IA más pobres piden bienes y oro de reclutamiento a aliados más fuertes; los humanos reciben oro cuando lo piden."
 ai: IA
 improvements: Mejoras
 attack_patrols: Patrullas de ataque
-siege_tactics: Escolta y tripulación de asedio
+siege_tactics: Defensa del asedio y dotaciones
 ally_help: Ayuda de aliados
-tactics_defaults: Estas opciones fijan valores predeterminados que cada personalidad de IA puede sobrescribir.
+tactics_defaults: Valores predeterminados que cada personalidad de IA puede sobrescribir.
 cat_allies_outposts: Aliados y puestos avanzados
 cat_attacks_raids: Ataques e incursiones
 cat_siege_crews: Dotaciones y equipo de asedio

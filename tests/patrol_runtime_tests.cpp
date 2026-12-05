@@ -160,7 +160,7 @@ void leaderAt(int id, int x, int y)
     put<short>(unit(leader), 0xC6, static_cast<short>(y));
 }
 
-void setup(unsigned int stride, unsigned int stance, int orders, int formation, int spacing)
+void setup(unsigned int stride, unsigned int stance, int mode)
 {
     std::memset(players, 0, sizeof(players));
     std::memset(units, 0, sizeof(units));
@@ -172,18 +172,14 @@ void setup(unsigned int stride, unsigned int stance, int orders, int formation, 
     for (int tile = 0; tile < 80400; ++tile) areas[tile] = 1;
     std::memset(detachedGroups, 0, sizeof(detachedGroups));
     std::memset(patrolRoutes, 0, sizeof(patrolRoutes));
-    std::memset(patrolOrders, 0, sizeof(patrolOrders));
-    std::memset(patrolFormation, 0, sizeof(patrolFormation));
-    std::memset(patrolSpacing, 0, sizeof(patrolSpacing));
+    std::memset(patrolMode, 0, sizeof(patrolMode));
     std::memset(patrolExtraGroups, 0, sizeof(patrolExtraGroups));
     std::memset(patrolMinSize, 0, sizeof(patrolMinSize));
     std::memset(patrolRadius, 0, sizeof(patrolRadius));
     std::memset(siegeScreen, 0, sizeof(siegeScreen));
     std::memset(siegeScreenForward, 0, sizeof(siegeScreenForward));
     std::memset(siegeScreenExtraGroups, 0, sizeof(siegeScreenExtraGroups));
-    patrolOrdersFallback = 0;
-    patrolFormationFallback = 0;
-    patrolSpacingFallback = 12;
+    patrolModeFallback = VanillaPatrols;
     patrolExtraGroupsFallback = 0;
     patrolMinSizeFallback = 4;
     patrolRadiusFallback = 12;
@@ -246,9 +242,7 @@ void setup(unsigned int stride, unsigned int stance, int orders, int formation, 
     put<int>(player(2), 0x94, 1);
     put<int>(player(2), 0x98, 100);
     put<int>(player(2), 0x9C, 100);
-    patrolOrders[2] = orders;
-    patrolFormation[2] = formation;
-    patrolSpacing[2] = spacing;
+    patrolMode[2] = mode;
     group(15, 5, 505, 2, 100, 160);
     group(16, 6, 606, 3, 110, 170);
 }
@@ -280,100 +274,65 @@ int patrolRecords()
 void secondPatrol(unsigned int stride, unsigned int stance)
 {
     // Absent fields: only the native dispatcher runs.
-    setup(stride, stance, 0, 0, 0);
+    setup(stride, stance, 0);
     dispatchAttackPatrols(AIC, 0, 1);
     assert(dispatchCalls == 1 && destinationCalls == 0 && pathCalls == 0 && moveCalls == 0);
     assert(get<short>(tribe(6), stance) == 0 && configurationLocked == 0);
 
-    // AllGroups with the native formation: the native destination routine for slot 16.
-    setup(stride, stance, 2, 1, 0);
+    // Spread: both leaders stand south (direction 4). Slot 15 is at its place and
+    // circles from there; slot 16's place is half a ring on (12), and it goes
+    // straight there.
+    setup(stride, stance, 2);
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(dispatchCalls == 1 && destinationCalls == 1 && destinationTribe == 6);
-    assert(get<short>(tribe(6), stance) == 1 && get<short>(tribe(5), stance) == 0);
-    assert(configurationLocked == 1 && pathCalls == 0 && moveCalls == 0);
+    TilePoint point = ring(12);
+    assert(dispatchCalls == 0 && get<short>(tribe(5), stance) == 1 && get<short>(tribe(6), stance) == 1);
+    assert(configurationLocked == 1 && moveCalls == 2 && moveTribe == 6 && moveX == point.x && moveY == point.y);
+    assert(patrolRoutes[1][0].uid == 505 && patrolRoutes[1][0].point == 4 && patrolRoutes[1][0].step == 1);
+    assert(patrolRoutes[1][1].uid == 606 && patrolRoutes[1][1].point == 12 && patrolRoutes[1][1].step == 1);
+    // Both at their places: each is sent one direction past its place, so both circle.
+    leaderAt(6, point.x, point.y);
+    dispatchAttackPatrols(AIC, 0, 1);
+    point = ring(13);
+    assert(moveCalls == 4 && moveTribe == 6 && moveX == point.x && moveY == point.y);
+    assert(patrolRoutes[1][0].point == 5 && patrolRoutes[1][1].point == 13);
 
-    // Wing 14: the first group heads north; the east station is nearer the second leader.
-    setup(stride, stance, 2, 2, 14);
-    dispatchAttackPatrols(AIC, 0, 1);
-    assert(pathCalls == 1 && moveCalls == 1 && moveX == 114 && moveY == 160 && destinationCalls == 0);
-
-    // A rejected move falls back to the other station, then to the native search.
-    setup(stride, stance, 2, 2, 14);
-    failingMoves = 1;
-    dispatchAttackPatrols(AIC, 0, 1);
-    assert(pathCalls == 2 && moveCalls == 2 && moveX == 86 && moveY == 160 && destinationCalls == 0);
-    setup(stride, stance, 2, 2, 14);
-    failingMoves = 2;
-    dispatchAttackPatrols(AIC, 0, 1);
-    assert(pathCalls == 2 && moveCalls == 2 && destinationCalls == 1);
-
-    // An unreachable station is skipped.
-    setup(stride, stance, 2, 2, 14);
-    blockedTile = tileOf(114, 160);
-    dispatchAttackPatrols(AIC, 0, 1);
-    assert(pathCalls == 2 && moveCalls == 1 && moveX == 86);
-
-    // A station outside the playable map is not even queried.
-    setup(stride, stance, 2, 2, 14);
-    playable[160 * 400 + 114] = 0;
-    dispatchAttackPatrols(AIC, 0, 1);
-    assert(pathCalls == 1 && moveCalls == 1 && moveX == 86);
-
-    // Already at the station: no new order, no native search.
-    setup(stride, stance, 2, 2, 14);
-    leaderAt(6, 113, 161);
-    dispatchAttackPatrols(AIC, 0, 1);
-    assert(pathCalls == 0 && moveCalls == 0 && destinationCalls == 0);
-
-    // A leader that no longer links back, a dying leader or a recycled UID: no order at all.
-    setup(stride, stance, 2, 2, 14);
+    // A leader that no longer links back, a dying leader or a recycled UID: no order for slot 16.
+    setup(stride, stance, 2);
     put<unsigned int>(unit(3), 0x2E4, 1);
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(dispatchCalls == 1 && destinationCalls == 0 && moveCalls == 0 && get<short>(tribe(6), stance) == 0);
-    setup(stride, stance, 2, 1, 0);
+    assert(dispatchCalls == 0 && moveCalls == 1 && moveTribe == 5 && get<short>(tribe(6), stance) == 0);
+    setup(stride, stance, 2);
     put<short>(unit(3), 0x2A0, 1);
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(destinationCalls == 0 && get<short>(tribe(6), stance) == 0);
-    setup(stride, stance, 2, 1, 0);
+    assert(moveCalls == 1 && moveTribe == 5 && get<short>(tribe(6), stance) == 0);
+    setup(stride, stance, 2);
     put<unsigned int>(player(1), 0x329C + 16 * 4, 999);
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(destinationCalls == 0);
+    assert(moveCalls == 1 && moveTribe == 5);
     // A first group without a leader is left to the native dispatcher.
-    setup(stride, stance, 2, 2, 14);
+    setup(stride, stance, 2);
     put<short>(unit(2), 0x2A0, 1);
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(destinationCalls == 1);
+    assert(dispatchCalls == 1 && moveCalls == 1 && moveTribe == 6);
 
     // Without a target keep the native search is used.
-    setup(stride, stance, 2, 2, 14);
+    setup(stride, stance, 2);
     put<int>(player(2), 0x94, 0);
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(pathCalls == 0 && destinationCalls == 1);
+    assert(pathCalls == 0 && destinationCalls == 2 && dispatchCalls == 0);
 
-    // Mirror on the home axis uses the keep's flanks; far away it waits for the native search.
-    setup(stride, stance, 2, 3, 0);
-    leaderAt(5, 100, 140);
-    leaderAt(6, 120, 150);
+    // An absent field uses the module setting; an explicit Vanilla switches it off.
+    setup(stride, stance, 0);
+    patrolModeFallback = SpreadPatrols;
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(pathCalls == 1 && moveCalls == 1 && moveX == 60 && moveY == 100);
-    setup(stride, stance, 2, 3, 0);
-    dispatchAttackPatrols(AIC, 0, 1);
-    assert(pathCalls == 0 && destinationCalls == 1);
-
-    // An absent field uses the module setting; an explicit Native switches it off.
-    setup(stride, stance, 0, 0, 0);
-    patrolOrdersFallback = 1;
-    patrolFormationFallback = 1;
-    patrolSpacingFallback = 14;
-    dispatchAttackPatrols(AIC, 0, 1);
-    assert(pathCalls == 1 && moveCalls == 1 && moveX == 114 && moveY == 160 && destinationCalls == 0);
-    setup(stride, stance, 1, 0, 0);
-    patrolOrdersFallback = 1;
+    assert(dispatchCalls == 0 && moveCalls == 2 && patrolRoutes[1][1].point == 12);
+    setup(stride, stance, 1);
+    patrolModeFallback = SpreadPatrols;
     dispatchAttackPatrols(AIC, 0, 1);
     assert(dispatchCalls == 1 && destinationCalls == 0 && moveCalls == 0 && configurationLocked == 0);
 
     // Human players are never ordered.
-    setup(stride, stance, 2, 2, 14);
+    setup(stride, stance, 2);
     put<int>(player(1), 0x2300, 0);
     dispatchAttackPatrols(AIC, 0, 1);
     assert(dispatchCalls == 1 && destinationCalls == 0 && moveCalls == 0 && configurationLocked == 0);
@@ -382,7 +341,7 @@ void secondPatrol(unsigned int stride, unsigned int stance)
 void splits(unsigned int stride, unsigned int stance)
 {
     // Slot 15 with 20 patrol units, no slot 16; two extra groups (stored 2 + 1) of at least 4.
-    setup(stride, stance, 2, 1, 0);
+    setup(stride, stance, 2);
     put<short>(player(1), 0x310C + 16 * 2, 0);
     for (int id = 10; id < 29; ++id) soldier(id, 5, 16, 22, 100, 160);
     patrolExtraGroups[2] = 3;
@@ -393,7 +352,7 @@ void splits(unsigned int stride, unsigned int stance)
     assert(get<short>(tribe(5), 0x5A) == 2 && get<short>(unit(2), 0x2D8) == 5);
     // The highest-numbered members move first, never the leader.
     assert(get<short>(unit(28), 0x2D8) == 100 && get<short>(unit(19), 0x2D8) == 100 && get<short>(unit(18), 0x2D8) == 5);
-    assert(get<short>(tribe(100), stance) == 1 && destinationCalls == 1 && destinationTribe == 100);
+    assert(get<short>(tribe(100), stance) == 1 && moveCalls == 2 && moveTribe == 100);
     dispatchAttackPatrols(AIC, 0, 1);
     assert(patrolRecords() == 2 && detachedGroupSize(1, 1) == 6);
     assert(detachedGroupSize(1, 0) == 7 && get<short>(tribe(5), 0x5C) == 7);
@@ -402,7 +361,7 @@ void splits(unsigned int stride, unsigned int stance)
     assert(patrolRecords() == 2 && detachedGroupSize(1, 0) == 7 && detachedGroupSize(1, 1) == 6);
 
     // Too few troops for the wanted groups: 7 units allow one group of 4.
-    setup(stride, stance, 2, 1, 0);
+    setup(stride, stance, 2);
     put<short>(player(1), 0x310C + 16 * 2, 0);
     for (int id = 10; id < 16; ++id) soldier(id, 5, 16, 22, 100, 160);
     patrolExtraGroups[2] = 3;
@@ -410,13 +369,13 @@ void splits(unsigned int stride, unsigned int stance)
     assert(patrolRecords() == 0 && get<short>(tribe(5), 0x5C) == 7);
 
     // Two native slots and one extra group: slots keep their duties, the extra group joins.
-    setup(stride, stance, 2, 1, 0);
+    setup(stride, stance, 2);
     for (int id = 10; id < 20; ++id) soldier(id, 5, 16, 22, 100, 160);
     for (int id = 20; id < 30; ++id) soldier(id, 6, 16, 22, 110, 170);
     patrolExtraGroups[2] = 2;
     dispatchAttackPatrols(AIC, 0, 1);
     assert(patrolRecords() == 1 && detachedGroupSize(1, 0) >= 4);
-    assert(destinationCalls == 2);
+    assert(dispatchCalls == 0 && moveCalls == 3);
 
     // A setting change on load dissolves surplus groups, smallest first, into the slots.
     patrolExtraGroups[2] = 1;
@@ -424,7 +383,7 @@ void splits(unsigned int stride, unsigned int stance)
     assert(patrolRecords() == 0 && get<short>(tribe(5), 0x5C) + get<short>(tribe(6), 0x5C) == 22);
 
     // After the attack leaves states 3-5 every detached member rejoins slot 15.
-    setup(stride, stance, 2, 4, 0);
+    setup(stride, stance, 3);
     for (int id = 10; id < 30; ++id) soldier(id, 5, 16, 22, 100, 160);
     patrolExtraGroups[2] = 3;
     dispatchAttackPatrols(AIC, 0, 1);
@@ -439,7 +398,7 @@ void splits(unsigned int stride, unsigned int stance)
     assert(get<short>(tribe(5), 0x5C) == 21 && patrolRoutes[1][2].uid == 0 && patrolRoutes[1][3].uid == 0);
 
     // A retreat hands everything back before the native order, in one budget.
-    setup(stride, stance, 2, 1, 0);
+    setup(stride, stance, 2);
     for (int id = 10; id < 30; ++id) soldier(id, 5, 16, 22, 100, 160);
     patrolExtraGroups[2] = 2;
     dispatchAttackPatrols(AIC, 0, 1);
@@ -447,7 +406,7 @@ void splits(unsigned int stride, unsigned int stance)
     retreatAttackPatrols(AIC, 1);
     assert(patrolRecords() == 0 && get<short>(tribe(5), 0x5C) == 21 && returnCalls == 0);
     // Members without a native slot to go to walk home as a group.
-    setup(stride, stance, 2, 1, 0);
+    setup(stride, stance, 2);
     for (int id = 10; id < 30; ++id) soldier(id, 5, 16, 22, 100, 160);
     patrolExtraGroups[2] = 2;
     dispatchAttackPatrols(AIC, 0, 1);
@@ -456,14 +415,14 @@ void splits(unsigned int stride, unsigned int stance)
     assert(patrolRecords() == 1 && returnCalls == 1 && returnedTribe == 100);
 
     // A detached group whose tribe was recycled is dropped, not ordered; a new one replaces it.
-    setup(stride, stance, 2, 1, 0);
+    setup(stride, stance, 2);
     for (int id = 10; id < 30; ++id) soldier(id, 5, 16, 22, 100, 160);
     patrolExtraGroups[2] = 2;
     dispatchAttackPatrols(AIC, 0, 1);
     put<unsigned int>(tribe(100), 0x34, 1);
-    destinationCalls = 0;
+    moveCalls = 0;
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(patrolRecords() == 1 && detachedGroups[1][0].tribe == 101 && destinationTribe == 101);
+    assert(patrolRecords() == 1 && detachedGroups[1][0].tribe == 101 && moveCalls == 1 && moveTribe == 101);
 }
 
 void routes(unsigned int stride, unsigned int stance)
@@ -471,7 +430,7 @@ void routes(unsigned int stride, unsigned int stance)
     // Routes: slot 15 is group 1 and circles one way instead of the native dispatcher's
     // order, slot 16 is group 2 and circles the other way, each from the point nearest
     // its leader (south).
-    setup(stride, stance, 2, 4, 0);
+    setup(stride, stance, 3);
     dispatchAttackPatrols(AIC, 0, 1);
     TilePoint point = ring(4);
     assert(dispatchCalls == 0 && get<short>(tribe(5), stance) == 1);
@@ -525,19 +484,19 @@ void routes(unsigned int stride, unsigned int stance)
     assert(moveCalls == orders && patrolRoutes[1][1].stalls == 0);
 
     // No ring point at all: the native search for both groups.
-    setup(stride, stance, 2, 4, 0);
+    setup(stride, stance, 3);
     std::memset(playable, 0, sizeof(playable));
     playable[170 * 400 + 110] = 1;
     dispatchAttackPatrols(AIC, 0, 1);
     assert(moveCalls == 0 && destinationCalls == 2 && patrolRoutes[1][0].stalls == 2 && patrolRoutes[1][1].stalls == 2);
     // No distance layer for this AI: native search.
-    setup(stride, stance, 2, 4, 0);
+    setup(stride, stance, 3);
     put<int>(layerIndex, 1 * 0x177BC, 9);
     dispatchAttackPatrols(AIC, 0, 1);
     assert(moveCalls == 0 && destinationCalls == 2 && dispatchCalls == 0);
 
     // Group 3 (the first extra group) sweeps the five front points (front = south), turning at the ends.
-    setup(stride, stance, 2, 4, 0);
+    setup(stride, stance, 3);
     for (int id = 10; id < 30; ++id) soldier(id, 5, 16, 22, 100, 160);
     patrolExtraGroups[2] = 2;
     dispatchAttackPatrols(AIC, 0, 1);
@@ -558,7 +517,7 @@ void routes(unsigned int stride, unsigned int stance)
     assert(patrolRoutes[1][0].target == 3);
 
     // Group 4 circles the first way, a quarter circle behind its nearest point.
-    setup(stride, stance, 2, 4, 0);
+    setup(stride, stance, 3);
     for (int id = 10; id < 30; ++id) soldier(id, 5, 16, 22, 100, 160);
     patrolExtraGroups[2] = 3;
     dispatchAttackPatrols(AIC, 0, 1);
@@ -568,7 +527,7 @@ void routes(unsigned int stride, unsigned int stance)
 
 void screens(unsigned int stride, unsigned int stance)
 {
-    setup(stride, stance, 0, 0, 0);
+    setup(stride, stance, 0);
     group(190, 7, 707, 40, 100, 150, 3, 25);
     group(191, 8, 808, 44, 104, 150, 3, 22);
     const unsigned int list = rallyPoints;
@@ -617,7 +576,7 @@ int siegeRecords()
 
 void siegeDefence(unsigned int stride, unsigned int stance)
 {
-    setup(stride, stance, 0, 0, 0);
+    setup(stride, stance, 0);
     group(190, 7, 707, 40, 100, 150, 11);
     group(191, 8, 808, 52, 104, 150, 3);
     // Off by default, and the extra groups need the engine escort.

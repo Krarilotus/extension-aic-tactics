@@ -77,6 +77,7 @@ local function enable(self, config)
   native.configureEngineerRoles(roleCounting)
   native.configureAttackPatrols(table.unpack(patrols))
   native.configureLordHunt(table.unpack(hunt))
+  native.configureAttackWave(require('config.attacks').waveFallback(config))
   native.configureAllies(allies)
   native.configureTowerCrew(towerCrew)
   if diagnostics then

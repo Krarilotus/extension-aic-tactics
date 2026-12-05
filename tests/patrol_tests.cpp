@@ -28,52 +28,6 @@ static void octants()
     assert(patrolDistance(at(1, 1), at(4, -2)) == 3);
 }
 
-static void wing()
-{
-    TilePoint out[2];
-    // Target east of the first group: stations to the north and south.
-    assert(wingPatrolStations(at(100, 100), at(150, 100), at(98, 110), 12, out) == 2);
-    assert(same(out[0], 100, 112) && same(out[1], 100, 88));
-    // Equal distance keeps the left (north) station first.
-    assert(wingPatrolStations(at(100, 100), at(150, 100), at(100, 100), 12, out) == 2);
-    assert(same(out[0], 100, 88) && same(out[1], 100, 112));
-    // Diagonal approach uses diagonal flanks.
-    assert(wingPatrolStations(at(100, 100), at(150, 150), at(90, 90), 12, out) == 2);
-    assert(same(out[0], 109, 91) && same(out[1], 91, 109));
-    assert(wingPatrolStations(at(100, 100), at(150, 100), at(1, 1), 0, out) == 0);
-    assert(wingPatrolStations(at(100, 100), at(100, 100), at(1, 1), 12, out) == 0);
-}
-
-static void mirror()
-{
-    TilePoint out[2];
-    // Home south of the keep: reflect across the vertical axis.
-    assert(mirrorPatrolStations(at(170, 190), at(200, 200), at(200, 300), out) == 2);
-    assert(same(out[0], 230, 190) && same(out[1], 230, 210));
-    // Home east: horizontal axis.
-    assert(mirrorPatrolStations(at(170, 190), at(200, 200), at(300, 200), out) == 2);
-    assert(same(out[0], 170, 210));
-    // Home south-east: diagonal y = x.
-    assert(mirrorPatrolStations(at(170, 190), at(200, 200), at(300, 300), out) == 2);
-    assert(same(out[0], 190, 170));
-    // Home south-west: diagonal y = -x.
-    assert(mirrorPatrolStations(at(170, 190), at(200, 200), at(100, 300), out) == 2);
-    assert(same(out[0], 210, 230));
-    // Slightly off the home axis: the reflection would sit beside the first
-    // group, so the keep's flanks are used.
-    assert(mirrorPatrolStations(at(203, 170), at(200, 200), at(200, 300), out) == 2);
-    assert(same(out[0], 230, 203) && same(out[1], 170, 197));
-    // Approaching along the axis: use both flanks of the keep.
-    assert(mirrorPatrolStations(at(200, 170), at(200, 200), at(200, 300), out) == 2);
-    assert(same(out[0], 230, 200) && same(out[1], 170, 200));
-    // Too close to the keep, or no home direction.
-    assert(mirrorPatrolStations(at(202, 201), at(200, 200), at(200, 300), out) == 0);
-    assert(mirrorPatrolStations(at(170, 190), at(200, 200), at(200, 200), out) == 0);
-    // Still marching from far away: no mirror yet.
-    assert(mirrorPatrolStations(at(151, 200), at(200, 200), at(200, 300), out) == 0);
-    assert(mirrorPatrolStations(at(152, 200), at(200, 200), at(200, 300), out) == 2);
-}
-
 static void rings()
 {
     int ux = 0, uy = 0;
@@ -134,7 +88,7 @@ static void screens()
     TilePoint out = at(0, 0);
     // Four tiles from the engine toward the keep.
     assert(siegeScreenStation(at(100, 140), at(100, 100), 4, out) && same(out, 100, 136));
-    // Diagonal steps are shortened like the wing gap.
+    // Diagonal steps are shortened by 5/7.
     assert(siegeScreenStation(at(140, 140), at(100, 100), 7, out) && same(out, 135, 135));
     // Never more than half way to the keep.
     assert(siegeScreenStation(at(100, 106), at(100, 100), 10, out) && same(out, 100, 103));
@@ -146,8 +100,6 @@ static void screens()
 int main()
 {
     octants();
-    wing();
-    mirror();
     rings();
     routes();
     screens();
