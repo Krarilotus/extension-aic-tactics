@@ -88,6 +88,13 @@ int lordHuntSiegeCastle(int player, int opponent);
 // of an attack lord hunt follows while the native keep tests find it open;
 // 0 keeps the native end of the orders.
 int __cdecl lordHuntBreachOpen(int player);
+// The native breached castle orders are about to give the attack group
+// `tribe` of `role` its raid order, after lordHuntBreachOpen sent the groups
+// against the castle. 1: the group attacks (or keeps attacking) the building
+// the lord stands on, else the nearest wall, gatehouse or tower of the castle
+// to him that it can stand next to, spread over the groups; 0 leaves the
+// native raid order, also for a group that reaches the lord.
+int __cdecl lordHuntBreachTarget(int player, int tribe, int role);
 // Native attack state 1 is about to move every attack group to the rally by
 // the AI's own castle: 1 leaves them where they stand, once, after lord hunt
 // moved a marching or assaulting attack to another castle.

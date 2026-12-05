@@ -498,7 +498,7 @@ coordinated:
     native.preflightLordHunt()
     native.activateCombat()
     huntHooks = require('native-lord-hunt-bindings').install(game, native.lordHuntBreachOpen,
-      native.lordHuntKeepsPlace, native.lordHuntSkipsWait)
+      native.lordHuntBreachTarget, native.lordHuntKeepsPlace, native.lordHuntSkipsWait)
   end
   function native.configureLordHunt(retarget, siege, share, split)
     if not native.enableOptional('LordHunt', retarget == 1 or share > 0) then retarget, share = 0, 0 end

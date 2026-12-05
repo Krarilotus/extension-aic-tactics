@@ -34,6 +34,12 @@ local breachSignature = '85 D2 74 45 3D BA 00 00 00 74 3E 8B C2 69 C0 90 04 00 0
   '6A 00 6A 00 6A 00 51 50 57 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 84 02 01 00 00 C7 44 24 18 01 00 00 00 '..
   'E9 AD 00 00 00 8B 4C 24 28 50 57 E8 ? ? ? ? 85 C0 0F 85 9A 00 00 00 81 7C 24 10 BA 00 00 00'
 local breachMove = '85 C0 0F 84 02 01 00 00'
+-- The loop's lord-moved flag ([esp+0x18]) before that move, and the raid
+-- order of a group (+0x4F, giveSomeRaidCommand(tribe, role)): the tribe's
+-- player and its raid target building, after the roles it never raids.
+local breachFlag = '83 7C 24 18 00'
+local raidSignature = '55 8B 6C 24 08 56 8B F5 69 F6 ? ? ? ? 8B 86 ? ? ? ? 0F BF 96 ? ? ? ? 57 8B 7C 24 14 '..
+  '81 FF BA 00 00 00'
 -- updateAIPlayerState in attack state 6: those orders, then the walking and
 -- the climbing keep test on the AI and its target; all three failing set
 -- state 5.
@@ -108,7 +114,12 @@ function M.resolve(game)
   local breach = context.find('breached castle orders', breachSignature)
   context.verify(breach + 0x103, 'breached castle lord reload', '8B 54 24 20')
   context.verify(breach + 0x13E, 'breached castle end', '5F 5E 5B 33 C0 5D 83 C4 24 C2 04 00')
-  assert(read(breach + 43) == game.tribes, 'AIC Tactics: inconsistent native breached castle orders')
+  context.verify(breach - 0x17, 'breached castle lord flag', breachFlag)
+  local raid = context.call(breach + 0x4F, 'breached castle raid order')
+  context.verify(raid, 'breached castle raid order', raidSignature)
+  assert(read(breach + 43) == game.tribes and read(raid + 10) == game.tribeStride
+      and read(raid + 16) == game.tribes + 0x2C and read(raid + 23) == game.tribes + game.tribeTargetBuilding,
+    'AIC Tactics: inconsistent native breached castle orders')
   local caller = context.find('breached castle state', breachCallerSignature)
   local walk = context.call(caller + 26, 'walking keep test')
   -- The walking test passes mode 0; a module can change that mode byte.
@@ -157,6 +168,7 @@ function M.resolve(game)
 
   result.keepBreachTest, result.keepWalkTest, result.climbsTowers = keep, walk, climbing
   result.breachLordMove, result.breachAttack, result.breachEnd = breach + 52, breach + 0x49, breach + 0x13E
+  result.breachRaidCall, result.breachRaid = breach + 0x4F, raid
   result.rallyCall, result.rallyMove = rally + 67, rallyMove
   result.readyCall, result.attackReady = rally + 87, ready
   return result
@@ -164,9 +176,10 @@ end
 
 -- `hooks` is nil before install, else the installed stubs.
 function M.preflight(game, hooks)
-  local site, rally, ready = game.breachLordMove, game.rallyCall, game.readyCall
+  local site, raid, rally, ready = game.breachLordMove, game.breachRaidCall, game.rallyCall, game.readyCall
   if hooks then
-    assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == hooks.breach,
+    assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == hooks.breach
+        and core.readByte(raid) == 0xE8 and raid + 5 + core.readInteger(raid + 1) == hooks.raid,
       'AIC Tactics: the native breached castle orders were replaced; restart with compatible modules')
     assert(core.readByte(rally) == 0xE8 and rally + 5 + core.readInteger(rally + 1) == hooks.rally,
       'AIC Tactics: the native attack rally was replaced; restart with compatible modules')
@@ -175,6 +188,8 @@ function M.preflight(game, hooks)
     return
   end
   context.verify(site, 'breached castle orders', breachMove)
+  assert(context.call(raid, 'breached castle raid order') == game.breachRaid,
+    'AIC Tactics: the native breached castle orders were replaced; restart with compatible modules')
   assert(context.call(rally, 'attack rally move') == game.rallyMove,
     'AIC Tactics: the native attack rally was replaced; restart with compatible modules')
   assert(context.call(ready, 'attack readiness') == game.attackReady,
@@ -182,11 +197,13 @@ function M.preflight(game, hooks)
 end
 
 -- open(player) == 1 sends the group whose move to the lord failed, and the
--- groups after it, against the castle without the lord; 0 ends the orders
--- with 0 as before. keeps(player) == 1 leaves the attack groups where they
--- stand instead of the rally move of attack state 1. skips(player) == 1 passes
--- the readiness test of attack state 2.
-function M.install(game, open, keeps, skips)
+-- groups after it, against the castle without the lord, and marks them with
+-- lord-moved flag 2; 0 ends the orders with 0 as before. For a marked group,
+-- target(player, tribe, role) == 1 replaces the native raid order. keeps(player)
+-- == 1 leaves the attack groups where they stand instead of the rally move of
+-- attack state 1. skips(player) == 1 passes the readiness test of attack
+-- state 2.
+function M.install(game, open, target, keeps, skips)
   local site = game.breachLordMove
   local hook = core.allocateAssembly([[
     test eax, eax
@@ -200,6 +217,7 @@ function M.install(game, open, keeps, skips)
     jz ended
     xor edx, edx
     mov dword [esp + 0x20], edx
+    mov dword [esp + 0x18], 2
     mov eax, dword [esp + 0x10]
     jmp attack
 ended:
@@ -207,6 +225,24 @@ ended:
 moved:
     jmp resume
   ]], {breachOpen = open, attack = game.breachAttack, finish = game.breachEnd, resume = site + 8})
+  -- Called with the tribe at [esp+4] and the role at [esp+8]; the orders'
+  -- lord-moved flag is at [esp+0x24] and the AI at [esp+0x44].
+  local raid = core.allocateAssembly([[
+    cmp dword [esp + 0x24], 2
+    jne nativeOrder
+    push ecx
+    push dword [esp + 0xC]
+    push dword [esp + 0xC]
+    push dword [esp + 0x50]
+    call breachTarget
+    add esp, 12
+    pop ecx
+    test eax, eax
+    jz nativeOrder
+    ret 8
+nativeOrder:
+    jmp giveRaid
+  ]], {breachTarget = target, giveRaid = game.breachRaid})
   local rally = core.allocateAssembly([[
     push ecx
     push dword [esp + 8]
@@ -232,9 +268,10 @@ passed:
     ret 4
   ]], {skips = skips, attackReady = game.attackReady})
   core.writeCode(site, {core.jmpTo(hook), 0x90, 0x90, 0x90})
+  core.writeCode(game.breachRaidCall, {core.callTo(raid)})
   core.writeCode(game.rallyCall, {core.callTo(rally)})
   core.writeCode(game.readyCall, {core.callTo(ready)})
-  return {breach = hook, rally = rally, ready = ready}
+  return {breach = hook, raid = raid, rally = rally, ready = ready}
 end
 
 return M

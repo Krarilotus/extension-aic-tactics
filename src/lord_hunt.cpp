@@ -43,6 +43,9 @@ const int Spread = 6;                  // tiles between the wall or tower target
 const int ReturnBudget = 32;
 const int ReachQueries = 32;           // area pairs per AI update, hunt and split troops each
 const int TargetableLimit = 100;       // the native targetable building list
+// Attack groups of the native breach orders (Extreme's role table holds 19).
+const int BreachGroups = 20;
+const int BreachRaidRole = 0xBA;       // the breach role the native orders never send to the lord
 // The returning mask holds one bit per detached record; this bit asks for the
 // native return order once the groups of a finished attack are back.
 const int ReturnAfterAttack = 0x100;
@@ -503,44 +506,50 @@ void buildingTile(unsigned int address, int& x, int& y)
     y = at<short>(address + 0xF0) + at<int>(address + 0xF8);
 }
 
-// A melee split group's target stands: a building or tower of `castle` (by
-// its UID), or a wall or gatehouse tile of it.
-bool targetHolds(const DetachedGroup& group, int castle)
+// A group's target stands: a building or tower of `castle` (by its UID), or a
+// wall or gatehouse tile of it.
+bool targetHolds(int castle, int target, unsigned int uid)
 {
-    if (!group.targetUID) return wallOf(group.target, castle, false);
-    if (group.target <= 0 || group.target >= static_cast<int>(nativeBindings.buildingCapacity)) return false;
-    const unsigned int address = buildingAddress(group.target);
-    return at<short>(address + 0xD0) != 0 && at<unsigned int>(address + 0xD8) == group.targetUID
+    if (!uid) return wallOf(target, castle, false);
+    if (target <= 0 || target >= static_cast<int>(nativeBindings.buildingCapacity)) return false;
+    const unsigned int address = buildingAddress(target);
+    return at<short>(address + 0xD0) != 0 && at<unsigned int>(address + 0xD8) == uid
         && at<short>(address + 0xD6) == castle;
 }
 
-// The melee split groups of a search; `self` is the searching group.
+// The targets of the other groups of a search.
 struct Claims {
-    int player;
     int castle;
-    int self;
     int count;
-    int groups[DetachedGroupsPerPlayer];
+    int target[BreachGroups];
+    unsigned int uid[BreachGroups];
+    int x[BreachGroups];
+    int y[BreachGroups];
 };
 
-// Another melee split group attacks this target.
+void claim(Claims& claims, int target, unsigned int uid, int x, int y)
+{
+    if (claims.count == BreachGroups) return;
+    claims.target[claims.count] = target;
+    claims.uid[claims.count] = uid;
+    claims.x[claims.count] = x;
+    claims.y[claims.count++] = y;
+}
+
+// Another group attacks this target.
 bool claimed(const Claims& claims, int target, unsigned int uid)
 {
-    for (int index = 0; index < claims.count; ++index) {
-        const DetachedGroup& group = detachedGroups[claims.player][claims.groups[index]];
-        if (claims.groups[index] != claims.self && group.target == target && group.targetUID == uid) return true;
-    }
+    for (int index = 0; index < claims.count; ++index)
+        if (claims.target[index] == target && claims.uid[index] == uid) return true;
     return false;
 }
 
-// Another melee split group attacks a standing target within Spread tiles.
+// Another group attacks a standing target within Spread tiles.
 bool crowded(const Claims& claims, int x, int y)
 {
-    for (int index = 0; index < claims.count; ++index) {
-        const DetachedGroup& group = detachedGroups[claims.player][claims.groups[index]];
-        if (claims.groups[index] != claims.self && targetHolds(group, claims.castle)
-            && distance(group.x, group.y, x, y) < Spread) return true;
-    }
+    for (int index = 0; index < claims.count; ++index)
+        if (targetHolds(claims.castle, claims.target[index], claims.uid[index])
+            && distance(claims.x[index], claims.y[index], x, y) < Spread) return true;
     return false;
 }
 
@@ -580,11 +589,18 @@ bool nearestBuilding(Reach& memo, const Claims& claims, int fromArea, int x, int
     return false;
 }
 
+// The building on a tile, else minus the tile.
+int structureOf(int tile)
+{
+    const int building = tileBuilding(tile);
+    return building ? building : -tile;
+}
+
 // The nearest wall or gatehouse tile, or tower, of the castle within
-// WallSearch tiles that the group can stand next to, away from the other
-// split groups' targets. A wall target is its tile with UID 0, a tower its
-// building.
-bool nearestDefence(Reach& memo, const Claims& claims, int fromArea, int x, int y, int& target,
+// WallSearch tiles of x, y that the group can stand next to, away from the
+// other groups' targets; with a `structure` (structureOf) only its tiles. A
+// wall target is its tile with UID 0, a tower its building.
+bool nearestDefence(Reach& memo, const Claims& claims, int fromArea, int x, int y, int structure, int& target,
     unsigned int& uid, int& tx, int& ty)
 {
     static const int sides[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -594,6 +610,7 @@ bool nearestDefence(Reach& memo, const Claims& claims, int fromArea, int x, int 
             const int tile = tileIndex(cx, cy);
             const bool wall = wallOf(tile, claims.castle, true);
             if (!wall && (!tile || !towerOf(tile, claims.castle))) continue;
+            if (structure && structureOf(tile) != structure) continue;
             const int d = distance(cx, cy, x, y);
             if (best >= 0 && d >= best) continue;
             const int id = wall ? tile : tileBuilding(tile);
@@ -617,8 +634,10 @@ bool splitAttacks(int player, const LordHuntState& state)
 {
     int list[DetachedGroupsPerPlayer];
     const int count = meleeGroups(player, state, list);
-    for (int index = 0; index < count; ++index)
-        if (targetHolds(detachedGroups[player][list[index]], state.splitTo)) return true;
+    for (int index = 0; index < count; ++index) {
+        const DetachedGroup& group = detachedGroups[player][list[index]];
+        if (targetHolds(state.splitTo, group.target, group.targetUID)) return true;
+    }
     return false;
 }
 
@@ -640,21 +659,20 @@ bool keepOpen(int player, int castle)
 void orderSplit(void* aic, int player, LordHuntState& state)
 {
     if (!state.splitTo) return;
-    Claims claims = {player, state.splitTo, -1, 0};
-    claims.count = meleeGroups(player, state, claims.groups);
+    int groups[DetachedGroupsPerPlayer];
+    const int count = meleeGroups(player, state, groups);
     int kept = 0, size = 0;
-    for (int index = 0; index < claims.count; ++index) {
-        const int members = detachedGroupSize(player, claims.groups[index]);
+    for (int index = 0; index < count; ++index) {
+        const int members = detachedGroupSize(player, groups[index]);
         if (members > 0) {
-            claims.groups[kept++] = claims.groups[index];
+            groups[kept++] = groups[index];
             size += members;
             continue;
         }
-        int reference = claims.groups[index] + 1;
+        int reference = groups[index] + 1;
         handBack(aic, player, state, reference);
     }
-    claims.count = kept;
-    state.splitGroup = kept ? claims.groups[0] + 1 : 0;
+    state.splitGroup = kept ? groups[0] + 1 : 0;
     if (state.shooterGroup && detachedGroupSize(player, state.shooterGroup - 1) <= 0)
         handBack(aic, player, state, state.shooterGroup);
     if (!kept && !state.shooterGroup) {
@@ -665,8 +683,8 @@ void orderSplit(void* aic, int player, LordHuntState& state)
     // Troops that joined since the orders get them anew.
     if (state.splitSize && size > state.splitSize)
         for (int index = 0; index < kept; ++index) {
-            detachedGroups[player][claims.groups[index]].target = 0;
-            detachedGroups[player][claims.groups[index]].targetUID = 0;
+            detachedGroups[player][groups[index]].target = 0;
+            detachedGroups[player][groups[index]].targetUID = 0;
         }
     state.splitSize = size;
     DetachedGroup* shooters = state.shooterGroup ? &detachedGroups[player][state.shooterGroup - 1] : 0;
@@ -684,17 +702,21 @@ void orderSplit(void* aic, int player, LordHuntState& state)
     const bool due = state.splitOrder == NoSplitOrder || tick - state.splitSearchTick >= ReorderTicks;
     int serve = 0;
     while (serve < kept) {
-        const DetachedGroup& group = detachedGroups[player][claims.groups[serve]];
+        const DetachedGroup& group = detachedGroups[player][groups[serve]];
         const bool walking = group.target == state.splitTo && !group.targetUID;
-        if (!targetHolds(group, state.splitTo) && (due || !walking)) break;
+        if (!targetHolds(state.splitTo, group.target, group.targetUID) && (due || !walking)) break;
         ++serve;
     }
     if (serve == kept) return;
-    claims.self = claims.groups[serve];
-    DetachedGroup& group = detachedGroups[player][claims.self];
-    const int lead = detachedGroupLeader(player, claims.self);
+    DetachedGroup& group = detachedGroups[player][groups[serve]];
+    const int lead = detachedGroupLeader(player, groups[serve]);
     if (!lead) return;
     state.splitSearchTick = tick;
+    Claims claims = {state.splitTo, 0};
+    for (int index = 0; index < kept; ++index) {
+        const DetachedGroup& other = detachedGroups[player][groups[index]];
+        if (index != serve) claim(claims, other.target, other.targetUID, other.x, other.y);
+    }
     Reach memo = {player, 0};
     const int lx = at<short>(unitAddress(lead) + 0xC4), ly = at<short>(unitAddress(lead) + 0xC6);
     const int fromArea = unitArea(lead);
@@ -702,10 +724,10 @@ void orderSplit(void* aic, int player, LordHuntState& state)
     int target = 0, tx = 0, ty = 0;
     unsigned int uid = 0;
     const bool found = defences
-        ? nearestDefence(memo, claims, fromArea, lx, ly, target, uid, tx, ty)
+        ? nearestDefence(memo, claims, fromArea, lx, ly, 0, target, uid, tx, ty)
             || nearestBuilding(memo, claims, fromArea, lx, ly, target, uid, tx, ty)
         : nearestBuilding(memo, claims, fromArea, lx, ly, target, uid, tx, ty)
-            || nearestDefence(memo, claims, fromArea, lx, ly, target, uid, tx, ty);
+            || nearestDefence(memo, claims, fromArea, lx, ly, 0, target, uid, tx, ty);
     if (found) {
         order(group.tribe, uid ? OrderAttackBuilding : OrderAttackWall, target, uid);
         state.splitOrder = uid ? SplitAttacksBuilding : SplitAttacksWall;
@@ -848,6 +870,19 @@ void huntLord(void* aic, int player, int share, LordHuntState& state, const Lord
     }
     if (!(state.phase & LordHuntOver)) startHunt(aic, player, share, 1, source, state, census, lord, memo);
 }
+
+// The target the breach fallback gave a native attack group.
+struct BreachAim { int tribe; unsigned int tribeUID; int target; unsigned int uid; int x; int y; };
+BreachAim breachAims[9][BreachGroups];
+// Area pairs of the current native breach orders, from the failed lord move on.
+Reach breachReach[9];
+
+// The group still exists and its target stands.
+bool aimHolds(const BreachAim& aim, int castle)
+{
+    return aim.tribe > 0 && at<unsigned int>(tribeAddress(aim.tribe) + 0x34) == aim.tribeUID
+        && targetHolds(castle, aim.target, aim.uid);
+}
 } // namespace
 
 void resetLordHuntCensus()
@@ -912,6 +947,7 @@ SiegeRetarget updateLordHunt(void* aic, int player)
         state.origin = target;
         state.originLordUID = static_cast<int>(lord.uid);
         breachNoted[player] = 0;
+        std::memset(breachAims[player], 0, sizeof(breachAims[player]));
     }
     // The attack ended, its opponent changed, or the lord is gone.
     if (!ch || phase < 1 || phase > 6 || (target != state.origin && target != state.host)
@@ -992,7 +1028,49 @@ int __cdecl lordHuntBreachOpen(int player)
         diagnostic("player %d: the lord of player %d is out of reach; the attack groups take the castle of player %d",
             player, state.origin, target);
     breachNoted[player] = open ? target : 0;
+    breachReach[player].player = player;
+    breachReach[player].count = 0;
     return open;
+}
+
+int __cdecl lordHuntBreachTarget(int player, int tribe, int role)
+{
+    if (player < 1 || player > 8 || tribe <= 0 || tribe >= TribeCapacity || role == BreachRaidRole) return 0;
+    const LordHuntState& state = lordHunts[player];
+    Lord lord;
+    if (!state.origin || !liveLord(state.origin, lord)) return 0;
+    const int castle = field(player, 0x2BD8);
+    const unsigned int tribeUID = at<unsigned int>(tribeAddress(tribe) + 0x34);
+    BreachAim* aims = breachAims[player];
+    Claims claims = {castle, 0}, none = {castle, 0};
+    int self = -1, spare = -1;
+    for (int index = 0; index < BreachGroups; ++index) {
+        const BreachAim& aim = aims[index];
+        if (aim.tribe == tribe && aim.tribeUID == tribeUID) self = index;
+        else if (aimHolds(aim, castle)) claim(claims, aim.target, aim.uid, aim.x, aim.y);
+        else if (spare < 0) spare = index;
+    }
+    if (self >= 0 && aimHolds(aims[self], castle)) return 1;
+    if (self >= 0) aims[self].tribe = 0;
+    const int leader = at<short>(tribeAddress(tribe) + 0x5A);
+    if (!liveMember(player, leader, tribe)) return 0;
+    Reach& memo = breachReach[player];
+    if (reachesLord(memo, leader, lord) == Reached) return 0;
+    // The building the lord stands on, else the nearest defence to him that no
+    // other group attacks, else the nearest one.
+    const int from = unitArea(leader);
+    int target = 0, x = 0, y = 0;
+    unsigned int uid = 0;
+    if (!(lord.height > 0 && nearestDefence(memo, none, from, lord.x, lord.y, structureOf(lord.tile), target, uid, x, y))
+        && !nearestDefence(memo, claims, from, lord.x, lord.y, 0, target, uid, x, y)
+        && !nearestDefence(memo, none, from, lord.x, lord.y, 0, target, uid, x, y)) return 0;
+    order(tribe, uid ? OrderAttackBuilding : OrderAttackWall, target, uid);
+    const int slot = self >= 0 ? self : spare;
+    if (slot >= 0) {
+        const BreachAim aim = {tribe, tribeUID, target, uid, x, y};
+        aims[slot] = aim;
+    }
+    return 1;
 }
 
 int __cdecl lordHuntKeepsPlace(int player)
