@@ -39,7 +39,7 @@ const unsigned int DistanceLayerPlayerStride = 0x177BC;
 const unsigned int UnitClosestEnemy = 0x2A6;
 const int FightRange = 0x60;
 // Smarter Patrols' tested route timing and tolerances.
-const unsigned int PatrolStepTicks = 1600;
+const unsigned int PatrolStepTicks = 800;
 const int PatrolArrived = 5;
 const int PatrolRingSlack = 6;
 // Logic flags the native distance fill does not walk on from: sea, border,
