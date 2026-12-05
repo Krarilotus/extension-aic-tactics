@@ -212,7 +212,8 @@ function M.resolve(game)
   -- game's flag of unit types that climb onto towers and walls, as decoded from
   -- both editions: 0 for exactly the knight (28), the horse archer (74) and
   -- the siege engines and their crews (29, 39 to 41, 58, 59, 77), 1 for every
-  -- other type.
+  -- other type. Balance modules such as Rebalancer may change up to eight of
+  -- these flags; the hunt reads the live table.
   local climb = context.find('unit tower climbing', climbSignature)
   local climbing = read(climb + 10)
   local image = 0x400000
@@ -226,9 +227,13 @@ function M.resolve(game)
   end
   flags = flags and read(climb + 3) == game.unitRecords - game.units + 0x8E
   local grounded = {[28] = 0, [29] = 0, [39] = 0, [40] = 0, [41] = 0, [58] = 0, [59] = 0, [74] = 0, [77] = 0}
+  local changed = 0
   for unitType = 0, 79 do
-    flags = flags and read(climbing + unitType * 4) == (grounded[unitType] or 1)
+    local flag = read(climbing + unitType * 4)
+    flags = flags and (flag == 0 or flag == 1)
+    if flag ~= (grounded[unitType] or 1) then changed = changed + 1 end
   end
+  flags = flags and changed <= 8
   assert(flags, 'AIC Tactics: inconsistent native unit climbing check')
 
   local rally = context.find('attack rally', rallySignature)
