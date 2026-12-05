@@ -9,9 +9,10 @@ local tribePathSignature = '8B 44 24 04 69 C0 ? ? ? ? 8B 88 ? ? ? ? 0F BF 80 ? ?
   'F7 D8 1B C0 F7 D8 C2 08 00'
 -- GameStateStructures::canUnitsNavigateFromKeepToKeep, the climbing-link half
 -- of the AI's breach test: keep fields, area map, then the same area routine
--- with mode 2. Its mode-0 twin differs only in the pushed mode.
+-- with mode 2. Its mode-0 twin differs only in the pushed mode. A module may
+-- replace the target's no-keep check (+45, 9 bytes).
 local keepSignature = '56 8B 74 24 08 8B C6 69 C0 F4 39 00 00 03 C1 83 B8 ? ? ? ? 00 75 09 B8 01 00 00 00 5E C2 08 00 '..
-  '8B 54 24 0C 69 D2 F4 39 00 00 03 CA 83 B9 ? ? ? ? 00 74 E2 8B 89 ? ? ? ? 8B 90 ? ? ? ? '..
+  '8B 54 24 0C 69 D2 F4 39 00 00 03 CA ? ? ? ? ? ? ? ? ? 8B 89 ? ? ? ? 8B 90 ? ? ? ? '..
   '0F B7 04 4D ? ? ? ? 66 85 C0 75 06 33 C0 5E C2 08 00 0F B7 0C 55 ? ? ? ? 66 85 C9 74 ED '..
   '66 3B C8 74 B1 0F BF C9 6A 02 51 0F BF D0 52 56 B9 ? ? ? ? E8'
 -- A native wall-owner check: logic flags of the tile, then the wall owner
@@ -100,7 +101,7 @@ function M.resolve(game)
 
   local keep = context.find('keep breach test', keepSignature)
   local hasKeep, keepTile = read(keep + 17), read(keep + 56)
-  assert(read(keep + 47) == hasKeep and read(keep + 62) == keepTile
+  assert(read(keep + 62) == keepTile
       and keepTile - hasKeep == 0x1E0 - 0x94 and game.gameState + hasKeep == game.players + 0x94
       and read(keep + 70) == area and read(keep + 89) == area and read(keep + 115) == finder
       and context.call(keep + 119, 'keep area routine') == route,
