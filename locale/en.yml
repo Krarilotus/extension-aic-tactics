@@ -1,26 +1,26 @@
-patrolMode: "Patrol groups"
-patrolMode_descr: "How the AI's patrol groups move round the castle it attacks."
-patrolMode_spread: "All groups, evenly spread"
-patrolMode_routes: "All groups, circle and sweep"
-patrolMode_vanilla: "Game default"
-lordHuntRetarget: "Attack the castle sheltering the human lord"
-lordHuntRetarget_descr: "Redirect the attack when the lord shelters behind an ally's walls the AI cannot enter."
-siegeScreen: "Post AI troops beside siege engines"
-siegeScreen_descr: "Assign siege-defence groups to guard engines while they work."
-siegeScreen_engineApproach: "Escort the engines"
-siegeScreen_native: "Game default"
-siegeTowerCrew: "Board AI troops onto siege towers"
-siegeTowerCrew_descr: "Assign siege-defence troops to wall-bound towers when climbable towers are enabled in Improved Siegeengines."
-allyRelief: "Send troops to allies under attack"
-allyRelief_descr: "Ask for troops on the ally screen, or receive help automatically when your castle is under attack."
-allyGoods: "Let AI allies share supplies and gold"
-allyGoods_descr: "Request gold on the ally screen while AI allies share supplies and gold as needed."
+patrolMode: Patrol mode
+patrolMode_descr: How attack patrol groups move around the target castle before the breach.
+patrolMode_spread: Spread (circle one way)
+patrolMode_routes: Smart routes (circle and sweep)
+patrolMode_vanilla: One group (game behaviour)
+lordHuntRetarget: Follow hiding human lord
+lordHuntRetarget_descr: Moves the siege to an ally's castle if a human lord hides there out of reach, and keeps assaulting walls until a troop can reach him.
+siegeScreen: Siege defence escort
+siegeScreen_descr: Spreads siege defence groups across siege engines while they work, melee ahead and ranged beside them.
+siegeScreen_engineApproach: Ahead of siege engines
+siegeScreen_native: Game behaviour
+siegeTowerCrew: Siege tower crew
+siegeTowerCrew_descr: Boards siege defence troops onto wall-bound siege towers. Needs climbable towers in Improved Siegeengines.
+allyRelief: Ally troop relief
+allyRelief_descr: AI allies send idle attack troops to threatened allies, and when a human ally asks.
+allyGoods: Ally goods and gold
+allyGoods_descr: Poorer AIs ask stronger allies for goods and recruit gold; humans get gold when they ask.
 ai: AI
 improvements: Improvements
-attack_patrols: "Attack patrols"
-siege_tactics: "Siege escort and crews"
-ally_help: "Ally help"
-tactics_defaults: "These choices set defaults that individual AI personalities can override."
+attack_patrols: Attack patrols
+siege_tactics: Siege defence and crews
+ally_help: Ally help
+tactics_defaults: Defaults that individual AI personalities can override.
 cat_allies_outposts: Allies and outposts
 cat_attacks_raids: Attacks and raids
 cat_siege_crews: Siege crews and equipment

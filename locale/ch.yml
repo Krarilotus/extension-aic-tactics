@@ -1,26 +1,26 @@
-patrolMode: "巡逻编组"
-patrolMode_descr: "AI 的巡逻队在其进攻的城堡周围如何行动。"
-patrolMode_spread: "全部队伍，均匀分布"
-patrolMode_routes: "全部队伍，绕行包抄"
-patrolMode_vanilla: "游戏默认"
-lordHuntRetarget: 进攻庇护玩家领主的城堡
-lordHuntRetarget_descr: 当领主躲进 AI 无法进入的盟友城墙后方时，改攻该盟友城堡。
-siegeScreen: 在攻城器械旁部署 AI 部队
-siegeScreen_descr: 指派攻城护卫队在攻城器械作业时进行掩护。
-siegeScreen_engineApproach: 护卫攻城器械
-siegeScreen_native: 游戏默认
-siegeTowerCrew: 让 AI 部队登上攻城塔
-siegeTowerCrew_descr: 在 Improved Siegeengines 中启用登塔功能后，让负责掩护攻城器械的部队登上正驶向城墙的攻城塔。
-allyRelief: "派兵支援遇袭盟友"
-allyRelief_descr: "可在盟友界面请求援军，或在城堡遇袭时自动获得支援。"
-allyGoods: "允许 AI 盟友共享物资与金币"
-allyGoods_descr: "可在盟友界面请求金币，同时 AI 盟友也会按需共享物资与金币。"
+patrolMode: 巡逻模式
+patrolMode_descr: 突破城墙前，进攻巡逻队如何围绕目标城堡移动。
+patrolMode_spread: 均匀分布（单向绕行）
+patrolMode_routes: 智能路线（双向绕行并清扫正面）
+patrolMode_vanilla: 仅一组（游戏行为）
+lordHuntRetarget: 追击躲藏的人类领主
+lordHuntRetarget_descr: 若人类领主躲进进攻部队无法抵达的盟友城堡，则将攻城转往该城堡，并在部队能抵达领主前持续猛攻城墙。
+siegeScreen: 攻城护卫阵位
+siegeScreen_descr: 攻城器械作业时，将攻城护卫队分配到各器械旁：近战居前，远程居旁。
+siegeScreen_engineApproach: 攻城器械前方
+siegeScreen_native: 游戏行为
+siegeTowerCrew: 攻城塔乘员
+siegeTowerCrew_descr: 让攻城护卫队登上驶向城墙的攻城塔。需在 Improved Siegeengines 中启用可登攻城塔。
+allyRelief: 盟友援军支援
+allyRelief_descr: AI 盟友向受威胁的盟友以及请求支援的人类盟友派出空闲进攻部队。
+allyGoods: 盟友物资与金币
+allyGoods_descr: 较弱的 AI 向较强盟友请求物资与招募金币；人类在请求时获得金币。
 ai: AI
 improvements: 改进
 attack_patrols: 进攻巡逻队
 siege_tactics: 攻城护卫与乘员
 ally_help: 盟友援助
-tactics_defaults: 这些选项为默认设置，各 AI 性格可单独覆盖。
+tactics_defaults: 各 AI 性格可单独覆盖的默认设置。
 cat_allies_outposts: 盟友与前哨站
 cat_attacks_raids: 进攻与突袭
 cat_siege_crews: 攻城人员与器械

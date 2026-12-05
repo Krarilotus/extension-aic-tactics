@@ -1,26 +1,26 @@
-patrolMode: "Devriye grupları"
-patrolMode_descr: "Yapay zekânın devriye gruplarının saldırdığı kalenin çevresinde nasıl hareket edeceği."
-patrolMode_spread: "Tüm gruplar, eşit aralıklarla"
-patrolMode_routes: "Tüm gruplar, çevrele ve süpür"
-patrolMode_vanilla: "Oyun varsayılanı"
-lordHuntRetarget: İnsan lordu barındıran kaleye saldır
-lordHuntRetarget_descr: Lord, yapay zekânın giremediği bir müttefik surunun arkasına sığındığında saldırıyı o kaleye yönlendirir.
-siegeScreen: Yapay zekâ birliklerini kuşatma araçlarının yanında tut
-siegeScreen_descr: Kuşatma araçlarını kullanıldıkları sırada korumak için refakat birlikleri görevlendirir.
-siegeScreen_engineApproach: Kuşatma araçlarına eşlik et
-siegeScreen_native: Oyun varsayılanı
-siegeTowerCrew: Yapay zekâ birliklerini kuşatma kulelerine bindir
-siegeTowerCrew_descr: Improved Siegeengines’te kuleye binme açıksa refakat birliklerini sura ilerleyen kuşatma kulelerine bindirir.
-allyRelief: "Saldırı altındaki müttefiklere asker gönder"
-allyRelief_descr: "Müttefik ekranından asker isteyin veya kaleniz saldırı altındayken otomatik yardım alın."
-allyGoods: "Yapay zekâ müttefikleri erzak ve altın paylaşsın"
-allyGoods_descr: "Yapay zekâ müttefikleri gerektiğinde erzak ve altın paylaşırken müttefik ekranından altın isteyin."
+patrolMode: Devriye modu
+patrolMode_descr: Saldırı devriye gruplarının gedik açılmadan önce hedef kale çevresinde nasıl hareket edeceği.
+patrolMode_spread: Yayıl (tek yönde dön)
+patrolMode_routes: Akıllı rotalar (çevrele ve tara)
+patrolMode_vanilla: Tek grup (oyun davranışı)
+lordHuntRetarget: Saklanan insan lordu izle
+lordHuntRetarget_descr: İnsan lord ulaşılamayan bir müttefik kalesine saklanırsa kuşatmayı oraya taşır ve bir asker ona ulaşana dek surlara saldırmayı sürdürür.
+siegeScreen: Kuşatma savunması eşliği
+siegeScreen_descr: Çalışan kuşatma araçlarına kuşatma savunması gruplarını dağıtır; yakın dövüş önde, menzilli yanda durur.
+siegeScreen_engineApproach: Kuşatma araçlarının önü
+siegeScreen_native: Oyun davranışı
+siegeTowerCrew: Kuşatma kulesi ekibi
+siegeTowerCrew_descr: Kuşatma savunması askerlerini sura giden kuşatma kulelerine bindirir. Improved Siegeengines içinde tırmanılabilir kule gerekir.
+allyRelief: Müttefik asker desteği
+allyRelief_descr: Yapay zekâ müttefikleri tehdit altındaki müttefiklere ve insan müttefik istediğinde boşta saldırı birlikleri gönderir.
+allyGoods: Müttefik malı ve altını
+allyGoods_descr: Daha yoksul yapay zekâlar güçlü müttefiklerden mal ve asker alma altını ister; insanlar istediklerinde altın alır.
 ai: Yapay zekâ
 improvements: İyileştirmeler
 attack_patrols: Saldırı devriyeleri
-siege_tactics: Kuşatma koruması ve mürettebatı
+siege_tactics: Kuşatma savunması ve mürettebat
 ally_help: Müttefik yardımı
-tactics_defaults: Bu seçimler varsayılanları belirler; tekil yapay zekâ kişilikleri bunları geçersiz kılabilir.
+tactics_defaults: Tekil yapay zekâ kişiliklerinin geçersiz kılabileceği varsayılanlar.
 cat_allies_outposts: Müttefikler ve karakollar
 cat_attacks_raids: Saldırılar ve akınlar
 cat_siege_crews: Kuşatma ekipleri ve donanımı
