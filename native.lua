@@ -464,20 +464,15 @@ coordinated:
     require('native-patrol-bindings').installScreen(game, native.screenSiegeDefenceMove)
     siegeScreenInstalled = true
   end
-  function native.configureAttackPatrols(orders, formation, spacing, extra, minimum, radius, screen, forward,
-      screenExtra)
-    if not native.enableOptional('AttackPatrols', orders == 1) then orders = 0 end
-    -- Without route bindings the groups search as the game does.
-    if orders == 1 and formation == require('config.attacks').formations.Routes
-        and not native.enableOptional('PatrolRoutes', true) then
-      formation = 0
-    end
+  function native.configureAttackPatrols(mode, extra, minimum, radius, screen, forward, screenExtra)
+    if not native.enableOptional('AttackPatrols', mode ~= 0) then mode = 0 end
+    -- Spread and Routes walk the ring round the target castle; without its
+    -- bindings the game's own patrol order stays.
+    if mode ~= 0 and not native.enableOptional('PatrolRoutes', true) then mode = 0 end
     if not native.enableOptional('SiegeScreen', screen == 1) then screen = 0 end
     -- Extra siege-defence groups are handed back from the per-AI attack update.
     if not native.enableOptional('Combat', screenExtra > 0) then screenExtra = 0 end
-    core.writeInteger(native.patrolOrdersFallback, orders)
-    core.writeInteger(native.patrolFormationFallback, formation)
-    core.writeInteger(native.patrolSpacingFallback, spacing)
+    core.writeInteger(native.patrolModeFallback, mode)
     core.writeInteger(native.patrolExtraGroupsFallback, extra)
     core.writeInteger(native.patrolMinSizeFallback, minimum)
     core.writeInteger(native.patrolRadiusFallback, radius)
@@ -499,19 +494,27 @@ coordinated:
     native.preflightLordHunt()
     native.activateCombat()
     local bindings = require('native-lord-hunt-bindings')
-    -- UCP2-Legacy, a dependency, has patched the wall search by now.
-    local found, counter, length = pcall(bindings.attackCycle, game)
-    if not found then
-      log(ERROR, tostring(counter) .. '; after a breach no troops split off to buildings')
-      counter = nil
-    end
     core.writeInteger(native.lordHuntCycle, game.assignTargets)
-    core.writeInteger(native.lordHuntCycle + 4, counter or 0)
-    core.writeInteger(native.lordHuntCycle + 8, counter and length or 0)
-    core.writeInteger(native.lordHuntCycle + 12, game.listsPrepare)
-    core.writeInteger(native.lordHuntCycle + 16, game.listsBuild)
+    core.writeInteger(native.lordHuntCycle + 4, game.listsPrepare)
+    core.writeInteger(native.lordHuntCycle + 8, game.listsBuild)
     huntHooks = bindings.install(game, native.lordHuntBreachOpen, native.lordHuntKeepShut,
       native.lordHuntKeepsPlace, native.lordHuntSkipsWait)
+  end
+  -- UCP2-Legacy ai_attackwave's target cycle, while that change is on. Each
+  -- AI player gets its cycle length before every native attack update and
+  -- after a save is read.
+  local applyAttackCycles
+  function native.configureAttackCycle()
+    local legacy = modules['ucp2-legacy']
+    local cycle = legacy and legacy:attackWaveCycle()
+    if not cycle then return end
+    core.writeInteger(native.attackCycle, cycle.counters)
+    core.writeInteger(native.attackCycle + 4, cycle.lengths)
+    core.writeInteger(native.attackCycle + 8, cycle.slider)
+    applyAttackCycles = core.exposeCode(native.applyAttackCycles, 0, 0)
+  end
+  function native.refreshAttackCycles()
+    if applyAttackCycles then applyAttackCycles() end
   end
   function native.configureLordHunt(retarget, siege, share, split, buildings)
     if not native.enableOptional('LordHunt', retarget == 1 or share > 0) then retarget, share = 0, 0 end

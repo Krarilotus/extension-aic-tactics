@@ -63,12 +63,9 @@ template<class Sink> void visitIntegrity(Sink& digest, int legacyInterval,
     digest.word(0U);
     digest.block(largeSiegePolicy + 1, sizeof(int) * 16);
     digest.block(reserved, sizeof(reserved));
-    digest.block(patrolOrders + 1, sizeof(int) * 16);
-    digest.block(patrolFormation + 1, sizeof(int) * 16);
-    digest.block(patrolSpacing + 1, sizeof(int) * 16);
-    digest.word(static_cast<unsigned int>(patrolOrdersFallback));
-    digest.word(static_cast<unsigned int>(patrolFormationFallback));
-    digest.word(static_cast<unsigned int>(patrolSpacingFallback));
+    digest.block(patrolMode + 1, sizeof(int) * 16);
+    digest.word(static_cast<unsigned int>(patrolModeFallback));
+    digest.block(attackBuildingParts + 1, sizeof(int) * 16);
     digest.block(lordHuntRetarget + 1, sizeof(int) * 16);
     digest.block(lordHuntSiege + 1, sizeof(int) * 16);
     digest.block(lordHuntShare + 1, sizeof(int) * 16);
@@ -125,8 +122,8 @@ typedef char BoundaryCapacity[(sizeof(CharacterConfiguration) * 16 + 676 * 16
     + sizeof(raidStates) + sizeof(raidGroupCensus) + sizeof(raidUnitPower)
     + sizeof(raidStaticDefenses) + sizeof(siegeHarassPlans) + sizeof(detachedGroups)
     + sizeof(lordHunts) + sizeof(lordHuntCensus) + sizeof(lordHuntUnits)
-    + sizeof(int) * 98 + sizeof(patrolOrders) * 3 + sizeof(lordHuntRetarget) * 5 + 128
-    + sizeof(patrolOrders) * 6 + sizeof(int) * 12 + sizeof(patrolRoutes)
+    + sizeof(int) * 98 + sizeof(patrolMode) * 2 + sizeof(lordHuntRetarget) * 5 + 128
+    + sizeof(patrolMode) * 6 + sizeof(int) * 12 + sizeof(patrolRoutes)
     + sizeof(allySettings) + sizeof(allyFallback) + sizeof(allyStates) + 12
     <= sizeof(boundaryWords)) ? 1 : -1];
 }

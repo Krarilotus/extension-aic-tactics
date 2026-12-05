@@ -419,6 +419,7 @@ void __fastcall selectOpponent(void* aic, void*, int player)
 void __fastcall updateOffensiveArmy(void* aic, void*, int player)
 {
     AllyUpdate allies(aic, player);
+    applyAttackCycle(player);
     finishAttackPatrols(aic, player);
     organizeSiegeDefence(aic, player);
     // A returning reserve rejoins the native groups also while offensive

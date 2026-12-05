@@ -19,16 +19,24 @@ extern int lordHuntSiegeFallback;
 extern int lordHuntShareFallback;
 extern int lordHuntSplitFallback;
 extern int lordHuntBreachBuildingsFallback;
-// The native per-unit wall assault assignment (tribes, tribe, kind), the
-// address of UCP2-Legacy ai_attackwave's target cycle counter (0 without that
-// cycle), its slider value, and the two native steps that refresh the wall
-// assault's target lists (aic, player, 0) and (aic, player).
-extern unsigned int lordHuntCycle[5];
+// Building parts of the wall assault, indexed by installed AIC character
+// 1..16: 0 uses UCP2-Legacy ai_attackwave's slider, else the parts + 1. Of
+// every 6 + parts target picks, 4 attack walls, 2 towers or gatehouses and
+// the parts buildings.
+extern int attackBuildingParts[17];
+// UCP2-Legacy ai_attackwave's target cycle (attackWaveCycle): the addresses of
+// its per-player steps and lengths (int[9] each; 0 without that cycle) and its
+// slider value.
+extern unsigned int attackCycle[3];
+// The native per-unit wall assault assignment (tribes, tribe, kind), and the
+// two native steps that refresh the wall assault's target lists
+// (aic, player, 0) and (aic, player).
+extern unsigned int lordHuntCycle[3];
 
 enum LordHuntPhase {
     LordHuntHidingDecided = 1,  // the attack has followed the lord to a shelter
     LordHuntKeepsPlace = 2,     // the next attack state 1 leaves the army where it stands
-    LordHuntOver = 4,           // both hunt waves are spent
+    LordHuntOver = 4,           // both hunt waves are spent while the lord stayed off his keep
     LordHuntSkipsWait = 8,      // the next attack state 2 marches without waiting for the groups to stand
     LordHuntBreachSplit = 16    // this stay in attack state 6 has split its building share off
 };
@@ -89,6 +97,11 @@ void countLordHuntUnit(int unit, int player, int type);
 // Runs after the native attack state update of an AI player. Under an ally
 // order it ends a hunt and returns no change.
 SiegeRetarget updateLordHunt(void* aic, int player);
+// Gives ai_attackwave the player's cycle length: 6 + its AI's building parts,
+// or 0 for the slider. Called before each native attack update.
+void applyAttackCycle(int player);
+// The same for players 1..8, after a save is read.
+void __cdecl applyAttackCycles();
 // The castle an attack on `opponent` sieges: the hiding castle while a
 // redirect for that opponent is active, otherwise the opponent's own.
 int lordHuntSiegeCastle(int player, int opponent);

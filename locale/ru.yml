@@ -1,15 +1,10 @@
-patrolOrders: Группы атакующего патруля
-patrolOrders_descr: Отправляет в штурм обе группы, если у ИИ есть вторая патрульная группа.
-patrolOrders_all: Использовать обе группы атакующего патруля
-patrolOrders_native: По умолчанию
-patrolFormation: Маршрут патрулей
-patrolFormation_descr: Выберите, куда направляются патрульные группы во время атаки.
-patrolFormation_wing: "Рядом с первой группой"
-patrolFormation_mirror: Противоположная сторона замка
-patrolFormation_native: По умолчанию
+patrolMode: "Патрульные группы"
+patrolMode_descr: "Как патрульные группы ИИ движутся вокруг атакуемого замка."
+patrolMode_spread: "Все группы, равномерно по кругу"
+patrolMode_routes: "Все группы, обход и зачистка"
+patrolMode_vanilla: "По умолчанию"
 lordHuntRetarget: Атаковать замок, укрывающий лорда игрока
 lordHuntRetarget_descr: Перенаправляет атаку, когда лорд укрывается за стенами союзника, куда ИИ не может войти.
-patrolFormation_routes: Обход и зачистка
 siegeScreen: Выставлять войска ИИ рядом с осадными орудиями
 siegeScreen_descr: Отряды прикрытия охраняют осадные орудия, пока те используются.
 siegeScreen_engineApproach: Сопровождать осадные орудия

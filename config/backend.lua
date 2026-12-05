@@ -1,7 +1,6 @@
 local personality = require('config.personality')
 local lordHunt = require('config.lord-hunt')
 local patrolArrays = require('config.attacks').arrays
-local routesFormation = require('config.attacks').formations.Routes
 local M = {}
 local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntShare', 'lordHuntSplit', 'lordHuntBreachBuildings'}
 -- Per-AI ally settings: one word per setting and character (src/allies.cpp allySettings).
@@ -48,6 +47,7 @@ function M.new(native)
       for _, name in ipairs(patrolArrays) do
         if core.readInteger(native[name] + ai * 4) ~= 0 then return true end
       end
+      if core.readInteger(native.attackBuildingParts + ai * 4) ~= 0 then return true end
       for _, name in ipairs(huntArrays) do
         if core.readInteger(native[name] + ai * 4) ~= 0 then return true end
       end
@@ -76,6 +76,7 @@ function M.new(native)
     for index, name in ipairs(patrolArrays) do
       previousPatrol[index] = core.readInteger(native[name] + ai * 4)
     end
+    local previousParts = core.readInteger(native.attackBuildingParts + ai * 4)
     local previousAllies = {}
     for word = 1, allyWords do
       previousAllies[word] = core.readInteger(native.allySettings + (ai * allyWords + word - 1) * 4)
@@ -83,6 +84,8 @@ function M.new(native)
     local previousHunt = {}
     for index, name in ipairs(huntArrays) do previousHunt[index] = core.readInteger(native[name] + ai * 4) end
     local attacks, hunt, allies = envelope.attacks, envelope.lordHunt, envelope.allies
+    -- attacks: the values of patrolArrays, the tower crew, then the building parts.
+    local crew, parts = #patrolArrays + 1, #patrolArrays + 2
     local changesHunt = false
     for index = 1, #huntArrays do
       if hunt[index] ~= 0 or previousHunt[index] ~= 0 then changesHunt = true end
@@ -91,7 +94,8 @@ function M.new(native)
     for word = 1, allyWords do
       if allies[word] ~= 0 or previousAllies[word] ~= 0 then alliesChange = true end
     end
-    local changesPolicy = (attacks[10] or 0) ~= 0 or previous[88] ~= 0 or changesHunt or alliesChange or compiled.mode ~= 0 or previous[1] ~= 0
+    local changesPolicy = (attacks[crew] or 0) ~= 0 or previous[88] ~= 0
+      or attacks[parts] ~= 0 or previousParts ~= 0 or changesHunt or alliesChange or compiled.mode ~= 0 or previous[1] ~= 0
       or targeting.policy ~= 0 or targeting.commitment ~= 0 or targeting.activation ~= 0
       or previous[73] ~= 0 or previous[74] ~= 0 or previous[75] ~= 0
       or envelope.preparation ~= 0 or previous[80] ~= 0
@@ -119,7 +123,9 @@ function M.new(native)
       or envelope.preparation ~= 0 or envelope.raids[1] ~= 0
       or envelope.siege[3] == 1
       -- Extra siege-defence groups are handed back from the per-AI attack update.
-      or attacks[9] > 1
+      or attacks[7] > 1
+      -- The per-AI attack update gives ai_attackwave the AI's cycle length.
+      or attacks[parts] ~= 0
     if compiled.mode == 1 then
       for _, row in ipairs(compiled.conditions) do
         if row.requiredFacts % 2 == 1 or row.forbiddenFacts % 2 == 1 then needsCombat = true end
@@ -137,24 +143,22 @@ function M.new(native)
     if envelope.siege[1] == 1 then native.preflightSafePlacement() end
     if envelope.siege[2] == 1 then native.preflightSiegePayment() end
     if envelope.siege[3] == 1 then native.preflightSiegeHarassment() end
-    if attacks[1] == 2 then native.preflightAttackPatrols() end
-    -- A patrolling AI on Routes, its own or the module's formation.
-    local onRoutes = (attacks[1] == 2 or attacks[1] == 0 and core.readInteger(native.patrolOrdersFallback) == 1)
-      and (attacks[2] == routesFormation + 1
-        or attacks[2] == 0 and core.readInteger(native.patrolFormationFallback) == routesFormation)
-    if onRoutes then native.preflightPatrolRoutes() end
+    -- Spread and Routes, the AI's own mode or the module's, walk the ring.
+    local onRing = attacks[1] > 1 or attacks[1] == 0 and core.readInteger(native.patrolModeFallback) ~= 0
+    if attacks[1] > 1 then native.preflightAttackPatrols() end
+    if onRing then native.preflightPatrolRoutes() end
     if lordHunt.enables(hunt) then native.preflightLordHunt() end
-    if attacks[7] == 2 then native.preflightSiegeScreen() end
+    if attacks[5] == 2 then native.preflightSiegeScreen() end
     if allies[1] == 2 then native.preflightAllyRelief() end
     if allies[2] == 2 then native.preflightAllyGoods() end
     if allies[8] == 2 then native.preflightAllyGates() end
     if allies[9] == 2 then native.preflightAllyReliefKeep() end
-    if attacks[10] == 2 then native.preflightTowerCrew() end
+    if attacks[crew] == 2 then native.preflightTowerCrew() end
     -- Per-AI values of a feature that is off are stored as unset.
     local off = native.unavailableFeatures
     if off.Recruitment then compiled.mode = 0 end
     if off.Recruitment or off.Composition then compiled.defenseComposition = 0 end
-    if off.TowerCrew then attacks[10] = 0 end
+    if off.TowerCrew then attacks[crew] = 0 end
     if off.Combat then
       for _, row in ipairs(compiled.conditions) do
         -- A recruitment rule using threat observation requires the combat census.
@@ -167,10 +171,11 @@ function M.new(native)
       if off[key] then envelope.siege[index] = 0 end
     end
     if off.AttackPatrols then attacks[1] = 0 end
-    -- Without route bindings the groups search as the game does.
-    if onRoutes and off.PatrolRoutes then attacks[2] = 1 end
-    if off.SiegeScreen then attacks[7] = 0 end
-    if off.Combat or off.SiegeScreen then attacks[9] = 0 end
+    -- Without the ring bindings the game's own patrol order stays.
+    if onRing and off.PatrolRoutes then attacks[1] = 1 end
+    if off.SiegeScreen then attacks[5] = 0 end
+    if off.Combat or off.SiegeScreen then attacks[7] = 0 end
+    if off.Combat then attacks[parts] = 0 end
     if off.LordHunt then hunt[1], hunt[3] = 0, 0 end
     if off.AllyRelief then allies[1] = 0 end
     if off.AllyGoods then allies[2] = 0 end
@@ -205,7 +210,7 @@ function M.new(native)
     if not recordActive then
       for index = 1, #words do words[index] = 0 end
     end
-    words[88] = attacks[10] or 0
+    words[88] = attacks[crew] or 0
     return {commit = function()
       if multiplayerLocked or changesPolicy or anyPolicyActive() then admission() end
       if compiled.mode == 1 then native.activate() end
@@ -216,21 +221,22 @@ function M.new(native)
       if envelope.siege[2] == 1 then native.activateSiegePayment() end
       if envelope.siege[3] == 1 then native.activateSiegeHarassment() end
       if envelope.siege[5] == 1 then native.activateLargerSiegeForce() end
-      if attacks[1] == 2 then native.activateAttackPatrols() end
-      if onRoutes and not off.PatrolRoutes then native.activatePatrolRoutes() end
+      if attacks[1] > 1 then native.activateAttackPatrols() end
+      if onRing and not off.PatrolRoutes then native.activatePatrolRoutes() end
       if lordHunt.enables(hunt) then native.activateLordHunt() end
-      if attacks[7] == 2 then native.activateSiegeScreen() end
+      if attacks[5] == 2 then native.activateSiegeScreen() end
       if allies[1] == 2 then native.activateAllyRelief() end
       if allies[2] == 2 then native.activateAllyGoods() end
       if allies[8] == 2 then native.activateAllyGates() end
       if allies[9] == 2 then native.activateAllyReliefKeep() end
-      if attacks[10] == 2 then native.activateTowerCrew() end
+      if attacks[crew] == 2 then native.activateTowerCrew() end
       writeRecord(ai, words)
       core.writeInteger(native.siegePaymentPolicy + ai * 4, envelope.siege[2])
       core.writeInteger(native.siegeHarassPolicy + ai * 4, envelope.siege[3])
       core.writeInteger(native.siegeHarassMinimum + ai * 4, envelope.siege[4])
       core.writeInteger(native.largeSiegePolicy + ai * 4, envelope.siege[5])
       for index, name in ipairs(patrolArrays) do core.writeInteger(native[name] + ai * 4, attacks[index]) end
+      core.writeInteger(native.attackBuildingParts + ai * 4, attacks[parts])
       for index, name in ipairs(huntArrays) do core.writeInteger(native[name] + ai * 4, hunt[index]) end
       for word = 1, allyWords do
         core.writeInteger(native.allySettings + (ai * allyWords + word - 1) * 4, allies[word])
@@ -245,6 +251,7 @@ function M.new(native)
         for index, name in ipairs(patrolArrays) do
           core.writeInteger(native[name] + ai * 4, previousPatrol[index])
         end
+        core.writeInteger(native.attackBuildingParts + ai * 4, previousParts)
         for index, name in ipairs(huntArrays) do core.writeInteger(native[name] + ai * 4, previousHunt[index]) end
         for word = 1, allyWords do
           core.writeInteger(native.allySettings + (ai * allyWords + word - 1) * 4, previousAllies[word])

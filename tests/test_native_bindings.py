@@ -38,10 +38,10 @@ def test_entry_point_resolves_only_during_enable():
       module:enable({})
       assert(resolves==0 and #messages==1 and messages[1][2]:find('save admission is unavailable',1,true))
       available=true
-      module:enable({patrolSpacing=3, diagnostics='yes'})
+      module:enable({patrolRadius=3, diagnostics='yes'})
       assert(resolves==1 and #messages==4)
       assert(messages[2][1]==ERROR and messages[2][2]:find('diagnostics',1,true))
-      assert(messages[3][1]==WARNING and messages[3][2]:find('patrolSpacing',1,true))
+      assert(messages[3][1]==WARNING and messages[3][2]:find('patrolRadius',1,true))
       assert(messages[4][2]:find('native enable reached',1,true))
     ''')
 

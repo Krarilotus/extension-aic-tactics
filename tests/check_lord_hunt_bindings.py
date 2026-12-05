@@ -4,9 +4,7 @@ Resolves the real layout, group-action and siege owners against every local
 reference executable, then runs the production lord hunt resolver on that
 image. It also checks the mode-0 twin of the keep breach test, and that a
 changed mode byte, area operand, wall layer operand, end of the breached
-castle orders, shifted climbing table or second climbing site is refused,
-and that UCP2-Legacy ai_attackwave's target cycle is read from the jump it
-writes over the wall assault's wall search.
+castle orders, shifted climbing table or second climbing site is refused.
 Usage: check_lord_hunt_bindings.py [projects-root]
 """
 import hashlib
@@ -67,32 +65,6 @@ def refused(lua, image, offset, value):
     return result is False
 
 
-def attack_cycle(lua, image, base, game):
-    """The cycle as port/ai_attackwave.lua writes it, with slider value 7."""
-    native = lua.execute('return hunt.attackCycle(game)')
-    site, assign = game['wallSearchCall'], game['assignTargets']
-
-    def target(call):
-        return call + 5 + struct.unpack_from('<i', image, call - base + 1)[0]
-
-    def rel(at, to):
-        return struct.pack('<i', to - at - 5)
-
-    hook = base + len(image)
-    counter = hook + 64
-    code = (b'\x8B\x1D' + struct.pack('<I', counter) + b'\x83\xFB\x04\x7D\x07\xE8' + rel(hook + 11, target(site))
-            + b'\xEB\x11\x83\xFB\x06\x7D\x07\xE8' + rel(hook + 23, target(assign + 0x371))
-            + b'\xEB\x05\xE8' + rel(hook + 30, target(assign + 0x329))
-            + b'\x43\x83\xFB\x07\x7C\x02\x31\xDB\x89\x1D' + struct.pack('<I', counter)
-            + b'\xE9' + rel(hook + 49, site + 5))
-    saved = bytes(image)
-    image.extend(code.ljust(68, b'\0'))
-    image[site - base:site - base + 5] = b'\xE9' + rel(site, hook)
-    cycle = lua.execute('return hunt.attackCycle(game)')
-    image[:] = saved
-    return native is None and tuple(cycle) == (counter, 7)
-
-
 def check(identity):
     path = Path(identity['path']) if 'path' in identity else PROJECTS / identity['file']
     raw = path.read_bytes()
@@ -126,7 +98,6 @@ def check(identity):
         'areaOperandChanged': refused(lua, image, path_site + 51 - base, struct.pack('<i', game['areaMap'] + 2)),
         'wallLayerChanged': refused(lua, image, wall_owner + 21 - base, struct.pack('<i', game['tileWallOwner'] + 1)),
         'breachEndChanged': refused(lua, image, game['breachEnd'] - base, b'\x90'),
-        'attackCycleRead': attack_cycle(lua, image, base, game),
     }
     assert all(checks.values()), checks
     return {'variant': path.parent.parent.name + '/' + path.name if 'file' in identity else path.name,

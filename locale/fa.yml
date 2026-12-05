@@ -1,15 +1,10 @@
-patrolOrders: گروه‌های گشت حمله
-patrolOrders_descr: هنگامی که هوش مصنوعی گروه گشت دومی دارد، به هر دو گروه فرمان یورش می‌دهد.
-patrolOrders_all: استفاده از هر دو گروه گشت حمله
-patrolOrders_native: پیش‌فرض بازی
-patrolFormation: مسیر گروه‌های گشت
-patrolFormation_descr: انتخاب کنید گروه‌های گشت هنگام حمله به کدام سو بروند.
-patrolFormation_wing: "کنار گروه نخست"
-patrolFormation_mirror: سمت مقابل قلعه
-patrolFormation_native: پیش‌فرض بازی
+patrolMode: "گروه‌های گشت"
+patrolMode_descr: "گروه‌های گشت هوش مصنوعی پیرامون قلعه‌ای که به آن حمله می‌کند چگونه حرکت کنند."
+patrolMode_spread: "همهٔ گروه‌ها، با فاصلهٔ برابر"
+patrolMode_routes: "همهٔ گروه‌ها، دور زدن و پاک‌سازی"
+patrolMode_vanilla: "پیش‌فرض بازی"
 lordHuntRetarget: حمله به قلعه‌ای که لرد بازیکن را پناه داده است
 lordHuntRetarget_descr: وقتی لرد پشت دیوارهای متحدی پناه می‌گیرد که هوش مصنوعی نمی‌تواند واردش شود، حمله را به آن سو برمی‌گرداند.
-patrolFormation_routes: دور زدن و پاک‌سازی
 siegeScreen: استقرار نیروهای هوش مصنوعی کنار ادوات محاصره
 siegeScreen_descr: گروه‌های پشتیبان را مأمور حفاظت از ادوات محاصره در حین کار می‌کند.
 siegeScreen_engineApproach: همراهی ادوات محاصره

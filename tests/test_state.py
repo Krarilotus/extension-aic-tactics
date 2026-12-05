@@ -17,8 +17,7 @@ def state():
         siegeHarassPlans=190700,siegeHarassPlanSize=36,
         largeSiegeFallback=191100,
         largeSiegePolicy=191200,
-        patrolOrders=191400,patrolFormation=191500,patrolSpacing=191600,
-        patrolOrdersFallback=191700,patrolFormationFallback=191704,patrolSpacingFallback=191708,
+        patrolMode=191400,attackBuildingParts=191500,patrolModeFallback=191700,
         detachedGroups=200000,detachedGroupSize=48,
         lordHuntRetarget=4000000,lordHuntSiege=4000100,
         lordHuntShare=4000300,lordHuntSplit=4000400,lordHuntBreachBuildings=4000600,
@@ -337,10 +336,9 @@ def test_patrol_settings_enter_match_identity_but_not_save_admission():
       local saveIdentity,matchIdentity=state.identity(),state.matchIdentity()
       assert(matchIdentity:sub(1,#saveIdentity)==saveIdentity)
       local bytes=state.capture()
-      memory[native.patrolOrders+4*4]=1
-      memory[native.patrolFormation+4*4]=1
-      memory[native.patrolSpacing+4*4]=14
-      memory[native.patrolOrdersFallback]=1
+      memory[native.patrolMode+4*4]=2
+      memory[native.attackBuildingParts+4*4]=3
+      memory[native.patrolModeFallback]=1
       assert(state.identity()==saveIdentity)
       assert(state.matchIdentity()~=matchIdentity)
       -- A save made before the change still validates and restores.
@@ -522,9 +520,9 @@ def test_patrol_records_require_state_and_restore_with_the_feature_off():
     state().execute('''
       memory[native.configuration+4*352]=0
       assert(not state.callbacks.isRequired())
-      memory[native.patrolFormationFallback]=3
+      memory[native.patrolModeFallback]=2
       assert(state.callbacks.isRequired())
-      memory[native.patrolFormationFallback]=0
+      memory[native.patrolModeFallback]=0
       memory[native.patrolExtraGroups+4*4]=2
       assert(state.callbacks.isRequired())
       local record=native.detachedGroups+(3*8+1)*48

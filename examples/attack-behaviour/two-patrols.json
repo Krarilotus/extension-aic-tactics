@@ -1,5 +1,4 @@
 {
   "AttUnitPatrolGroupsCount": 2,
-  "AICTactics_PatrolOrders": "AllGroups",
-  "AICTactics_PatrolFormation": "Native"
+  "AICTactics_PatrolMode": "Spread"
 }

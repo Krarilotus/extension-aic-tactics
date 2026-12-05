@@ -1,15 +1,10 @@
-patrolOrders: Saldırı devriye grupları
-patrolOrders_descr: Yapay zekânın ikinci bir devriye grubu varsa her iki grubu da saldırıya gönderir.
-patrolOrders_all: Her iki saldırı devriye grubunu kullan
-patrolOrders_native: Oyun varsayılanı
-patrolFormation: Devriye rotası
-patrolFormation_descr: Saldırı sırasında devriye gruplarının nereye gideceğini seçin.
-patrolFormation_wing: "İlk grubun yanında"
-patrolFormation_mirror: Kalenin karşı tarafı
-patrolFormation_native: Oyun varsayılanı
+patrolMode: "Devriye grupları"
+patrolMode_descr: "Yapay zekânın devriye gruplarının saldırdığı kalenin çevresinde nasıl hareket edeceği."
+patrolMode_spread: "Tüm gruplar, eşit aralıklarla"
+patrolMode_routes: "Tüm gruplar, çevrele ve süpür"
+patrolMode_vanilla: "Oyun varsayılanı"
 lordHuntRetarget: İnsan lordu barındıran kaleye saldır
 lordHuntRetarget_descr: Lord, yapay zekânın giremediği bir müttefik surunun arkasına sığındığında saldırıyı o kaleye yönlendirir.
-patrolFormation_routes: Çevrele ve süpür
 siegeScreen: Yapay zekâ birliklerini kuşatma araçlarının yanında tut
 siegeScreen_descr: Kuşatma araçlarını kullanıldıkları sırada korumak için refakat birlikleri görevlendirir.
 siegeScreen_engineApproach: Kuşatma araçlarına eşlik et

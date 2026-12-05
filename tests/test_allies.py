@@ -63,7 +63,7 @@ def test_fields_store_inherit_or_explicit_values_per_ai():
 
 def test_field_values_are_validated():
     backend().execute('''
-      local bounds={AICTactics_AllyGoldKeep={0,100000},AICTactics_AllyRecruitGoldBuffer={0,5000},
+      local bounds={AICTactics_AllyGoldKeep={0,100000},AICTactics_AllyRecruitGoldBuffer={0,100000},
         AICTactics_AllyGoldSharePercent={0,100},AICTactics_AllyMonthlyGivePercent={0,100},
         AICTactics_AllyArmySharePercent={0,100}}
       for field,range in pairs(bounds) do
@@ -88,7 +88,7 @@ def test_module_settings_default_off_and_validate():
       words=fallbacks({allyRelief=false,allyGoods=false,allyGoldKeep=0,allyArmySharePercent=100})
       assert(words[1]==0 and words[2]==0 and words[3]==0 and words[7]==100)
       assert(not pcall(fallbacks,{allyGoldKeep=-1}) and not pcall(fallbacks,{allyArmySharePercent=101}))
-      assert(not pcall(fallbacks,{allyRelief='yes'}) and not pcall(fallbacks,{allyReliefMinMonths=13}))
+      assert(not pcall(fallbacks,{allyRelief='yes'}) and not pcall(fallbacks,{allyReliefMinMonths=121}))
     ''')
 
 
@@ -192,11 +192,11 @@ def test_schema_options_and_locales_match_the_lua_bounds():
         block = re.split(r'^ +(?:- )?name: ', block, maxsplit=1, flags=re.M)[0]
         return re.search(r'^\s+%s: (.+)$' % key, block, re.M).group(1).strip()
     bounds = {'AICTactics_AllyGoldKeep': (0, 100000, 'allyGoldKeep', 1000),
-              'AICTactics_AllyRecruitGoldBuffer': (0, 5000, 'allyRecruitGoldBuffer', 300),
+              'AICTactics_AllyRecruitGoldBuffer': (0, 100000, 'allyRecruitGoldBuffer', 300),
               'AICTactics_AllyGoldSharePercent': (0, 100, 'allyGoldSharePercent', 25),
               'AICTactics_AllyMonthlyGivePercent': (0, 100, 'allyMonthlyGivePercent', 30),
               'AICTactics_AllyArmySharePercent': (0, 100, 'allyArmySharePercent', 75),
-              'AICTactics_AllyReliefMinMonths': (0, 12, 'allyReliefMinMonths', 0)}
+              'AICTactics_AllyReliefMinMonths': (0, 120, 'allyReliefMinMonths', 0)}
     for field in FIELDS:
         assert field in schema['properties']
     for field, (low, high, name, default) in bounds.items():

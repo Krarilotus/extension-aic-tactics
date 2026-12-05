@@ -305,33 +305,19 @@
       "type": "boolean",
       "description": "Repeat the existing assault equipment mix while unassigned attack engineers and native capacity remain; module default OFF."
     },
-    "AICTactics_PatrolOrders": {
+    "AICTactics_PatrolMode": {
       "enum": [
-        "Native",
-        "AllGroups"
-      ],
-      "description": "AllGroups orders the patrol groups at the native patrol order during assaults: every group with PatrolFormation Routes, also a single one (AttUnitPatrolGroupsCount 1), else every group after the first. Native keeps the game's single-group order. Absent uses the module setting (default Native)."
-    },
-    "AICTactics_PatrolFormation": {
-      "enum": [
-        "Native",
-        "Wing",
-        "Mirror",
+        "Vanilla",
+        "Spread",
         "Routes"
       ],
-      "description": "Where the patrol groups go: Wing beside the first group in a line, Mirror the other side of the target keep, Routes every group including the first on Smarter Patrols' routes (group 1 circles the target castle one way, group 2 the other way, group 3 sweeps along its front, later groups a quarter circle behind), Native their own route. Wing, Mirror and Native leave the first group to the game. Absent uses the module setting (default Native)."
-    },
-    "AICTactics_PatrolSpacing": {
-      "type": "integer",
-      "minimum": 4,
-      "maximum": 40,
-      "description": "Tiles between neighbouring patrol groups in Wing and Mirror. Absent uses the module setting (default 12)."
+      "description": "How the patrol groups (AttUnitPatrol) move during assaults. Vanilla: only the first group patrols, as in the game. Spread: every group circles the target castle the same way at AICTactics_PatrolRadius, evenly spaced. Routes: every group on Smarter Patrols' routes (group 1 circles the target castle one way, group 2 the other way, group 3 sweeps along its front, later groups a quarter circle behind). Absent uses the module setting (default Vanilla)."
     },
     "AICTactics_PatrolExtraGroups": {
       "type": "integer",
       "minimum": 0,
       "maximum": 6,
-      "description": "Extra patrol groups split off the native patrol groups while the army attacks, as long as each group keeps AICTactics_PatrolMinSize units; they rejoin when the attack ends. Absent uses the module setting (default 0)."
+      "description": "Extra patrol groups split off the native patrol groups in Spread and Routes while the army attacks, as long as each group keeps AICTactics_PatrolMinSize units; no troops are added, and the first group always patrols. They rejoin when the attack ends. Absent uses the module setting (default 0)."
     },
     "AICTactics_PatrolMinSize": {
       "type": "integer",
@@ -343,7 +329,7 @@
       "type": "integer",
       "minimum": 4,
       "maximum": 100,
-      "description": "Walking distance in tiles of the ring that Routes patrols follow from the target castle's walls, towers and gatehouses (from its castle area when it has none). Absent uses the module setting (default 12)."
+      "description": "Walking distance in tiles of the ring that Spread and Routes patrols follow from the target castle's walls, towers and gatehouses (from its castle area when it has none). Absent uses the module setting (default 12)."
     },
     "AICTactics_SiegeTowerCrew": {
       "type": "boolean",
@@ -393,7 +379,13 @@
     },
     "AICTactics_LordHuntBreachBuildings": {
       "type": "boolean",
-      "description": "Once a unit of the attack reaches the lord after a breach, the main army, siege defence, vanguard and assassin troops keep splitting off to the target's buildings at UCP2-Legacy ai_attackwave's building share; the others go for the lord. Without ai_attackwave it has no effect. Absent uses the module setting (default false)."
+      "description": "Once a unit of the attack reaches the lord after a breach, the main army, siege defence, vanguard and assassin troops keep splitting off to the target's buildings at this AI's building share (AICTactics_BuildingParts, else UCP2-Legacy ai_attackwave's value); the others go for the lord. Without ai_attackwave it has no effect. Absent uses the module setting (default false)."
+    },
+    "AICTactics_BuildingParts": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "This AI's building share in the wall assault: of every 6 + N target picks, 4 attack walls, 2 towers or gatehouses and N buildings, before and after a breach. Needs UCP2-Legacy ai_attackwave. Absent uses its value."
     },
     "AICTactics_AllyRelief": {
       "type": "boolean",
@@ -412,7 +404,7 @@
     "AICTactics_AllyRecruitGoldBuffer": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 5000,
+      "maximum": 100000,
       "description": "When weak or threatened, this AI is helped up to its RecruitGoldThreshold plus this much gold. Absent uses the module setting (default 300)."
     },
     "AICTactics_AllyGoldSharePercent": {
@@ -436,7 +428,7 @@
     "AICTactics_AllyReliefMinMonths": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 12,
+      "maximum": 120,
       "description": "Months this AI's relief stays at least before a calm ally home sends it back (AllyCalm). The other AllyReliefEnds triggers, a lost ally or a withdrawn request still end it. Absent uses the module setting (default 0: home after one calm month)."
     },
     "AICTactics_AllyReliefGates": {
@@ -459,13 +451,13 @@
     "AICTactics_AllyReliefMaxMonths": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 12,
+      "maximum": 120,
       "description": "Months this AI's relief stays at most. Absent uses the module setting (default 12)."
     },
     "AICTactics_AllyReliefPauseMonths": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 12,
+      "maximum": 120,
       "description": "Months after a relief before this AI helps unasked again; with WaveReady, none after its own attack. Absent uses the module setting (default 3)."
     }
   }

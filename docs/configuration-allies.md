@@ -6,16 +6,16 @@ In the native game an AI helps only a human ally: it sends its whole attack army
 | --- | --- | --- | --- | --- |
 | `AICTactics_AllyRelief` | `allyRelief` | `true`, `false` | `false` | `true`: relief troops for an ally whose castle is under attack, and when you ask. `false`: the native help (every attack troop when you ask, nothing for AI allies). |
 | `AICTactics_AllyArmySharePercent` | `allyArmySharePercent` | 0–100 | 75 | Share of the idle attack army sent, rounded up. `0` sends no troops, also when you ask: an accepted request is dropped. `100` sends the whole idle attack army. |
-| `AICTactics_AllyReliefMinMonths` | `allyReliefMinMonths` | 0–12 | 0 | Months the relief stays at least while the ally's home is calm again. `0`: home after one calm month. |
+| `AICTactics_AllyReliefMinMonths` | `allyReliefMinMonths` | 0–120 | 0 | Months the relief stays at least while the ally's home is calm again. `0`: home after one calm month. |
 | `AICTactics_AllyReliefTopUp` | `allyReliefTopUp` | `true`, `false` | `true` | `true`: recruits that join while the relief is out keep it at its share. `false`: the relief size is fixed at departure; later recruits fill it only while it is still leaving. |
 | `AICTactics_AllyReliefEnds` | `allyReliefEnds` | list of `Threatened`, `WaveReady`, `AllyCalm` | all three | What brings the relief home; see Relief. The module setting lists the names separated by commas. |
-| `AICTactics_AllyReliefMaxMonths` | `allyReliefMaxMonths` | 1–12 | 12 | Months the relief stays at most. |
-| `AICTactics_AllyReliefPauseMonths` | `allyReliefPauseMonths` | 0–12 | 3 | Months after a relief before this AI helps unasked again. |
+| `AICTactics_AllyReliefMaxMonths` | `allyReliefMaxMonths` | 1–120 | 12 | Months the relief stays at most. |
+| `AICTactics_AllyReliefPauseMonths` | `allyReliefPauseMonths` | 0–120 | 3 | Months after a relief before this AI helps unasked again. |
 | `AICTactics_AllyReliefGates` | `allyReliefGates` | `true`, `false` | `false` | `true`: when the ally's gates are shut, the relief walks to a gate and the gate opens for it, and again when it leaves. |
 | `AICTactics_AllyReliefKeep` | `allyReliefKeep` | `true`, `false` | `false` | `true`: the relief stands on the ally's keep, as the native help sends it. `false`: at the keep's entrance. |
 | `AICTactics_AllyGoods` | `allyGoods` | `true`, `false` | `false` | `true`: the AI asks its AI allies for goods it cannot buy and for its recruit gold, gives to them, and sends you gold when you ask. `false`: native trade only. |
 | `AICTactics_AllyGoldKeep` | `allyGoldKeep` | 0–100000 | 1000 | Gold this AI keeps for its own recruiting before it gives any away. The same floor applies to your gold requests. |
-| `AICTactics_AllyRecruitGoldBuffer` | `allyRecruitGoldBuffer` | 0–5000 | 300 | When this AI is weak or threatened, it asks its allies for gold up to its `RecruitGoldThreshold` plus this much. This is the only gold an AI asks for. |
+| `AICTactics_AllyRecruitGoldBuffer` | `allyRecruitGoldBuffer` | 0–100000 | 300 | When this AI is weak or threatened, it asks its allies for gold up to its `RecruitGoldThreshold` plus this much. This is the only gold an AI asks for. |
 | `AICTactics_AllyGoldSharePercent` | `allyGoldSharePercent` | 0–100 | 25 | Share of the gold above `AllyGoldKeep` this AI adds unasked to a goods gift, to a poorer ally. `0` adds none; gold asked for is still sent. |
 | `AICTactics_AllyMonthlyGivePercent` | `allyMonthlyGivePercent` | 0–100 | 30 | Share of each good, gold included, this AI gives away per month. `0` gives nothing; `100` limits gifts only by the stock. |
 

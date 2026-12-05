@@ -60,6 +60,12 @@ local function enable(self, config)
       return read(...)
     end
   end
+  -- A save holds the AI types of its players.
+  local deserialize = callbacks.deserialize
+  callbacks.deserialize = function(...)
+    deserialize(...)
+    native.refreshAttackCycles()
+  end
   mapState:registerSection('aic-tactics', callbacks,
     {required=true, format='aic-tactics-state-14'})
 
@@ -77,6 +83,7 @@ local function enable(self, config)
   native.configureEngineerRoles(roleCounting)
   native.configureAttackPatrols(table.unpack(patrols))
   native.configureLordHunt(table.unpack(hunt))
+  native.configureAttackCycle()
   native.configureAllies(allies)
   native.configureTowerCrew(towerCrew)
   if diagnostics then

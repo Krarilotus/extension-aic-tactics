@@ -1,15 +1,10 @@
-patrolOrders: Groupes de patrouille d’attaque
-patrolOrders_descr: Lance les deux groupes à l’assaut lorsque l’IA dispose d’un second groupe de patrouille.
-patrolOrders_all: Utiliser les deux groupes de patrouille d’attaque
-patrolOrders_native: Par défaut du jeu
-patrolFormation: Itinéraire des patrouilles
-patrolFormation_descr: Choisissez où se dirigent les groupes de patrouille pendant une attaque.
-patrolFormation_wing: "À côté du premier groupe"
-patrolFormation_mirror: Côté opposé du château
-patrolFormation_native: Par défaut du jeu
+patrolMode: "Groupes de patrouille"
+patrolMode_descr: "Comment les groupes de patrouille de l’IA se déplacent autour du château qu’elle attaque."
+patrolMode_spread: "Tous les groupes, répartis régulièrement"
+patrolMode_routes: "Tous les groupes, contourner et balayer"
+patrolMode_vanilla: "Par défaut du jeu"
 lordHuntRetarget: Attaquer le château abritant le seigneur humain
 lordHuntRetarget_descr: Redirige l’attaque lorsque le seigneur s’abrite derrière les murs d’un allié inaccessibles à l’IA.
-patrolFormation_routes: Contourner et balayer
 siegeScreen: Poster les troupes IA près des engins de siège
 siegeScreen_descr: Affecte des groupes d’escorte à la protection des engins de siège pendant leur utilisation.
 siegeScreen_engineApproach: Escorter les engins

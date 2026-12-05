@@ -61,11 +61,6 @@ local mainAssaultSignature = '8B 44 24 04 69 C0 F4 39 00 00 83 B8 ? ? ? ? 00 74 
 -- 0x3F2 (+0x163), which UCP2-Legacy ai_attackwave replaces with a jump.
 local assignSignature = '83 EC 14 53 8B 5C 24 1C 56 57 8B F9 53 89 7C 24 18 33 F6 E8'
 local wallSearch = '50 B9 ? ? ? ? ? ? ? ? ? 85 C0 0F 84 70 01 00 00 81 7C 24 2C 14 04 00 00'
--- ai_attackwave's target cycle: a saved counter c (+2, +45) picks walls below
--- 4, towers below 6, else buildings, then counts up to the slider value (+38)
--- and starts again at 0.
-local cycleSignature = '8B 1D ? ? ? ? 83 FB 04 7D 07 E8 ? ? ? ? EB 11 83 FB 06 7D 07 E8 ? ? ? ? EB 05 '..
-  'E8 ? ? ? ? 43 83 FB ? 7C 02 31 DB 89 1D ? ? ? ? E9'
 -- updateAIPlayerState in attack state 1: recreate the engineers' group, set
 -- state 2, the gate paths, the approach tile on the way to the target nearest
 -- the AI's own campground (+0x2B98), then the move of every attack group to
@@ -206,7 +201,7 @@ function M.resolve(game)
   result.listsBuild = context.call(caller + 87, 'wall assault target lists')
   result.walkTestCalls = {approach + 13, assault + 13, caller + 26}
   result.climbTestCalls = {assault + 35, caller + 52}
-  result.assignTargets, result.wallSearchCall = assign, assign + 0x163
+  result.assignTargets = assign
   result.rallyCall, result.rallyMove = rally + 67, rallyMove
   result.readyCall, result.attackReady = rally + 87, ready
   return result
@@ -240,25 +235,6 @@ function M.preflight(game, hooks)
     'AIC Tactics: the native attack rally was replaced; restart with compatible modules')
   assert(context.call(ready, 'attack readiness') == game.attackReady,
     'AIC Tactics: the native attack readiness test was replaced; restart with compatible modules')
-end
-
--- ai_attackwave's cycle at the wall search of the per-unit assignment: the
--- counter's address and the slider value, or nil while the native search is
--- called there. Its tower and building searches are the assignment's own.
-function M.attackCycle(game)
-  local read, site = core.readInteger, game.wallSearchCall
-  if core.readByte(site) == 0xE8 then return nil end
-  assert(core.readByte(site) == 0xE9, 'AIC Tactics: the native wall assault search was replaced')
-  local cycle = site + 5 + read(site + 1)
-  context.verify(cycle, 'ai_attackwave target cycle', cycleSignature)
-  local assign = game.assignTargets
-  assert(read(cycle + 2) == read(cycle + 45)
-      and context.call(cycle + 23, 'ai_attackwave tower search') == context.call(assign + 0x371, 'tower search')
-      and context.call(cycle + 30, 'ai_attackwave building search') == context.call(assign + 0x329, 'building search')
-      and cycle + 54 + read(cycle + 50) == site + 5,
-    'AIC Tactics: unknown ai_attackwave target cycle')
-  local length = core.readByte(cycle + 38)
-  return read(cycle + 2), length >= 128 and length - 256 or length
 end
 
 -- open(player) == 1 lets the group whose move to the lord failed raid the

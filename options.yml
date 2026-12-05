@@ -7,34 +7,20 @@ options:
   header: '{{attack_patrols}}'
   text: '{{tactics_defaults}}'
   children:
-  - name: patrolOrders
-    header: '{{patrolOrders}}'
-    text: '{{patrolOrders_descr}}'
+  - name: patrolMode
+    header: '{{patrolMode}}'
+    text: '{{patrolMode_descr}}'
     display: Choice
-    url: aic-tactics.patrolOrders
+    url: aic-tactics.patrolMode
     contents:
       choices:
-      - name: AllGroups
-        text: '{{patrolOrders_all}}'
-      - name: Native
-        text: '{{patrolOrders_native}}'
-      value: Native
-  - name: patrolFormation
-    header: '{{patrolFormation}}'
-    text: '{{patrolFormation_descr}}'
-    display: Choice
-    url: aic-tactics.patrolFormation
-    contents:
-      choices:
-      - name: Wing
-        text: '{{patrolFormation_wing}}'
-      - name: Mirror
-        text: '{{patrolFormation_mirror}}'
+      - name: Spread
+        text: '{{patrolMode_spread}}'
       - name: Routes
-        text: '{{patrolFormation_routes}}'
-      - name: Native
-        text: '{{patrolFormation_native}}'
-      value: Native
+        text: '{{patrolMode_routes}}'
+      - name: Vanilla
+        text: '{{patrolMode_vanilla}}'
+      value: Vanilla
 - category: ['{{ai}}', '{{improvements}}', '{{cat_siege_crews}}']
   name: siege_tactics
   display: GroupBox
@@ -129,14 +115,6 @@ options:
     type: boolean
     value: false
 - hidden: true
-  name: patrolSpacing
-  url: aic-tactics.patrolSpacing
-  contents:
-    type: integer
-    value: 12
-    min: 4
-    max: 40
-- hidden: true
   name: lordHuntSiege
   url: aic-tactics.lordHuntSiege
   contents:
@@ -221,7 +199,7 @@ options:
     type: integer
     value: 0
     min: 0
-    max: 12
+    max: 120
 - hidden: true
   name: allyReliefGates
   url: aic-tactics.allyReliefGates
@@ -253,7 +231,7 @@ options:
     type: integer
     value: 12
     min: 1
-    max: 12
+    max: 120
 - hidden: true
   name: allyReliefPauseMonths
   url: aic-tactics.allyReliefPauseMonths
@@ -261,7 +239,7 @@ options:
     type: integer
     value: 3
     min: 0
-    max: 12
+    max: 120
 - hidden: true
   name: allyGoldKeep
   url: aic-tactics.allyGoldKeep
@@ -277,7 +255,7 @@ options:
     type: integer
     value: 300
     min: 0
-    max: 5000
+    max: 100000
 - hidden: true
   name: allyGoldSharePercent
   url: aic-tactics.allyGoldSharePercent

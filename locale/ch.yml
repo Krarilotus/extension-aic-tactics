@@ -1,15 +1,10 @@
-patrolOrders: 进攻巡逻编组
-patrolOrders_descr: 当 AI 拥有第二支巡逻队时，命令两支队伍一同发起进攻。
-patrolOrders_all: 出动全部两支进攻巡逻队
-patrolOrders_native: 游戏默认
-patrolFormation: 巡逻队路线
-patrolFormation_descr: 选择巡逻队在进攻时的行进方向。
-patrolFormation_wing: "第一支队伍旁边"
-patrolFormation_mirror: 城堡另一侧
-patrolFormation_native: 游戏默认
+patrolMode: "巡逻编组"
+patrolMode_descr: "AI 的巡逻队在其进攻的城堡周围如何行动。"
+patrolMode_spread: "全部队伍，均匀分布"
+patrolMode_routes: "全部队伍，绕行包抄"
+patrolMode_vanilla: "游戏默认"
 lordHuntRetarget: 进攻庇护玩家领主的城堡
 lordHuntRetarget_descr: 当领主躲进 AI 无法进入的盟友城墙后方时，改攻该盟友城堡。
-patrolFormation_routes: 绕行包抄
 siegeScreen: 在攻城器械旁部署 AI 部队
 siegeScreen_descr: 指派攻城护卫队在攻城器械作业时进行掩护。
 siegeScreen_engineApproach: 护卫攻城器械

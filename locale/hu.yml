@@ -1,15 +1,10 @@
-patrolOrders: Támadó járőrcsoportok
-patrolOrders_descr: Mindkét csoportot rohamra küldi, ha az MI rendelkezik második járőrcsoporttal.
-patrolOrders_all: Mindkét támadó járőrcsoport bevetése
-patrolOrders_native: Játék alapértelmezése
-patrolFormation: Járőrök útvonala
-patrolFormation_descr: Válaszd ki, merre induljanak a járőrcsoportok támadáskor.
-patrolFormation_wing: "Az első csoport mellett"
-patrolFormation_mirror: A vár túloldala
-patrolFormation_native: Játék alapértelmezése
+patrolMode: "Járőrcsoportok"
+patrolMode_descr: "Hogyan mozognak az MI járőrcsoportjai a megtámadott vár körül."
+patrolMode_spread: "Minden csoport, egyenletesen elosztva"
+patrolMode_routes: "Minden csoport, körbejárás és tisztogatás"
+patrolMode_vanilla: "Játék alapértelmezése"
 lordHuntRetarget: A játékos lordját bújtató vár megtámadása
 lordHuntRetarget_descr: Átirányítja a támadást, ha a lord egy szövetséges falai mögött rejtőzik, ahová az MI nem jut be.
-patrolFormation_routes: Körbejárás és tisztogatás
 siegeScreen: MI-csapatok állítása ostromgépek mellé
 siegeScreen_descr: Fedezőcsapatokat rendel a működő ostromgépek védelmére.
 siegeScreen_engineApproach: Ostromgépek kísérése

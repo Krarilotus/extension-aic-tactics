@@ -19,7 +19,9 @@ int lordHuntSiegeFallback = 0;
 int lordHuntShareFallback = 50;
 int lordHuntSplitFallback = 50;
 int lordHuntBreachBuildingsFallback = 0;
-unsigned int lordHuntCycle[5];
+int attackBuildingParts[17];
+unsigned int attackCycle[3];
+unsigned int lordHuntCycle[3];
 LordHuntState lordHunts[9];
 LordHuntCensus lordHuntCensus[9];
 int lordHuntUnits[9];
@@ -772,8 +774,8 @@ void attackLordStructure(void* aic, int player, LordHuntState& state, const Lord
 
 // In attack state 6 with the setting on and ai_attackwave's cycle in place,
 // the units of the roles that cycle serves before a breach (main army, siege
-// defence, vanguard and assassins) each take one step of it, from its own
-// counter, once per stay in state 6. The units whose step picks buildings
+// defence, vanguard and assassins) each take one step of the player's cycle,
+// from its counter, once per stay in state 6. The units whose step picks buildings
 // move into one record and the native stop order ends their wall orders. At
 // the next AI update and every ReorderTicks after (startTick), the native
 // refresh of the wall assault's target lists and its assignment give the
@@ -784,8 +786,9 @@ void attackLordStructure(void* aic, int player, LordHuntState& state, const Lord
 void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, const LordHuntCensus& census,
     int castle, int phase)
 {
-    int* counter = reinterpret_cast<int*>(lordHuntCycle[1]);
-    const int length = static_cast<int>(lordHuntCycle[2]);
+    int* counter = attackCycle[0] ? reinterpret_cast<int*>(attackCycle[0]) + player : 0;
+    const int own = counter ? reinterpret_cast<const int*>(attackCycle[1])[player] : 0;
+    const int length = own ? own : static_cast<int>(attackCycle[2]);
     const bool on = phase == 6 && counter && length > CycleBuildingStep
         && setting(lordHuntBreachBuildings, ch, lordHuntBreachBuildingsFallback) == 1;
     if (!on) state.phase &= ~LordHuntBreachSplit;
@@ -798,8 +801,8 @@ void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, con
         if (!on || field(castle, 0x3684) <= 0 || detachedGroupSize(player, record) <= 0)
             handBack(aic, player, state, reference);
         else if (tick - group.startTick >= ReorderTicks) {
-            reinterpret_cast<KeepTest>(lordHuntCycle[3])(aic, player, 0);
-            reinterpret_cast<PlayerAction>(lordHuntCycle[4])(aic, player);
+            reinterpret_cast<KeepTest>(lordHuntCycle[1])(aic, player, 0);
+            reinterpret_cast<PlayerAction>(lordHuntCycle[2])(aic, player);
             reinterpret_cast<Assign>(lordHuntCycle[0])(reinterpret_cast<void*>(nativeBindings.tribes), group.tribe,
                 BuildingsKind);
             group.startTick = tick;
@@ -816,8 +819,10 @@ void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, con
         const int tribe = at<short>(address + 0x2D8);
         if (entry >> 16 != MainArmySource || (role != 12 && role != 13 && role != 19 && role != 20)
             || tribe <= 0 || tribe >= TribeCapacity || slotOwner[tribe] != player) continue;
+        // A step at or above the length starts the cycle again, as in ai_attackwave.
+        if (static_cast<unsigned int>(step) >= static_cast<unsigned int>(length)) step = 0;
         if (step >= CycleBuildingStep) picks[count++] = entry & 0xFFFF;
-        step = step + 1 < length ? step + 1 : 0;
+        ++step;
         ++cycled;
     }
     const int index = count ? openDetachedGroup(player, BreachDuty) : -1;
@@ -1150,7 +1155,8 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     // while lord hunt fails the open keep tests. With no building left there,
     // no hunters out, no split attacking a wall there and no eligible hunt
     // candidate that can reach the lord, the army sieges the castle he hides
-    // in; with no such castle the attack ends through the native cleanup.
+    // in while retargeting is on; otherwise, or with no such castle, the
+    // attack ends through the native cleanup.
     if (enabled(ch) && (phase == 6 || (phase == 5 && keepOpen(player, target))) && !change.phase && !state.host
         && target == state.origin && !state.huntGroup
         && field(state.origin, 0x3684) == 0 && !(state.splitTo == state.origin && splitAttacks(player, state))) {
@@ -1159,7 +1165,8 @@ SiegeRetarget updateLordHunt(void* aic, int player)
         for (int index = 0; index < census.candidateCount && !reachable; ++index)
             reachable = reachesLord(memo, census.candidates[index] & 0xFFFF, lord) == Reached;
         if (!reachable) {
-            const int host = hidingHost(player, state.origin, lordArea);
+            const int host = setting(lordHuntRetarget, ch, lordHuntRetargetFallback) == 1
+                ? hidingHost(player, state.origin, lordArea) : 0;
             if (host) {
                 endSplit(aic, player, state);
                 state.phase |= LordHuntHidingDecided;
@@ -1176,14 +1183,14 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     orderSplit(aic, player, state);
     // The hunt runs while the army marches or assaults (native attack states 3
     // to 6) and this decision keeps that state, and while the lord is off his
-    // keep; otherwise the native attack orders stand. His keep ends the hunt
-    // of this attack.
+    // keep; otherwise the native attack orders stand. His keep ends the current
+    // hunt; when he leaves it again, a new hunt starts at wave 1.
     const int share = setting(lordHuntShare, ch, lordHuntShareFallback);
     const bool keep = share > 0 && onKeep(lord, state.origin);
     if (share > 0 && phase >= 3 && !change.phase && !keep)
         huntLord(aic, player, share, state, census, lord, memo);
     else {
-        if (keep && (state.huntGroup || state.huntWave)) state.phase |= LordHuntOver;
+        if (keep) state.phase &= ~LordHuntOver;
         handBack(aic, player, state, state.huntGroup);
         state.huntWave = 0;
     }
@@ -1194,6 +1201,19 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     attackLordStructure(aic, player, state, census, lord, target, shut, memo);
     splitBuildingShare(aic, player, ch, state, census, target, breachPhase);
     return change;
+}
+
+void applyAttackCycle(int player)
+{
+    if (!attackCycle[0] || player < 1 || player > 8) return;
+    const int ch = character(player);
+    reinterpret_cast<int*>(attackCycle[1])[player]
+        = ch && attackBuildingParts[ch] ? CycleBuildingStep + attackBuildingParts[ch] - 1 : 0;
+}
+
+void __cdecl applyAttackCycles()
+{
+    for (int player = 1; player <= 8; ++player) applyAttackCycle(player);
 }
 
 int __cdecl lordHuntBreachOpen(int player)

@@ -51,8 +51,7 @@ function M.new(native, legacyInterval, version)
   local groups = require('group-state').new(native)
   local hunts = require('lord-hunt-state').new(native)
   local routes = require('patrol-state').new(native)
-  local attacks = require('config.attacks')
-  local patrolArrays, routesFormation = attacks.arrays, attacks.formations.Routes
+  local patrolArrays = require('config.attacks').arrays
   local allies = require('ally-state').new(native)
   local nativeIntegrity = core.exposeCode(native.captureIntegrityWithIdentity, 4, 0)
   local observeBoundary = core.exposeCode(native.observeIntegrityBoundaryWithIdentity, 4, 0)
@@ -97,7 +96,7 @@ function M.new(native, legacyInterval, version)
     -- Extra patrol and siege-defence groups and patrol routes keep their records in this section.
     if core.readInteger(native.patrolExtraGroupsFallback) ~= 0
         or core.readInteger(native.siegeScreenExtraGroupsFallback) ~= 0
-        or core.readInteger(native.patrolFormationFallback) == routesFormation then return true end
+        or core.readInteger(native.patrolModeFallback) ~= 0 then return true end
     -- Ally help keeps gifts and relief timers in this section.
     if core.readInteger(native.allyFallback) ~= 0 or core.readInteger(native.allyFallback + 4) ~= 0 then
       return true
@@ -111,7 +110,7 @@ function M.new(native, legacyInterval, version)
       end
       if core.readInteger(native.patrolExtraGroups + ai * 4) > 1
           or core.readInteger(native.siegeScreenExtraGroups + ai * 4) > 1
-          or core.readInteger(native.patrolFormation + ai * 4) == routesFormation + 1 then return true end
+          or core.readInteger(native.patrolMode + ai * 4) > 1 then return true end
       if core.readInteger(native.siegePaymentPolicy + ai * 4) ~= 0 then return true end
       if core.readInteger(native.siegeHarassPolicy + ai * 4) ~= 0
           or core.readInteger(native.siegeHarassMinimum + ai * 4) ~= 0 then return true end
@@ -154,6 +153,7 @@ function M.new(native, legacyInterval, version)
     local result = {identity(), version}
     for _, name in ipairs(patrolArrays) do result[#result + 1] = core.readString(native[name] + 4, 16 * 4) end
     for _, name in ipairs(patrolArrays) do result[#result + 1] = word(core.readInteger(native[name .. 'Fallback'])) end
+    result[#result + 1] = core.readString(native.attackBuildingParts + 4, 16 * 4)
     for _, name in ipairs(huntArrays) do result[#result + 1] = core.readString(native[name] + 4, 16 * 4) end
     for _, name in ipairs(huntFallbacks) do result[#result + 1] = word(core.readInteger(native[name])) end
     result[#result + 1] = core.readString(native.allySettings + allyBytes, 16 * allyBytes)
