@@ -22,7 +22,7 @@ Earlier fields still load. While `AICTactics_PatrolMode` is absent, `AICTactics_
 ## Patrol modes
 
 - **`Vanilla`**: the game's order. Only the first patrol group (slot 15) patrols.
-- **`Spread`**: every patrol group goes in. The groups start evenly spaced round the ring below, the first at the front (the side facing the attacker's own keep), and all circle the castle clockwise.
+- **`Spread`**: every patrol group goes in. The groups spread evenly round the ring below and all circle the castle clockwise (see [Spread spacing](#spread-spacing)).
 - **`Routes`** (Smarter Patrols' routes): group 1 circles the castle one way, group 2 the other way, and group 3 walks back and forth along the five points across the front. Groups 4–6 do the same a quarter circle behind, and so on. A circling group starts at the point nearest to it.
 
 In `Spread` and `Routes` the groups are ordered in a fixed order: native slot 15, native slot 16, then the extra groups. The first group always patrols; the game's own search takes it only while it has no valid group and leader, or when its route falls back (below).
@@ -31,10 +31,19 @@ In `Spread` and `Routes` the groups are ordered in a fixed order: native slot 15
 
 Every route point must lie on the playable map and be reachable for that group (the game's own tribe path check), and the game must accept the move.
 
-- **The next point.** A group gets its next point when it arrives within five tiles of the current one. Until then it is not re-ordered, so a valid march is never restarted. If the next point is rejected, the one after it is tried. A direction without a ring point (for example behind mountains) is passed over, up to one full ring; each direction is tried once, the point just left is not tried again, and at most two points are tried.
+- **The next point.** A group gets its next point when it arrives within five tiles of the current one. Until then it is not re-ordered, except in `Spread` towards a point further on, so a valid march is never turned back. If the next point is rejected, the one after it is tried. A direction without a ring point (for example behind mountains) is passed over, up to one full ring; each direction is tried once, the point just left is not tried again, and at most two points are tried.
 - **No progress.** If a group's leader stays on one tile for 1,600 ticks, the group moves on to the next point. Every step counts as progress, also one away from the point on a way round terrain. Time spent fighting does not count: an enemy within the range the native siege-defence rally treats as a fight. After a second such stall, or when both tried points are rejected or no direction has a ring point, the native search takes over for 1,600 ticks. The route then resumes from the point nearest the group.
 
 Each AI update issues at most six path checks and three move orders for these groups together.
+
+### Spread spacing
+
+At every patrol order the spacing follows the groups as they stand now. Each group's place comes from its leader's ring direction (of the 16) and the current number of groups N:
+
+- **Places.** Counted clockwise from a reference group, the group in position r has its place r × 16 / N directions past the reference, rounded down. The reference is the first group from which no group stands past its place; such a group always exists. Groups therefore only ever move on towards their places.
+- **Points.** A group at its place heads for the ring point one direction on. A group behind its place heads two directions on. It gets that point at once when it lies further on than its current point, not only on arrival, so a group never stops or turns back.
+- **Catching up.** All groups walk at their own speed. A group heading two directions on walks a shorter line inside the ring than one heading one direction on, so it gains on the groups ahead until it reaches its place. The groups then close up to even spacing and keep circling together. Three groups end 5, 5 and 6 directions apart, the closest the 16 directions allow.
+- **Changes.** A group that joins or leaves changes N, and every place follows at the next order.
 
 ## Extra groups
 
@@ -112,7 +121,7 @@ More fragments are in `examples/attack-behaviour/`. They are examples and test f
 - **Native slots.** The native patrol and siege-defence slots are in every save; after a reload the next native order finds them again.
 - **Extra groups and routes.** Extra groups and route progress (point, direction, last progress tick, the leader's last tile, stalls) are saved in AIC Tactics' state and validated against the game's groups on load. A reload continues the same routes with the same troops; ring points come from the castle and map as saved, so a reload, a replay and every multiplayer peer pick the same points.
 - **Older saves.** AIC Tactics state in save format 16 is upgraded on load: its routes continue, and slot 15 starts its route at the point nearest it.
-- **Changed settings.** A save loads with changed settings and follows them from the next order. Surplus extra groups then rejoin the native groups. Route records of any earlier mode or formation continue; `Spread` circles clockwise from a group's saved point.
+- **Changed settings.** A save loads with changed settings and follows them from the next order. Surplus extra groups then rejoin the native groups. Route records of any earlier mode or formation continue; `Spread` circles clockwise from a group's saved point and moves on to its place.
 - **Without AIC Tactics.** While these features are on, AIC Tactics marks its saved state as required, so Map Extensions refuses the save without AIC Tactics.
 - **Replays and multiplayer.** Decisions use only synchronized game state at the native order, integer geometry and a fixed group order, without random numbers. Route records are part of the replay check. All peers must use the same values: they are part of AIC Tactics' multiplayer admission check.
 

@@ -42,6 +42,8 @@ const int FightRange = 0x60;
 const unsigned int PatrolStepTicks = 1600;
 const int PatrolArrived = 5;
 const int PatrolRingSlack = 6;
+// The farthest a Spread group's next point lies ahead of its leader's direction.
+const int SpreadReach = 2;
 // Logic flags the native distance fill does not walk on from: sea, border,
 // border edge, river (OpenSHC Logic1).
 const int NoWalkFlags = 0x100031;
@@ -300,7 +302,9 @@ void nearestRoutePoint(int kind, int front, TilePoint keep, TilePoint leader, Pa
 // alternate point; after a second stall, or when both tried candidates are
 // rejected, the native search for PatrolStepTicks before the route resumes
 // from the point nearest the leader. `round` is the Routes round, or for
-// SpreadRoute the ring directions from the front where a new route starts.
+// SpreadRoute the group's next ring direction (spreadPoints): a route moves to
+// it on arrival, or at once when it lies ahead of the route's point, else one
+// direction on.
 void routeGroup(void* aic, int player, int ai, int kind, int round, const Group& group, Budget& budget)
 {
     TilePoint keep, home;
@@ -322,7 +326,7 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         route.target = target;
         if (kind == SpreadRoute) {
             route.step = 1;
-            route.point = patrolRingWrap(front + round);
+            route.point = round;
         } else if (kind == FrontSweepRoute && round % 2) {
             // A later round sweeps from the other end.
             route.point = FrontSweepPositions - 1;
@@ -345,7 +349,8 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         }
         route.stalls = 0;
         route.x = route.y = 0;
-        nearestRoutePoint(kind, front, keep, group.leader, route);
+        if (kind == SpreadRoute) route.point = round;
+        else nearestRoutePoint(kind, front, keep, group.leader, route);
     }
     unsigned int visited = 0;
     // The route before it moves on, restored when the budget defers the order.
@@ -361,16 +366,20 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
             route.tick = now;
         route.leaderX = group.leader.x;
         route.leaderY = group.leader.y;
-        if (distance > PatrolArrived && now - route.tick <= PatrolStepTicks) return;
+        const int gain = patrolRingWrap(round - route.point);
+        const bool ahead = kind == SpreadRoute && gain > 0 && gain < PatrolRingDirections / 2;
+        const bool due = distance <= PatrolArrived || now - route.tick > PatrolStepTicks;
+        if (!due && !ahead) return;
         held = route;
         if (distance <= PatrolArrived) route.stalls = 0;
-        else if (++route.stalls >= 2) {
+        else if (due && ++route.stalls >= 2) {
             route.tick = now;
             nativeDestination(group.tribe);
             return;
         }
         visited = 1U << routeDirection(kind, front, route.point);
-        nextRoutePoint(kind, route.point, route.step);
+        if (ahead) route.point = round;
+        else nextRoutePoint(kind, route.point, route.step);
         route.x = route.y = 0;
     }
     if (budget.paths <= 0 || budget.orders <= 0) {
@@ -417,15 +426,58 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
     nativeDestination(group.tribe);
 }
 
+// Spread: each group's next ring direction from the ring directions of the
+// leaders of groups first..count-1 (the front without a direction). Ranked
+// clockwise from a reference group, ties by index, the group of rank r has its
+// place r * PatrolRingDirections / n directions past the reference. The
+// reference is the first group from which no group stands past its place; one
+// always exists, so a group only ever moves on towards its place. Each group
+// heads one direction past its place, at most SpreadReach past its leader.
+void spreadPoints(int player, const Group* groups, int first, int count, int* points)
+{
+    TilePoint keep, home;
+    if (!keepPosition(at<int>(playerAddress(player) + 0x2BD8), keep)) return;
+    if (!keepPosition(player, home)) home = groups[first].leader;
+    int front = patrolRingDirection(home.x - keep.x, home.y - keep.y);
+    if (front < 0) front = 0;
+    const int n = count - first;
+    int place[PatrolRoutesPerPlayer], rank[PatrolRoutesPerPlayer];
+    for (int index = 0; index < n; ++index) {
+        const TilePoint leader = groups[first + index].leader;
+        const int direction = patrolRingDirection(leader.x - keep.x, leader.y - keep.y);
+        place[index] = direction < 0 ? front : direction;
+    }
+    for (int reference = 0; reference < n; ++reference) {
+        bool even = true;
+        for (int index = 0; index < n; ++index) {
+            const int past = patrolRingWrap(place[index] - place[reference]);
+            const int order = (index - reference + n) % n;
+            rank[index] = 0;
+            for (int other = 0; other < n; ++other) {
+                const int otherPast = patrolRingWrap(place[other] - place[reference]);
+                if (otherPast < past || (otherPast == past && (other - reference + n) % n < order)) ++rank[index];
+            }
+            if (past * n > rank[index] * PatrolRingDirections) even = false;
+        }
+        if (!even && reference + 1 < n) continue;
+        for (int index = 0; index < n; ++index) {
+            const int slot = place[reference] + rank[index] * PatrolRingDirections / n;
+            const int behind = patrolRingWrap(slot - place[index]);
+            points[first + index] = patrolRingWrap(place[index] + (behind + 1 < SpreadReach ? behind + 1 : SpreadReach));
+        }
+        return;
+    }
+}
+
 // Routes: group g = index + 1 (native slot 15 is index 0) takes route
-// index % 3 in round index / 3. Spread: the `count` groups start evenly
-// spaced round the ring, index 0 at the front.
-void orderGroup(void* aic, int player, int ai, int mode, const Group* groups, int index, int count, Budget& budget)
+// index % 3 in round index / 3. Spread: the group takes its point from
+// spreadPoints.
+void orderGroup(void* aic, int player, int ai, int mode, const Group& group, int index, int point, Budget& budget)
 {
     // The native dispatcher sets this stance on its patrol tribe before ordering it.
-    at<short>(tribeAddress(groups[index].tribe) + nativeBindings.tribeStance) = 1;
-    if (mode == RoutePatrols) routeGroup(aic, player, ai, index % 3, index / 3, groups[index], budget);
-    else routeGroup(aic, player, ai, SpreadRoute, index * PatrolRingDirections / count, groups[index], budget);
+    at<short>(tribeAddress(group.tribe) + nativeBindings.tribeStance) = 1;
+    if (mode == RoutePatrols) routeGroup(aic, player, ai, index % 3, index / 3, group, budget);
+    else routeGroup(aic, player, ai, SpreadRoute, point, group, budget);
 }
 
 const char* dutyName(int duty) { return duty == SiegeDefenceDuty ? "siege defence" : "patrol"; }
@@ -654,7 +706,10 @@ void __fastcall dispatchAttackPatrols(void* aic, void*, int player)
         group.route = entry;
         ++count;
     }
-    for (int index = first; index < count; ++index) orderGroup(aic, player, ai, mode, groups, index, count, budget);
+    int points[PatrolRoutesPerPlayer] = {0};
+    if (mode == SpreadPatrols) spreadPoints(player, groups, first, count, points);
+    for (int index = first; index < count; ++index)
+        orderGroup(aic, player, ai, mode, groups[index], index, points[index], budget);
 }
 
 void __cdecl finishAttackPatrols(void* aic, int player)

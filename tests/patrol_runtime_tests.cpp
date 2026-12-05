@@ -279,19 +279,20 @@ void secondPatrol(unsigned int stride, unsigned int stance)
     assert(dispatchCalls == 1 && destinationCalls == 0 && pathCalls == 0 && moveCalls == 0);
     assert(get<short>(tribe(6), stance) == 0 && configurationLocked == 0);
 
-    // Spread: slot 15 starts at the front (south), slot 16 half a ring on (north);
-    // both circle clockwise.
+    // Spread: both leaders stand south (direction 4). Slot 15 is the reference and
+    // heads one direction on; slot 16's place is half a ring on (12), so it heads
+    // two directions on. Both circle clockwise.
     setup(stride, stance, 2);
     dispatchAttackPatrols(AIC, 0, 1);
-    TilePoint point = ring(12);
+    TilePoint point = ring(6);
     assert(dispatchCalls == 0 && get<short>(tribe(5), stance) == 1 && get<short>(tribe(6), stance) == 1);
     assert(configurationLocked == 1 && moveCalls == 2 && moveTribe == 6 && moveX == point.x && moveY == point.y);
-    assert(patrolRoutes[1][0].uid == 505 && patrolRoutes[1][0].point == 4 && patrolRoutes[1][0].step == 1);
-    assert(patrolRoutes[1][1].uid == 606 && patrolRoutes[1][1].point == 12 && patrolRoutes[1][1].step == 1);
-    // Arrived: the next point clockwise.
+    assert(patrolRoutes[1][0].uid == 505 && patrolRoutes[1][0].point == 5 && patrolRoutes[1][0].step == 1);
+    assert(patrolRoutes[1][1].uid == 606 && patrolRoutes[1][1].point == 6 && patrolRoutes[1][1].step == 1);
+    // Arrived, still behind its place: two more directions on.
     leaderAt(6, point.x, point.y);
     dispatchAttackPatrols(AIC, 0, 1);
-    point = ring(13);
+    point = ring(8);
     assert(moveCalls == 3 && moveTribe == 6 && moveX == point.x && moveY == point.y);
 
     // A leader that no longer links back, a dying leader or a recycled UID: no order for slot 16.
@@ -323,7 +324,7 @@ void secondPatrol(unsigned int stride, unsigned int stance)
     setup(stride, stance, 0);
     patrolModeFallback = SpreadPatrols;
     dispatchAttackPatrols(AIC, 0, 1);
-    assert(dispatchCalls == 0 && moveCalls == 2 && patrolRoutes[1][1].point == 12);
+    assert(dispatchCalls == 0 && moveCalls == 2 && patrolRoutes[1][1].point == 6);
     setup(stride, stance, 1);
     patrolModeFallback = SpreadPatrols;
     dispatchAttackPatrols(AIC, 0, 1);
