@@ -15,7 +15,7 @@ The native AI plans every attack against one player's keep. A human lord standin
    - **The way closes for 200 ticks** (no hunter reaches him, e.g. a wall repaired), **the attack plans again**, **the lord dies** or **the attack ends:** the hunters stop and return to the AI's own groups, at most 32 troops per AI update. They join their role's attack group the way the game adds its own reinforcements, without an order, and take that role's next order.
 3. **Take the castle when the lord is out of reach.** After a breach the native AI sends its first attack group to the target's lord. When the group cannot walk to him, the game stops all breach orders, and the army waits until the attack times out. With lord hunt on, in an attack it follows (on a human player, or on the castle where his lord hides), that group and the groups after it attack the castle instead. This lasts while one of the game's own keep tests, walking or climbing, still finds the target keep open. If the keep is sealed again, the native return to the siege is unchanged. When his own castle has no building left to attack, no hunters are out, no split troops attack a wall there and no attacking troop has a walking or climbing route to him, the army sieges the castle he hides in, also with Retarget off; if he hides in no castle, the attack ends through the native retreat and the AI plans a new one. Attacks on AI players keep the native orders.
 
-The split troops have no siege plan of their own: melee troops attack the nearest building of that castle they can walk to, then the next; when none is reachable they attack the nearest wall they can stand next to, else they walk to the keep. Archers, crossbowmen, slingers and horse archers walk with them and shoot the troops they meet.
+The split troops have no siege plan of their own. Their melee troops form one group per 5 troops, at most 3, dealt in turn from the closest to that castle's keep. Until one of the game's own keep tests, walking or climbing, finds that castle open, every group attacks the nearest wall, gatehouse or tower it can stand next to, each a target of its own at least 6 tiles from the others'. After that the first group keeps to walls, gatehouses and towers, and the others attack the nearest buildings of the castle's own target list (the list the game's AI picks from after a breach) that they can reach, each a building of its own. A group without either target falls back to the other kind, else walks to the keep. When a target falls, its group takes the next. Archers, crossbowmen, slingers and horse archers walk with the first group and shoot the troops they meet.
 
 Only attacks on human players change (`PlayerData` AI type 0, a fact every peer shares). AI attacks on AI players are left alone.
 
@@ -46,10 +46,10 @@ Keep the full siege at the human's home and send a third of the army after the h
 
 ## Limits
 
-- At most 32 area pairs are tested per AI update for the hunt and 32 for the split troops' target search; a troop or target beyond that count is out of reach in that update.
+- At most 32 area pairs are tested per AI update for the hunt and 32 for the split troops' target search; a troop or target beyond that count is out of reach in that update. One split group searches per AI update.
 - Re-orders go out at most every 80 ticks, when the hunting group's leader no longer attacks the lord.
 - Census candidates are limited to 384 troops per AI, in unit ID order.
-- While the split troops only walk to the keep, they look for a building or wall at most every 80 ticks.
+- While a split group only walks to the keep, it looks for a target at most every 80 ticks.
 
 ## Saves, replays and multiplayer
 

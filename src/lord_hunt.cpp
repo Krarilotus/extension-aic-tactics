@@ -34,7 +34,10 @@ const short AggressiveStance = 2;      // UnitStanceEnum
 // long draws the siege.
 const unsigned int ClosedTicks = 200;
 const unsigned int ReorderTicks = 80;  // hunters off the lord get the order again
-const int WallSearch = 30;             // tiles around the split troops searched for walls
+const int WallSearch = 30;             // tiles around a split group searched for walls and towers
+const int SplitGroupSize = 5;          // melee split troops per group
+const int SplitGroups = 3;             // melee split groups at most
+const int Spread = 6;                  // tiles between the wall or tower targets of two split groups
 // Returning hunt and split troops moved per AI update; forming a wave,
 // opening a split and moving leaving hunters aside are outside it.
 const int ReturnBudget = 32;
@@ -56,7 +59,6 @@ short slotOwner[TribeCapacity];
 short markedTribes[9][200];
 int markedCount[9];
 int collecting[9];
-int splitTribes[9][2];
 // Diagnostics only: the target of the last reported breach fallback per AI,
 // cleared when an attack record starts.
 int breachNoted[9];
@@ -276,9 +278,39 @@ void handBack(void* aic, int player, LordHuntState& state, int& reference)
     reference = 0;
 }
 
+// The melee split groups, state.splitGroup's first: the split records other
+// than the shooters'.
+int meleeGroups(int player, const LordHuntState& state, int* list)
+{
+    int count = 0;
+    if (state.splitGroup) list[count++] = state.splitGroup - 1;
+    for (int index = 0; index < DetachedGroupsPerPlayer; ++index) {
+        const DetachedGroup& group = detachedGroups[player][index];
+        if (group.duty == SplitDuty && !group.returning && index + 1 != state.splitGroup
+            && index + 1 != state.shooterGroup) list[count++] = index;
+    }
+    return count;
+}
+
+// A tribe of the split troops.
+bool inSplit(int player, int tribe)
+{
+    for (int index = 0; index < DetachedGroupsPerPlayer; ++index) {
+        const DetachedGroup& group = detachedGroups[player][index];
+        if (group.duty == SplitDuty && !group.returning && group.tribe == tribe) return true;
+    }
+    return false;
+}
+
 void endSplit(void* aic, int player, LordHuntState& state)
 {
-    handBack(aic, player, state, state.splitGroup);
+    int list[DetachedGroupsPerPlayer];
+    const int count = meleeGroups(player, state, list);
+    for (int index = 0; index < count; ++index) {
+        int reference = list[index] + 1;
+        handBack(aic, player, state, reference);
+    }
+    state.splitGroup = 0;
     handBack(aic, player, state, state.shooterGroup);
     state.splitTo = 0;
     state.splitOrder = NoSplitOrder;
@@ -333,10 +365,10 @@ SiegeRetarget finish(void* aic, int player, LordHuntState& state)
     diagnostic("player %d: the attack on player %d is over; lord hunt troops return", player, state.origin);
     SiegeRetarget change = {0, 0};
     if (state.host && field(player, 0x2BD8) == state.host) change.castle = state.origin;
-    const int groups = state.huntGroup | state.splitGroup | state.shooterGroup;
+    int list[DetachedGroupsPerPlayer];
+    const bool groups = state.huntGroup || state.shooterGroup || meleeGroups(player, state, list) > 0;
     handBack(aic, player, state, state.huntGroup);
-    handBack(aic, player, state, state.splitGroup);
-    handBack(aic, player, state, state.shooterGroup);
+    endSplit(aic, player, state);
     const int returning = state.returning | (groups && state.returning ? ReturnAfterAttack : 0);
     std::memset(&state, 0, sizeof(state));
     state.returning = returning;
@@ -359,21 +391,25 @@ void openSplit(int player, LordHuntState& state, const LordHuntCensus& census, i
         insert(list, count, candidate);
     }
     const int chosen = (count * share + 50) / 100;
-    int melee = -1, shooters = -1;
+    // One melee group per SplitGroupSize troops, 1 to SplitGroups, dealt in turn.
+    int melee = 0;
+    for (int index = 0; index < chosen; ++index) melee += !ranged(at<short>(unitAddress(list[index].unit) + 0x8E));
+    const int wanted = melee < SplitGroupSize ? 1 : melee / SplitGroupSize > SplitGroups ? SplitGroups
+        : melee / SplitGroupSize;
+    int groups[SplitGroups];
+    int opened = 0;
+    while (melee && opened < wanted && (groups[opened] = openDetachedGroup(player, SplitDuty)) >= 0) ++opened;
+    int shooters = -1, dealt = 0;
     for (int index = 0; index < chosen; ++index) {
         const int unit = list[index].unit;
-        const unsigned int address = unitAddress(unit);
-        int& group = ranged(at<short>(address + 0x8E)) ? shooters : melee;
-        if (group < 0) group = openDetachedGroup(player, SplitDuty);
-        if (group < 0) continue;
-        if (moveUnitToDetachedGroup(player, group, unit)) {
-            DetachedGroup& record = detachedGroups[player][group];
-            record.target = castle;
-            record.x = kx;
-            record.y = ky;
-        }
+        int group = -1;
+        if (ranged(at<short>(unitAddress(unit) + 0x8E))) {
+            if (shooters < 0) shooters = openDetachedGroup(player, SplitDuty);
+            group = shooters;
+        } else if (opened) group = groups[dealt++ % opened];
+        if (group >= 0) moveUnitToDetachedGroup(player, group, unit);
     }
-    state.splitGroup = melee >= 0 ? melee + 1 : 0;
+    state.splitGroup = opened ? groups[0] + 1 : 0;
     state.shooterGroup = shooters >= 0 ? shooters + 1 : 0;
     state.splitTo = castle;
     state.splitOrder = NoSplitOrder;
@@ -456,9 +492,53 @@ void buildingTile(unsigned int address, int& x, int& y)
     y = at<short>(address + 0xF0) + at<int>(address + 0xF8);
 }
 
-bool nearestBuilding(Reach& memo, int castle, int fromArea, int x, int y, int& building, unsigned int& uid,
-    int& bx, int& by)
+// A melee split group's target stands: a building or tower of `castle` (by
+// its UID), or a wall or gatehouse tile of it.
+bool targetHolds(const DetachedGroup& group, int castle)
 {
+    if (!group.targetUID) return wallOf(group.target, castle, false);
+    if (group.target <= 0 || group.target >= static_cast<int>(nativeBindings.buildingCapacity)) return false;
+    const unsigned int address = buildingAddress(group.target);
+    return at<short>(address + 0xD0) != 0 && at<unsigned int>(address + 0xD8) == group.targetUID
+        && at<short>(address + 0xD6) == castle;
+}
+
+// The melee split groups of a search; `self` is the searching group.
+struct Claims {
+    int player;
+    int castle;
+    int self;
+    int count;
+    int groups[DetachedGroupsPerPlayer];
+};
+
+// Another melee split group attacks this target.
+bool claimed(const Claims& claims, int target, unsigned int uid)
+{
+    for (int index = 0; index < claims.count; ++index) {
+        const DetachedGroup& group = detachedGroups[claims.player][claims.groups[index]];
+        if (claims.groups[index] != claims.self && group.target == target && group.targetUID == uid) return true;
+    }
+    return false;
+}
+
+// Another melee split group attacks a standing target within Spread tiles.
+bool crowded(const Claims& claims, int x, int y)
+{
+    for (int index = 0; index < claims.count; ++index) {
+        const DetachedGroup& group = detachedGroups[claims.player][claims.groups[index]];
+        if (claims.groups[index] != claims.self && targetHolds(group, claims.castle)
+            && distance(group.x, group.y, x, y) < Spread) return true;
+    }
+    return false;
+}
+
+// The nearest building of the castle's native target list that the group
+// can reach and no other split group attacks.
+bool nearestBuilding(Reach& memo, const Claims& claims, int fromArea, int x, int y, int& building,
+    unsigned int& uid, int& bx, int& by)
+{
+    const int castle = claims.castle;
     int count = field(castle, 0x3684);
     if (count > TargetableLimit) count = TargetableLimit;
     Candidate list[TargetableLimit];
@@ -467,7 +547,8 @@ bool nearestBuilding(Reach& memo, int castle, int fromArea, int x, int y, int& b
         const int id = at<short>(playerAddress(castle) + 0x35BC + index * 2);
         if (id <= 0 || id >= static_cast<int>(nativeBindings.buildingCapacity)) continue;
         const unsigned int address = buildingAddress(id);
-        if (at<short>(address + 0xD0) == 0 || at<short>(address + 0xD6) != castle) continue;
+        if (at<short>(address + 0xD0) == 0 || at<short>(address + 0xD6) != castle
+            || claimed(claims, id, at<unsigned int>(address + 0xD8))) continue;
         int ex = 0, ey = 0;
         buildingTile(address, ex, ey);
         if (!tileIndex(ex, ey)) continue;
@@ -488,110 +569,153 @@ bool nearestBuilding(Reach& memo, int castle, int fromArea, int x, int y, int& b
     return false;
 }
 
-bool nearestWall(Reach& memo, int castle, int fromArea, int x, int y, int& wall, int& wx, int& wy)
+// The nearest wall or gatehouse tile, or tower, of the castle within
+// WallSearch tiles that the group can stand next to, away from the other
+// split groups' targets. A wall target is its tile with UID 0, a tower its
+// building.
+bool nearestDefence(Reach& memo, const Claims& claims, int fromArea, int x, int y, int& target,
+    unsigned int& uid, int& tx, int& ty)
 {
     static const int sides[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     int best = -1;
-    for (int ty = y - WallSearch < 0 ? 0 : y - WallSearch; ty <= y + WallSearch && ty < 400; ++ty)
-        for (int tx = x - WallSearch < 0 ? 0 : x - WallSearch; tx <= x + WallSearch && tx < 400; ++tx) {
-            const int tile = tileIndex(tx, ty);
-            if (!wallOf(tile, castle, true)) continue;
-            const int d = distance(tx, ty, x, y);
+    for (int cy = y - WallSearch < 0 ? 0 : y - WallSearch; cy <= y + WallSearch && cy < 400; ++cy)
+        for (int cx = x - WallSearch < 0 ? 0 : x - WallSearch; cx <= x + WallSearch && cx < 400; ++cx) {
+            const int tile = tileIndex(cx, cy);
+            const bool wall = wallOf(tile, claims.castle, true);
+            if (!wall && (!tile || !towerOf(tile, claims.castle))) continue;
+            const int d = distance(cx, cy, x, y);
             if (best >= 0 && d >= best) continue;
+            const int id = wall ? tile : tileBuilding(tile);
+            const unsigned int key = wall ? 0 : at<unsigned int>(buildingAddress(id) + 0xD8);
+            if (claimed(claims, id, key) || crowded(claims, cx, cy)) continue;
             for (int side = 0; side < 4; ++side) {
-                if (!reaches(memo, fromArea, area(tileIndex(tx + sides[side][0], ty + sides[side][1])))) continue;
+                if (!reaches(memo, fromArea, area(tileIndex(cx + sides[side][0], cy + sides[side][1])))) continue;
                 best = d;
-                wall = tile;
-                wx = tx;
-                wy = ty;
+                target = id;
+                uid = key;
+                tx = cx;
+                ty = cy;
                 break;
             }
         }
     return best >= 0;
 }
 
-bool splitTargetHolds(int player, const LordHuntState& state)
+// A melee split group attacks a standing target of the split's castle.
+bool splitAttacks(int player, const LordHuntState& state)
 {
-    if (!state.splitGroup) return false;
-    const DetachedGroup& group = detachedGroups[player][state.splitGroup - 1];
-    if (state.splitOrder == SplitAttacksBuilding) {
-        if (group.target <= 0 || group.target >= static_cast<int>(nativeBindings.buildingCapacity)) return false;
-        const unsigned int address = buildingAddress(group.target);
-        return at<short>(address + 0xD0) != 0 && at<unsigned int>(address + 0xD8) == group.targetUID
-            && at<short>(address + 0xD6) == state.splitTo;
-    }
-    return state.splitOrder == SplitAttacksWall && wallOf(group.target, state.splitTo, false);
+    int list[DetachedGroupsPerPlayer];
+    const int count = meleeGroups(player, state, list);
+    for (int index = 0; index < count; ++index)
+        if (targetHolds(detachedGroups[player][list[index]], state.splitTo)) return true;
+    return false;
 }
 
-// The split troops have no siege plan: the melee troops attack the nearest
-// building of that castle they can walk to, then the next, else the nearest
-// wall they can stand next to, else they walk to the keep. Ranged troops
-// walk with them. Their search has its own query budget.
+// Either of the game's own keep tests, walking or climbing, finds the castle open.
+bool keepOpen(int player, int castle)
+{
+    void* game = reinterpret_cast<void*>(nativeBindings.gameState);
+    return reinterpret_cast<KeepTest>(nativeBindings.keepWalkTest)(game, player, castle)
+        || reinterpret_cast<KeepTest>(nativeBindings.keepBreachTest)(game, player, castle);
+}
+
+// The split troops have no siege plan. Until the game's keep tests find the
+// castle open, the melee groups attack its walls, gatehouses and towers they
+// can stand next to, each its own target at least Spread tiles from the
+// others'. Then the first group keeps to them and the others attack buildings
+// of the castle's native target list, each its own. A group with neither
+// walks to the keep. Ranged troops walk with the first group. One group
+// searches per update, with its own query budget; a group walking to the
+// keep searches again after ReorderTicks.
 void orderSplit(void* aic, int player, LordHuntState& state)
 {
     if (!state.splitTo) return;
-    if (state.splitGroup && detachedGroupSize(player, state.splitGroup - 1) <= 0)
-        handBack(aic, player, state, state.splitGroup);
+    Claims claims = {player, state.splitTo, -1, 0};
+    claims.count = meleeGroups(player, state, claims.groups);
+    int kept = 0, size = 0;
+    for (int index = 0; index < claims.count; ++index) {
+        const int members = detachedGroupSize(player, claims.groups[index]);
+        if (members > 0) {
+            claims.groups[kept++] = claims.groups[index];
+            size += members;
+            continue;
+        }
+        int reference = claims.groups[index] + 1;
+        handBack(aic, player, state, reference);
+    }
+    claims.count = kept;
+    state.splitGroup = kept ? claims.groups[0] + 1 : 0;
     if (state.shooterGroup && detachedGroupSize(player, state.shooterGroup - 1) <= 0)
         handBack(aic, player, state, state.shooterGroup);
-    if (!state.splitGroup && !state.shooterGroup) {
+    if (!kept && !state.shooterGroup) {
         endSplit(aic, player, state);
         return;
     }
-    const int size = (state.splitGroup ? detachedGroupSize(player, state.splitGroup - 1) : 0)
-        + (state.shooterGroup ? detachedGroupSize(player, state.shooterGroup - 1) : 0);
-    if (state.splitSize && size > state.splitSize) state.splitOrder = NoSplitOrder;
+    if (state.shooterGroup) size += detachedGroupSize(player, state.shooterGroup - 1);
+    // Troops that joined since the orders get them anew.
+    if (state.splitSize && size > state.splitSize)
+        for (int index = 0; index < kept; ++index) {
+            detachedGroups[player][claims.groups[index]].target = 0;
+            detachedGroups[player][claims.groups[index]].targetUID = 0;
+        }
     state.splitSize = size;
-    if (splitTargetHolds(player, state)) return;
+    DetachedGroup* shooters = state.shooterGroup ? &detachedGroups[player][state.shooterGroup - 1] : 0;
+    const int kx = field(state.splitTo, 0x98), ky = field(state.splitTo, 0x9C);
+    if (!kept) {
+        if (state.splitOrder == SplitMoves) return;
+        moveGroup(shooters->tribe, kx, ky);
+        shooters->x = kx;
+        shooters->y = ky;
+        aggressive(shooters->tribe);
+        state.splitOrder = SplitMoves;
+        return;
+    }
     const unsigned int tick = at<unsigned int>(nativeBindings.gameTick);
-    if (state.splitOrder == SplitMoves && tick - state.splitSearchTick < ReorderTicks) return;
-    const int lead = detachedGroupLeader(player, (state.splitGroup ? state.splitGroup : state.shooterGroup) - 1);
+    const bool due = state.splitOrder == NoSplitOrder || tick - state.splitSearchTick >= ReorderTicks;
+    int serve = 0;
+    while (serve < kept) {
+        const DetachedGroup& group = detachedGroups[player][claims.groups[serve]];
+        const bool walking = group.target == state.splitTo && !group.targetUID;
+        if (!targetHolds(group, state.splitTo) && (due || !walking)) break;
+        ++serve;
+    }
+    if (serve == kept) return;
+    claims.self = claims.groups[serve];
+    DetachedGroup& group = detachedGroups[player][claims.self];
+    const int lead = detachedGroupLeader(player, claims.self);
     if (!lead) return;
     state.splitSearchTick = tick;
     Reach memo = {player, 0};
     const int lx = at<short>(unitAddress(lead) + 0xC4), ly = at<short>(unitAddress(lead) + 0xC6);
     const int fromArea = unitArea(lead);
-    DetachedGroup* melee = state.splitGroup ? &detachedGroups[player][state.splitGroup - 1] : 0;
-    DetachedGroup* shooters = state.shooterGroup ? &detachedGroups[player][state.shooterGroup - 1] : 0;
-    int x = 0, y = 0;
-    bool ordered = false;
-    if (melee) {
-        int target = 0, tx = 0, ty = 0;
-        unsigned int uid = 0;
-        if (nearestBuilding(memo, state.splitTo, fromArea, lx, ly, target, uid, tx, ty)) {
-            order(melee->tribe, OrderAttackBuilding, target, uid);
-            state.splitOrder = SplitAttacksBuilding;
-            ordered = true;
-        } else if (nearestWall(memo, state.splitTo, fromArea, lx, ly, target, tx, ty)) {
-            order(melee->tribe, OrderAttackWall, target, 0);
-            state.splitOrder = SplitAttacksWall;
-            ordered = true;
-        }
-        if (ordered) {
-            melee->target = target;
-            melee->targetUID = uid;
-            melee->x = x = tx;
-            melee->y = y = ty;
-        }
-    }
-    if (!ordered) {
-        if (state.splitOrder == SplitMoves) return;
-        x = field(state.splitTo, 0x98);
-        y = field(state.splitTo, 0x9C);
-        if (melee) {
-            moveGroup(melee->tribe, x, y);
-            melee->target = state.splitTo;
-            melee->targetUID = 0;
-            melee->x = x;
-            melee->y = y;
-        }
+    const bool defences = (serve == 0 && kept > 1) || !keepOpen(player, state.splitTo);
+    int target = 0, tx = 0, ty = 0;
+    unsigned int uid = 0;
+    const bool found = defences
+        ? nearestDefence(memo, claims, fromArea, lx, ly, target, uid, tx, ty)
+            || nearestBuilding(memo, claims, fromArea, lx, ly, target, uid, tx, ty)
+        : nearestBuilding(memo, claims, fromArea, lx, ly, target, uid, tx, ty)
+            || nearestDefence(memo, claims, fromArea, lx, ly, target, uid, tx, ty);
+    if (found) {
+        order(group.tribe, uid ? OrderAttackBuilding : OrderAttackWall, target, uid);
+        state.splitOrder = uid ? SplitAttacksBuilding : SplitAttacksWall;
+    } else {
         state.splitOrder = SplitMoves;
+        if (group.target == state.splitTo && !group.targetUID) return;
+        target = state.splitTo;
+        tx = kx;
+        ty = ky;
+        moveGroup(group.tribe, tx, ty);
     }
-    if (melee) aggressive(melee->tribe);
-    if (shooters) {
-        moveGroup(shooters->tribe, x, y);
-        shooters->x = x;
-        shooters->y = y;
+    group.target = target;
+    group.targetUID = uid;
+    group.x = tx;
+    group.y = ty;
+    aggressive(group.tribe);
+    if (serve == 0 && shooters) {
+        moveGroup(shooters->tribe, tx, ty);
+        shooters->x = tx;
+        shooters->y = ty;
         aggressive(shooters->tribe);
     }
 }
@@ -601,8 +725,6 @@ void startHunt(void* aic, int player, int share, int wave, int source, LordHuntS
 {
     Candidate list[LordHuntCandidateCapacity];
     int reachable = 0;
-    const int splitTribe = state.splitGroup ? detachedGroups[player][state.splitGroup - 1].tribe : -1;
-    const int shooterTribe = state.shooterGroup ? detachedGroups[player][state.shooterGroup - 1].tribe : -1;
     for (int index = 0; index < census.candidateCount; ++index) {
         const int entry = census.candidates[index];
         if (entry >> 16 != source) continue;
@@ -610,7 +732,7 @@ void startHunt(void* aic, int player, int share, int wave, int source, LordHuntS
         const unsigned int address = unitAddress(unit);
         const int tribe = at<short>(address + 0x2D8);
         if (source == MainArmySource ? tribe <= 0 || tribe >= TribeCapacity || slotOwner[tribe] != player
-                : tribe != splitTribe && tribe != shooterTribe) continue;
+                : !inSplit(player, tribe)) continue;
         if (reachesLord(memo, unit, lord) != Reached) continue;
         const Candidate candidate = {huntRank(at<short>(address + 0x42A)),
             distance(at<short>(address + 0xC4), at<short>(address + 0xC6), lord.x, lord.y), unit};
@@ -725,7 +847,6 @@ void resetLordHuntCensus()
     std::memset(slotOwner, 0, sizeof(slotOwner));
     std::memset(markedCount, 0, sizeof(markedCount));
     std::memset(collecting, 0, sizeof(collecting));
-    std::memset(splitTribes, 0, sizeof(splitTribes));
     for (int player = 1; player <= 8; ++player) {
         // Runs right after the owner dropped the records of vanished tribes.
         LordHuntState& state = lordHunts[player];
@@ -738,8 +859,6 @@ void resetLordHuntCensus()
         if (!ch || (!enabled(ch) && !state.origin) || phase < 1 || phase > 6) continue;
         collecting[player] = 1;
         markOwners(player);
-        if (state.splitGroup) splitTribes[player][0] = detachedGroups[player][state.splitGroup - 1].tribe;
-        if (state.shooterGroup) splitTribes[player][1] = detachedGroups[player][state.shooterGroup - 1].tribe;
     }
 }
 
@@ -757,7 +876,7 @@ void countLordHuntUnit(int unit, int player, int type)
     if (tribe <= 0 || tribe >= TribeCapacity) return;
     int source;
     if (slotOwner[tribe] == player) source = MainArmySource;
-    else if (tribe == splitTribes[player][0] || tribe == splitTribes[player][1]) source = SplitTroopSource;
+    else if (inSplit(player, tribe)) source = SplitTroopSource;
     else return;
     census.candidates[census.candidateCount++] = unit | (source << 16);
 }
@@ -810,7 +929,7 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     // army sieges the castle he hides in; with no such
     // castle the attack ends through the native cleanup.
     if (enabled(ch) && phase == 6 && !change.phase && !state.host && target == state.origin && !state.huntGroup
-        && field(state.origin, 0x3684) == 0 && !(state.splitTo == state.origin && splitTargetHolds(player, state))) {
+        && field(state.origin, 0x3684) == 0 && !(state.splitTo == state.origin && splitAttacks(player, state))) {
         const int lordArea = area(lord.tile);
         bool reachable = !lordArea;
         for (int index = 0; index < census.candidateCount && !reachable; ++index)
@@ -857,9 +976,7 @@ int __cdecl lordHuntBreachOpen(int player)
     int open = 0;
     if (ch && enabled(ch) && state.origin && (target == state.origin || (state.host && target == state.host))) {
         // The native state 6 keeps the attack while either test passes.
-        void* game = reinterpret_cast<void*>(nativeBindings.gameState);
-        open = reinterpret_cast<KeepTest>(nativeBindings.keepWalkTest)(game, player, target)
-            || reinterpret_cast<KeepTest>(nativeBindings.keepBreachTest)(game, player, target) ? 1 : 0;
+        open = keepOpen(player, target) ? 1 : 0;
     }
     if (open && breachNoted[player] != target)
         diagnostic("player %d: the lord of player %d is out of reach; the attack groups take the castle of player %d",

@@ -22,6 +22,11 @@ int tileBuilding(int tile);
 // owner byte (& 7) + 1. `searching` also excludes tiles with logic flag 0x2,
 // which are not attacked as walls.
 bool wallOf(int tile, int player, bool searching);
+// Lookout tower, perimeter and defence turret, square and round tower (OpenSHC BuildingType).
+const int FirstTowerType = 74;
+const int LastTowerType = 78;
+// A standing lookout, turret or tower of `player` on the tile.
+bool towerOf(int tile, int player);
 // The tile's path area (0 = not walkable), as the native path queries read it.
 int area(int tile);
 
