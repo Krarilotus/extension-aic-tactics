@@ -35,11 +35,13 @@ local breachSignature = '85 D2 74 45 3D BA 00 00 00 74 3E 8B C2 69 C0 90 04 00 0
   '6A 00 6A 00 6A 00 51 50 57 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 84 02 01 00 00 C7 44 24 18 01 00 00 00 '..
   'E9 AD 00 00 00 8B 4C 24 28 50 57 E8 ? ? ? ? 85 C0 0F 85 9A 00 00 00 81 7C 24 10 BA 00 00 00'
 local breachMove = '85 C0 0F 84 02 01 00 00'
--- updateAIPlayerState in attack state 6: those orders, then the walking (+26)
--- and the climbing (+52) keep test on the AI and its target; all three
--- failing set state 5.
+-- updateAIPlayerState in attack state 6: those orders (+0, thiscall on the AI
+-- object; edi plus the operand at +15 is the AI's target), then the walking
+-- (+26) and the climbing (+52) keep test on the AI and its target; all three
+-- failing set state 5 and refresh the wall assault's target lists (+79, +87).
 local breachCallerSignature = 'E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? 8B 97 ? ? ? ? 52 56 B9 ? ? ? ? E8 ? ? ? ? '..
-  '85 C0 0F 85 ? ? ? ? 8B 87 ? ? ? ? 50 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? C7 87 ? ? ? ? 05 00 00 00'
+  '85 C0 0F 85 ? ? ? ? 8B 87 ? ? ? ? 50 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? C7 87 ? ? ? ? 05 00 00 00 '..
+  '55 56 8B CB E8 ? ? ? ? 56 8B CB E8'
 -- Attack state 5 after its orders: the walking (+13) and the climbing (+35)
 -- keep test; either passing sets state 6 (+48).
 local assaultTestSignature = '8B 97 ? ? ? ? 52 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 75 1A 8B 87 ? ? ? ? 50 56 B9 ? ? ? ? '..
@@ -199,6 +201,9 @@ function M.resolve(game)
 
   result.keepBreachTest, result.keepWalkTest, result.climbsTowers = keep, walk, climbing
   result.breachLordMove, result.breachAttack, result.breachEnd = breach + 52, breach + 0x49, breach + 0x13E
+  result.breachCall, result.breachOrders, result.breachCastle = caller, breach - 0xEF, read(caller + 15)
+  result.listsPrepare = context.call(caller + 79, 'wall assault target areas')
+  result.listsBuild = context.call(caller + 87, 'wall assault target lists')
   result.walkTestCalls = {approach + 13, assault + 13, caller + 26}
   result.climbTestCalls = {assault + 35, caller + 52}
   result.assignTargets, result.wallSearchCall = assign, assign + 0x163
@@ -217,7 +222,8 @@ function M.preflight(game, hooks)
     local tests = true
     for _, call in ipairs(game.walkTestCalls) do tests = tests and calls(call, hooks.walk) end
     for _, call in ipairs(game.climbTestCalls) do tests = tests and calls(call, hooks.climb) end
-    assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == hooks.breach and tests,
+    assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == hooks.breach and tests
+        and calls(game.breachCall, hooks.dispatch),
       'AIC Tactics: the native breached castle orders were replaced; restart with compatible modules')
     assert(calls(rally, hooks.rally),
       'AIC Tactics: the native attack rally was replaced; restart with compatible modules')
@@ -226,7 +232,7 @@ function M.preflight(game, hooks)
     return
   end
   context.verify(site, 'breached castle orders', breachMove)
-  local tests = true
+  local tests = calls(game.breachCall, game.breachOrders)
   for _, call in ipairs(game.walkTestCalls) do tests = tests and calls(call, game.keepWalkTest) end
   for _, call in ipairs(game.climbTestCalls) do tests = tests and calls(call, game.keepBreachTest) end
   assert(tests, 'AIC Tactics: the native attack state keep tests were replaced; restart with compatible modules')
@@ -258,7 +264,8 @@ end
 -- open(player) == 1 lets the group whose move to the lord failed raid the
 -- castle, and the next groups move to him; 0 ends the orders with 0 as
 -- before. shut(player, castle) == 1 makes a passing keep test of attack
--- states 4 to 6 fail. keeps(player) == 1 leaves the attack groups where they
+-- states 4 to 6 fail, and makes the orders of attack state 6 end with 0
+-- before they start. keeps(player) == 1 leaves the attack groups where they
 -- stand instead of the rally move of attack state 1. skips(player) == 1
 -- passes the readiness test of attack state 2.
 function M.install(game, open, shut, keeps, skips)
@@ -299,6 +306,22 @@ done:
     ]], {keepTest = native, keepShut = shut})
   end
   local walk, climb = test(game.keepWalkTest), test(game.keepBreachTest)
+  -- The orders of attack state 6, thiscall with the AI at [esp+4]; edi holds
+  -- the AI's player offset.
+  local dispatch = core.allocateAssembly([[
+    push ecx
+    push dword [edi + castle]
+    push dword [esp + 12]
+    call keepShut
+    add esp, 8
+    pop ecx
+    test eax, eax
+    jnz shut
+    jmp orders
+shut:
+    xor eax, eax
+    ret 4
+  ]], {castle = game.breachCastle, keepShut = shut, orders = game.breachOrders})
   local rally = core.allocateAssembly([[
     push ecx
     push dword [esp + 8]
@@ -324,11 +347,12 @@ passed:
     ret 4
   ]], {skips = skips, attackReady = game.attackReady})
   core.writeCode(site, {core.jmpTo(hook), 0x90, 0x90, 0x90})
+  core.writeCode(game.breachCall, {core.callTo(dispatch)})
   for _, call in ipairs(game.walkTestCalls) do core.writeCode(call, {core.callTo(walk)}) end
   for _, call in ipairs(game.climbTestCalls) do core.writeCode(call, {core.callTo(climb)}) end
   core.writeCode(game.rallyCall, {core.callTo(rally)})
   core.writeCode(game.readyCall, {core.callTo(ready)})
-  return {breach = hook, walk = walk, climb = climb, rally = rally, ready = ready}
+  return {breach = hook, dispatch = dispatch, walk = walk, climb = climb, rally = rally, ready = ready}
 end
 
 return M

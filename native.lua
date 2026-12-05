@@ -487,8 +487,8 @@ coordinated:
   end
   -- Lord hunt runs inside the combat owner's per-AI attack update, monthly
   -- target selection and unit census; its own hooks are in the native orders
-  -- after a breach, the keep tests of attack states 4 to 6 and the rally move
-  -- of attack state 1.
+  -- after a breach and their call in attack state 6, the keep tests of attack
+  -- states 4 to 6 and the rally move of attack state 1.
   local huntHooks
   function native.preflightLordHunt()
     native.preflightCombat()
@@ -508,6 +508,8 @@ coordinated:
     core.writeInteger(native.lordHuntCycle, game.assignTargets)
     core.writeInteger(native.lordHuntCycle + 4, counter or 0)
     core.writeInteger(native.lordHuntCycle + 8, counter and length or 0)
+    core.writeInteger(native.lordHuntCycle + 12, game.listsPrepare)
+    core.writeInteger(native.lordHuntCycle + 16, game.listsBuild)
     huntHooks = bindings.install(game, native.lordHuntBreachOpen, native.lordHuntKeepShut,
       native.lordHuntKeepsPlace, native.lordHuntSkipsWait)
   end

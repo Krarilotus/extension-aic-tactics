@@ -19,7 +19,7 @@ int lordHuntSiegeFallback = 0;
 int lordHuntShareFallback = 50;
 int lordHuntSplitFallback = 50;
 int lordHuntBreachBuildingsFallback = 0;
-unsigned int lordHuntCycle[3];
+unsigned int lordHuntCycle[5];
 LordHuntState lordHunts[9];
 LordHuntCensus lordHuntCensus[9];
 int lordHuntUnits[9];
@@ -698,12 +698,12 @@ bool followedLord(int player, int castle, Lord& lord)
 
 // The first group of the native breach orders: the first live group in the
 // order of their slots, without the backup slots 186 to 188 that they never
-// send to the lord.
+// send to the lord and the moat diggers of slot 17, who keep their job.
 int firstAttackGroup(int player)
 {
-    static const int slots[16] = {192, 193, 194, 195, 196, 197, 198, 199, 190, 191, 12, 11, 189, 15, 16, 17};
+    static const int slots[15] = {192, 193, 194, 195, 196, 197, 198, 199, 190, 191, 12, 11, 189, 15, 16};
     const unsigned int address = playerAddress(player);
-    for (int index = 0; index < 16; ++index) {
+    for (int index = 0; index < 15; ++index) {
         const int tribe = at<short>(address + 0x310C + slots[index] * 2);
         if (tribe > 0 && tribe < TribeCapacity
             && at<unsigned int>(tribeAddress(tribe) + 0x34) == at<unsigned int>(address + 0x329C + slots[index] * 4)
@@ -770,37 +770,45 @@ void attackLordStructure(void* aic, int player, LordHuntState& state, const Lord
         player, state.origin);
 }
 
-// In attack state 6 with the setting on, the units of the roles that
-// UCP2-Legacy ai_attackwave's cycle serves before a breach (main army, siege
-// defence, vanguard and assassins) each take one step of that cycle, from its
-// own counter, once per stay in state 6. The units whose step picks buildings
-// move into one record, whose units the native wall assault assignment gives
-// buildings (kind 0x3F5), as the cycle does before a breach; the others keep
-// the native orders to the lord. The record returns when state 6 ends or the
-// target has no building left.
+// In attack state 6 with the setting on and ai_attackwave's cycle in place,
+// the units of the roles that cycle serves before a breach (main army, siege
+// defence, vanguard and assassins) each take one step of it, from its own
+// counter, once per stay in state 6. The units whose step picks buildings
+// move into one record and the native stop order ends their wall orders. At
+// the next AI update and every ReorderTicks after (startTick), the native
+// refresh of the wall assault's target lists and its assignment give the
+// record's idle units buildings (kind 0x3F5), as the cycle does before a
+// breach; the others keep the native orders to the lord. The record returns
+// when state 6 ends, the setting or the cycle is off, or the target has no
+// building left.
 void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, const LordHuntCensus& census,
     int castle, int phase)
 {
-    if (phase != 6) state.phase &= ~LordHuntBreachSplit;
-    const bool on = phase == 6 && setting(lordHuntBreachBuildings, ch, lordHuntBreachBuildingsFallback) == 1;
-    const Assign assign = reinterpret_cast<Assign>(lordHuntCycle[0]);
-    void* tribes = reinterpret_cast<void*>(nativeBindings.tribes);
+    int* counter = reinterpret_cast<int*>(lordHuntCycle[1]);
+    const int length = static_cast<int>(lordHuntCycle[2]);
+    const bool on = phase == 6 && counter && length > CycleBuildingStep
+        && setting(lordHuntBreachBuildings, ch, lordHuntBreachBuildingsFallback) == 1;
+    if (!on) state.phase &= ~LordHuntBreachSplit;
     const int record = breachRecord(player);
     if (record >= 0) {
-        if (detachedGroups[player][record].target) return;
+        DetachedGroup& group = detachedGroups[player][record];
+        if (group.target) return;
         int reference = record + 1;
-        if (!on || !assign || field(castle, 0x3684) <= 0 || detachedGroupSize(player, record) <= 0)
+        const unsigned int tick = at<unsigned int>(nativeBindings.gameTick);
+        if (!on || field(castle, 0x3684) <= 0 || detachedGroupSize(player, record) <= 0)
             handBack(aic, player, state, reference);
-        else assign(tribes, detachedGroups[player][record].tribe, BuildingsKind);
+        else if (tick - group.startTick >= ReorderTicks) {
+            reinterpret_cast<KeepTest>(lordHuntCycle[3])(aic, player, 0);
+            reinterpret_cast<PlayerAction>(lordHuntCycle[4])(aic, player);
+            reinterpret_cast<Assign>(lordHuntCycle[0])(reinterpret_cast<void*>(nativeBindings.tribes), group.tribe,
+                BuildingsKind);
+            group.startTick = tick;
+        }
         return;
     }
     if (!on || (state.phase & LordHuntBreachSplit)) return;
-    state.phase |= LordHuntBreachSplit;
-    int* counter = reinterpret_cast<int*>(lordHuntCycle[1]);
-    const int length = static_cast<int>(lordHuntCycle[2]);
-    if (!assign || !counter || length <= CycleBuildingStep) return;
     int picks[LordHuntCandidateCapacity];
-    int count = 0, cycled = 0;
+    int count = 0, cycled = 0, step = *counter;
     for (int index = 0; index < census.candidateCount; ++index) {
         const int entry = census.candidates[index];
         const unsigned int address = unitAddress(entry & 0xFFFF);
@@ -808,22 +816,25 @@ void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, con
         const int tribe = at<short>(address + 0x2D8);
         if (entry >> 16 != MainArmySource || (role != 12 && role != 13 && role != 19 && role != 20)
             || tribe <= 0 || tribe >= TribeCapacity || slotOwner[tribe] != player) continue;
-        const int step = *counter;
-        *counter = step + 1 < length ? step + 1 : 0;
-        ++cycled;
         if (step >= CycleBuildingStep) picks[count++] = entry & 0xFFFF;
+        step = step + 1 < length ? step + 1 : 0;
+        ++cycled;
     }
+    const int index = count ? openDetachedGroup(player, BreachDuty) : -1;
+    if (count && index < 0) return;
+    *counter = step;
+    state.phase |= LordHuntBreachSplit;
     if (!count) return;
-    const int index = openDetachedGroup(player, BreachDuty);
-    if (index < 0) return;
     for (int pick = 0; pick < count; ++pick) moveUnitToDetachedGroup(player, index, picks[pick]);
     int reference = index + 1;
     if (detachedGroupSize(player, index) <= 0) {
         handBack(aic, player, state, reference);
         return;
     }
-    aggressive(detachedGroups[player][index].tribe);
-    assign(tribes, detachedGroups[player][index].tribe, BuildingsKind);
+    DetachedGroup& group = detachedGroups[player][index];
+    order(group.tribe, OrderStop, 0, 0);
+    aggressive(group.tribe);
+    group.startTick = 0;
     diagnostic("player %d: %d of %d troops split off to the buildings of player %d", player, count, cycled, castle);
 }
 
@@ -1201,8 +1212,8 @@ int __cdecl lordHuntKeepShut(int player, int castle)
     Reach memo = {player, 0};
     const int shut = lordReached(player, lordHunts[player], lord, memo) ? 0 : 1;
     if (shut && breachNoted[player] != castle)
-        diagnostic("player %d: the castle of player %d is open, the lord of player %d out of reach; the wall assault goes on",
-            player, castle, lordHunts[player].origin);
+        diagnostic("player %d: the lord of player %d is out of reach in the castle of player %d; the wall assault goes on",
+            player, lordHunts[player].origin, castle);
     breachNoted[player] = shut ? castle : 0;
     return shut;
 }

@@ -21,8 +21,9 @@ extern int lordHuntSplitFallback;
 extern int lordHuntBreachBuildingsFallback;
 // The native per-unit wall assault assignment (tribes, tribe, kind), the
 // address of UCP2-Legacy ai_attackwave's target cycle counter (0 without that
-// cycle) and its slider value.
-extern unsigned int lordHuntCycle[3];
+// cycle), its slider value, and the two native steps that refresh the wall
+// assault's target lists (aic, player, 0) and (aic, player).
+extern unsigned int lordHuntCycle[5];
 
 enum LordHuntPhase {
     LordHuntHidingDecided = 1,  // the attack has followed the lord to a shelter
@@ -97,9 +98,10 @@ int lordHuntSiegeCastle(int player, int opponent);
 // castle open and a unit of the attack reaches him; 0 keeps the native end of
 // the orders.
 int __cdecl lordHuntBreachOpen(int player);
-// A native keep test of attack states 4 to 6 found `castle` open to `player`:
-// 1 makes it fail, in an attack lord hunt follows while no unit of the attack
-// reaches the lord (off his keep), so the wall assault of state 5 goes on.
+// A native keep test of attack states 4 to 6 found `castle` open to `player`,
+// or the orders of attack state 6 are about to start: 1 makes the test fail or
+// the orders end with 0, in an attack lord hunt follows while no unit of the
+// attack reaches the lord (off his keep), so the wall assault of state 5 goes on.
 int __cdecl lordHuntKeepShut(int player, int castle);
 // Native attack state 1 is about to move every attack group to the rally by
 // the AI's own castle: 1 leaves them where they stand, once, after lord hunt
