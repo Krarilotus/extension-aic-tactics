@@ -1,6 +1,7 @@
 # 0.0.35
 
 - An AI loaded during a rally or assault on another opponent than the ally's accepted attack order plans it again for the ordered one, also when the game's monthly target choice already took the ordered player.
+- Coordinated siege harassment: an AI's only harassment engine advances after the one-month wait instead of waiting for a second one. With `SiegeHarassMinEngines` of 2 or more, two or more engines still advance as a pair.
 
 # 0.0.34
 
