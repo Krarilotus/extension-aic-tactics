@@ -792,6 +792,10 @@ handled:
     require('siege-tower-crew').register(modules['improved-siegeengines'], native, game, towerFallback)
     towerRegistered = true
   end
+  function native.configureRaidRetarget(fallback)
+    assert(type(fallback) == 'boolean', 'AIC Tactics: raidRetarget must be boolean')
+    core.writeInteger(native.raidRetargetFallback, native.enableOptional('RaidRetarget', fallback) and 1 or 0)
+  end
   function native.configureTowerCrew(fallback)
     towerFallback = fallback
     native.enableOptional('TowerCrew', fallback)
@@ -859,7 +863,8 @@ handled:
   optional('Recruitment', 'weighted recruitment', recruitment)
   optional('Composition', 'defender composition', recruitment, 'Recruitment')
   optional('Combat', 'attack control', combat)
-  optional('Raids', 'raid targeting', plus(combat, 'Siege', 'RaidPhase'), 'Combat')
+  optional('Raids', 'raid targeting', plus(combat, 'Siege', 'RaidPhase', 'Area'), 'Combat')
+  optional('RaidRetarget', 'raid retargeting', plus(combat, 'Siege', 'RaidPhase', 'RaidChoice', 'Area'))
   optional('SafePlacement', 'safe siege placement', siege)
   optional('SiegePayment', 'siege resource payment', siege, 'SafePlacement')
   optional('SiegeHarassment', 'coordinated siege harassment', plus(siege, 'GroupMove'), 'SafePlacement',

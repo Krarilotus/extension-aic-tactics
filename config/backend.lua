@@ -33,6 +33,7 @@ function M.new(native)
     if core.readInteger(native.siegePaymentFallback) ~= 0 then return true end
     if core.readInteger(native.siegeHarassFallback) ~= 0 then return true end
     if core.readInteger(native.largeSiegeFallback) ~= 0 then return true end
+    if core.readInteger(native.raidRetargetFallback) ~= 0 then return true end
     if core.readInteger(native.attackWaveFallback) ~= 0 then return true end
     if core.readInteger(native.allyFallback) ~= 0 or core.readInteger(native.allyFallback + 4) ~= 0 then
       return true

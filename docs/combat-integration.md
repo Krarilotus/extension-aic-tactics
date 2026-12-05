@@ -161,7 +161,10 @@ check is clear, even while its troops still fight; a held slot finishes its
 fight at the gathering point.
 
 A group raids until it is destroyed. A lost target is replaced at the group's
-next decision; a group stays where it is when its path checks fail. When every
+next decision. When its target cannot be reached, the group searches all its
+candidates over its next decisions and keeps its current order meanwhile; the
+first reachable candidate becomes its target. After two searches in a row
+without one, the group goes home and searches again at its next decision. When every
 candidate is too exposed or taken by another group, the group keeps its current
 order and decides again later. When its scope has no raidable building left, a
 group goes home and its troops join the native raid slots, at most 16 per AI
@@ -171,8 +174,9 @@ Each group reserves one building ID/UID. Other groups skip it; excess groups wai
 when no distinct safe target is available. Invalid/reused buildings, allies and
 retiring groups release reservations.
 
-Selection reads at most seven native 100-building lists and keeps eight candidates.
-One group receives at most two native area-path checks per AI update. Round-robin
+Selection reads at most seven native 100-building lists and ranks up to 800 candidates.
+One group receives at most two native area-path checks per AI update; within one
+decision a candidate in an area that already failed fails without another check. Round-robin
 decisions and saved pending flags service every group after `RaidRetargetDelay`;
 no competing clock is added. Group state 3 is pending deletion and cannot receive troops.
 
@@ -204,6 +208,18 @@ path access. Distance or economic value alone cannot admit an inaccessible castl
 interior. Prices and cell risk are cached within one decision, not across changing
 simulation state. Preset weights and maximum group count still need measured fixtures.
 
+## Native raid retargeting
+
+The hidden module switch `raidRetarget` (default off) acts on AIs that raid
+natively, at the ordinary raid slots' building choice (180, 183 to 185). The
+game's choice stays when the group can walk to it, using the native area test
+of the moving raid slots. Otherwise the raid opponent's other raidable buildings
+(the categories above) are tested in list order, two per decision, and the
+search continues at the slot's next decision; the game's choice keeps its order
+meanwhile. After two searches in a row without a reachable building the group
+goes to its campfire and the raid has no building, as when the game finds none.
+Fighting groups and groups that keep their target are not touched.
+
 ## Save, replay and performance gates
 
 Configuration ABI is 352 bytes per character. State format 19 includes native AIC
@@ -216,7 +232,7 @@ time: format 14 gains each ally record's relief size, format 15 each lord hunt's
 shelter tick and host (an attack that had turned back from a hiding castle checks
 the hiding again), format 16 an empty patrol route for native slot 15 and the
 leader position in place of the best distance, and format 17 (AIC Tactics 0.0.29
-to 0.0.31) loads as it is; two spare words of each raid record are restored as 0.
+to 0.0.31) loads as it is; the spare word of each raid record is restored as 0.
 Format 18 is refused; this holds only if no released build wrote it, which is still
 being checked. The 64-character package
 fingerprint after the header of earlier saves is dropped. The reader takes the

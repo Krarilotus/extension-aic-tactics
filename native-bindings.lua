@@ -18,7 +18,7 @@ local names = {'gameTick','rngState','rngValue','rngNext','initialDefenseTicks',
     'distanceLayers','distanceLayerIndex','tribeRallyPoints','tribeRallyCount','keepWalkTest','keepBreachTest','climbsTowers',
     'siegeAnglePlacedBuilding','siegeTentCommands','siegeTentCrews',
     'resourceGain','destroyBuilding','deleteFlag','gameMode','siegeCharge','buildingRefund',
-    'tribeInstruction','tribeAttackWave'}
+    'tribeInstruction','tribeAttackWave','raidChoice'}
 local function ownerLayout()
   local layout = modules.aicloader:getNativeAICLayout()
   assert(type(layout) == 'table' and layout.version == 1 and layout.characters == 16 and layout.stride == 676
@@ -58,6 +58,7 @@ local owners = {
   Market = {'native-combat-bindings', 'resolveMarket'},
   Combat = {'native-combat-bindings'},
   RaidPhase = {'native-combat-bindings', 'resolveRaidPhase'},
+  RaidChoice = {'native-combat-bindings', 'resolveRaidChoice'},
   Siege = {'native-siege-bindings'},
   GroupMove = {'native-siege-bindings', 'resolveGroupMove'},
   Engineer = {'native-role-bindings'},

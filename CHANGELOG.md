@@ -1,3 +1,8 @@
+# 0.0.34
+
+- Raids whose target cannot be reached take another reachable building and go home when there is none. Split raid groups search all their candidates over their next decisions; native raids do it with the hidden module switch `raidRetarget` (default off).
+- Lord hunt stays on when a balance module, such as Rebalancer loaded before AIC Tactics, changes which unit types climb walls and towers (up to eight types). The hunt uses the changed flags.
+
 # 0.0.33
 
 - Attack patrols have one mode, `AICTactics_PatrolMode` and the launcher option `patrolMode`: `Vanilla` (the game's order, the first group only), `Spread` (every group evenly spaced round the target castle, all circling it the same way) and `Routes` (Smarter Patrols' routes). `Wing`, `Mirror` and `PatrolSpacing` are gone. Earlier order and formation fields and settings load as a mode; `PatrolSpacing` is accepted and has no effect.

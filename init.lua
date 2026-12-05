@@ -14,6 +14,7 @@ local function enable(self, config)
   local largerSiege = option(config, 'largerSiegeForces', false)
   local roleCounting = option(config, 'correctEngineerRoleCounting', false)
   local towerCrew = option(config, 'siegeTowerCrew', false)
+  local raidRetarget = option(config, 'raidRetarget', false)
   local diagnostics = option(config, 'diagnostics', false)
   local patrols = {require('config.attacks').fallbacks(config)}
   local hunt = {require('config.lord-hunt').fallbacks(config)}
@@ -80,6 +81,7 @@ local function enable(self, config)
   native.configureAttackWave(require('config.attacks').waveFallback(config))
   native.configureAllies(allies)
   native.configureTowerCrew(towerCrew)
+  native.configureRaidRetarget(raidRetarget)
   if diagnostics then
     local ok, problem = pcall(function()
       core.writeInteger(native.diagnosticsLog, utils.createLuaFunctionWrapper(function(registers)

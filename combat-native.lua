@@ -1,7 +1,7 @@
 local M = {}
 
 function M.attach(native)
-  local installed, censusInstalled, raidsInstalled = false, false, false
+  local installed, censusInstalled, raidsInstalled, retargetInstalled = false, false, false, false
   local game = native.game
   local sites, originals, calls = game.combatSites, game.combatOriginals, game.combatCalls
   local function loadSites()
@@ -116,6 +116,23 @@ function M.attach(native)
     raidsInstalled = true
     -- The raid policies act once every raid hook is in place.
     core.writeInteger(native.raidCountActive, 1)
+  end
+
+  function native.preflightRaidRetarget()
+    if retargetInstalled then return end
+    assert(context.call(game.raidChoiceCall,'raid building choice')==game.raidChoice,
+      'AIC Tactics: native raid building choice was replaced')
+  end
+
+  function native.activateRaidRetarget()
+    if retargetInstalled then return end
+    native.preflightRaidRetarget()
+    -- The raid group in EDI becomes the second fastcall argument.
+    call(game.raidChoiceCall, core.allocateAssembly([[
+      mov edx, edi
+      jmp choose
+    ]], {choose=native.chooseRaidBuilding}))
+    retargetInstalled = true
   end
 
   -- Legacy ai_attacktarget's short jump at the native target choice. Its
