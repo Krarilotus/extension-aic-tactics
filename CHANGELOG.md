@@ -1,3 +1,7 @@
+# 0.0.35
+
+- An AI loaded during a rally or assault on another opponent than the ally's accepted attack order plans it again for the ordered one, also when the game's monthly target choice already took the ordered player.
+
 # 0.0.34
 
 - Raids whose target cannot be reached take another reachable building and go home when there is none. Split raid groups search all their candidates over their next decisions; native raids do it with the hidden module switch `raidRetarget` (default off).

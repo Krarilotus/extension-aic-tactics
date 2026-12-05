@@ -429,14 +429,19 @@ void __fastcall updateOffensiveArmy(void* aic, void*, int player)
     const int ordered = allyOrder(player);
     if (ordered && phase <= 6) {
         int& target = at<int>((nativeBindings.players + 0x2BD8) + player * PlayerStride);
+        // A committed opponent is the castle the rally or assault under way was
+        // planned for; the monthly native selection may already have set the
+        // target to the ordered player.
+        const bool other = target != ordered
+            || (committedAttackActive(player) && targetStates[player].player != ordered);
         // An assault on another castle ends through the native cleanup; the
         // order launches after it.
-        const bool elsewhere = target != ordered && phase >= 3;
+        const bool elsewhere = other && phase >= 3;
         TargetContext context;
         if (targetPolicyActive(player) && readTargetContext(player, context))
             commitToOrder(player, ordered, !elsewhere && phase != 0, context);
         if (elsewhere) phase = 8;
-        else if (target != ordered) {
+        else if (other) {
             // A rally on another castle is planned again for the ordered one.
             target = ordered;
             if (phase != 0) phase = 1;
