@@ -11,10 +11,10 @@ siegeScreen_engineApproach: Devant les engins de siège
 siegeScreen_native: Comportement du jeu
 siegeTowerCrew: Équipage de tour de siège
 siegeTowerCrew_descr: Embarque la défense de siège dans les tours allant vers les murs. Nécessite des tours escaladables dans Improved Siegeengines.
-allyRelief: Renforts aux alliés
-allyRelief_descr: Les alliés IA envoient des troupes d’attaque inactives aux alliés menacés et sur demande humaine.
-allyGoods: Biens et or aux alliés
-allyGoods_descr: Les IA plus pauvres demandent biens et or de recrutement aux alliés plus forts ; les humains reçoivent de l’or sur demande.
+allyRelief: "Renforts aux alliés"
+allyRelief_descr: "Les alliés IA envoient des troupes d’attaque inactives aux alliés menacés et sur demande humaine."
+allyGoods: "Biens et or aux alliés"
+allyGoods_descr: "Les IA plus pauvres demandent biens et or de recrutement aux alliés plus forts ; les humains reçoivent de l’or sur demande."
 ai: IA
 improvements: Améliorations
 attack_patrols: Patrouilles d’attaque

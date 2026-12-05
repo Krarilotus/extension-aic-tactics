@@ -11,10 +11,10 @@ siegeScreen_engineApproach: 攻城器械前方
 siegeScreen_native: 游戏行为
 siegeTowerCrew: 攻城塔乘员
 siegeTowerCrew_descr: 让攻城护卫队登上驶向城墙的攻城塔。需在 Improved Siegeengines 中启用可登攻城塔。
-allyRelief: 盟友援军支援
-allyRelief_descr: AI 盟友向受威胁的盟友以及请求支援的人类盟友派出空闲进攻部队。
-allyGoods: 盟友物资与金币
-allyGoods_descr: 较弱的 AI 向较强盟友请求物资与招募金币；人类在请求时获得金币。
+allyRelief: "盟友援军支援"
+allyRelief_descr: "AI 盟友向受威胁的盟友以及请求支援的人类盟友派出空闲进攻部队。"
+allyGoods: "盟友物资与金币"
+allyGoods_descr: "较弱的 AI 向较强盟友请求物资与招募金币；人类在请求时获得金币。"
 ai: AI
 improvements: 改进
 attack_patrols: 进攻巡逻队
