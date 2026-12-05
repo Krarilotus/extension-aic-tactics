@@ -14,7 +14,7 @@ function M.new(native)
     for index = 0, players * groups - 1 do
       local start = index * words + 1
       range(values[start], 1249)
-      range(values[start + 2], 5)
+      range(values[start + 2], 6)
       if values[start + 2] == 0 then range(values[start], 0) end
       range(values[start + 8], native.game.unitCapacity)
       range(values[start + 9], 1)

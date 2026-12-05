@@ -32,7 +32,8 @@ int area(int tile);
 
 // Detached attack groups: troops an AI duty moves out of the native role
 // slots into a tribe of their own (a lord hunt, a split assault, an extra
-// patrol, an ally relief force, an extra siege-defence group). The native AI
+// patrol, an ally relief force, an extra siege-defence group, the troops a
+// breach sends at the lord's building or at buildings). The native AI
 // never orders a tribe outside its slot table, so the owning duty does, and
 // the record below is saved so a reload continues the same duty with the
 // same troops.
@@ -43,7 +44,8 @@ enum GroupDuty {
     SplitDuty = 3,
     ReliefDuty = 4,
     SiegeDefenceDuty = 5,
-    GroupDutyCount = 6
+    BreachDuty = 6,
+    GroupDutyCount = 7
 };
 
 struct DetachedGroup {

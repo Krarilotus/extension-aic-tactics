@@ -3,7 +3,7 @@ local lordHunt = require('config.lord-hunt')
 local patrolArrays = require('config.attacks').arrays
 local routesFormation = require('config.attacks').formations.Routes
 local M = {}
-local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntShare', 'lordHuntSplit'}
+local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntShare', 'lordHuntSplit', 'lordHuntBreachBuildings'}
 -- Per-AI ally settings: one word per setting and character (src/allies.cpp allySettings).
 local allyWords = #require('config.allies').settings
 

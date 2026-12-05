@@ -4,7 +4,7 @@
 -- AICTactics_LordHuntSwitchPercent is accepted and has no effect.
 local ignored = 'AICTactics_LordHuntSwitchPercent'
 local M = {fields = {'AICTactics_LordHuntRetarget', 'AICTactics_LordHuntSiege',
-  ignored, 'AICTactics_LordHuntShare', 'AICTactics_LordHuntSplitShare'}}
+  ignored, 'AICTactics_LordHuntShare', 'AICTactics_LordHuntSplitShare', 'AICTactics_LordHuntBreachBuildings'}}
 local sieges = {HidingCastle = 0, HomeCastle = 1}
 local percents = {'AICTactics_LordHuntShare', 'AICTactics_LordHuntSplitShare'}
 
@@ -26,7 +26,9 @@ function M.prepare(previous, spec, resetting, check)
     end
   end
   local retarget, siege = result.AICTactics_LordHuntRetarget, result.AICTactics_LordHuntSiege
+  local buildings = result.AICTactics_LordHuntBreachBuildings
   assert(retarget == nil or type(retarget) == 'boolean', 'AICTactics_LordHuntRetarget must be boolean')
+  assert(buildings == nil or type(buildings) == 'boolean', 'AICTactics_LordHuntBreachBuildings must be boolean')
   assert(siege == nil or type(siege) == 'string', 'AICTactics_LordHuntSiege must be a string')
   check(siege == nil or sieges[siege] ~= nil, 'AICTactics_LordHuntSiege must be HidingCastle or HomeCastle')
   for _, field in ipairs(percents) do
@@ -36,7 +38,8 @@ function M.prepare(previous, spec, resetting, check)
   end
   local function stored(value) return value == nil and 0 or value + 1 end
   return result, {retarget == nil and 0 or retarget and 2 or 1, siege == nil and 0 or sieges[siege] + 1,
-    stored(result.AICTactics_LordHuntShare), stored(result.AICTactics_LordHuntSplitShare)}
+    stored(result.AICTactics_LordHuntShare), stored(result.AICTactics_LordHuntSplitShare),
+    buildings == nil and 0 or buildings and 2 or 1}
 end
 
 function M.active(candidate)
@@ -63,7 +66,8 @@ function M.fallbacks(config)
   local siege = option(config, 'lordHuntSiege', 'HidingCastle', sieges)
   local share = option(config, 'lordHuntShare', 0, nil, 0, 100)
   local split = option(config, 'lordHuntSplitShare', 50, nil, 0, 100)
-  return retarget and 1 or 0, sieges[siege], share, split
+  local buildings = option(config, 'lordHuntBreachBuildings', false)
+  return retarget and 1 or 0, sieges[siege], share, split, buildings and 1 or 0
 end
 
 return M

@@ -391,6 +391,10 @@
       "maximum": 100,
       "description": "Percent of the army sent to the castle without the full siege. Absent uses the module setting (default 50)."
     },
+    "AICTactics_LordHuntBreachBuildings": {
+      "type": "boolean",
+      "description": "Once a unit of the attack reaches the lord after a breach, the main army, siege defence, vanguard and assassin troops keep splitting off to the target's buildings at UCP2-Legacy ai_attackwave's building share; the others go for the lord. Without ai_attackwave it has no effect. Absent uses the module setting (default false)."
+    },
     "AICTactics_AllyRelief": {
       "type": "boolean",
       "description": "Send part of the idle attack army to an ally (human or AI) whose home is under attack, and when a human ally asks for help. false keeps the native help. Absent uses the module setting (default false)."

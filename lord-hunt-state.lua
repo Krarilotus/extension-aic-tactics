@@ -32,7 +32,7 @@ function M.new(native)
       local start = player * recordWords + 1
       range(values[start], 8)
       for offset = 2, 3 do range(values[start + offset], 8) end
-      range(values[start + 4], 15)
+      range(values[start + 4], 31)
       range(values[start + 5], 2147483647)
       reference(player, values[start + 6], huntDuty)
       reference(player, values[start + 7], splitDuty)

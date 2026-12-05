@@ -12,9 +12,9 @@ local header16, routes16, routeWords16 = 'AICTACT\016', 9, 9
 local header15, huntWords15 = 'AICTACT\015', 17
 -- Format 14 has no reliefSize word at the end of each player's ally record.
 local header14, allyWords14 = 'AICTACT\014', 65
-local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntShare', 'lordHuntSplit'}
+local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntShare', 'lordHuntSplit', 'lordHuntBreachBuildings'}
 local huntFallbacks = {'lordHuntRetargetFallback', 'lordHuntSiegeFallback', 'lordHuntShareFallback',
-  'lordHuntSplitFallback'}
+  'lordHuntSplitFallback', 'lordHuntBreachBuildingsFallback'}
 local configurationBytes, aicBytes, censusWords, harassWords = 16 * 352, 16 * 676, 9 * 80, 9 * 9
 -- The saved identity: the header, 10 words for all AIs, 5 words for each of
 -- the AIs 1 to 16, and the configuration and AIC records of the AIs 1 to 16.

@@ -27,25 +27,43 @@ local targetableSignature = '8B 4C 24 04 69 C9 F4 39 00 00 53 0F B6 1D ? ? ? ? 5
   '85 F6 8D 50 2E 7E ? 55 57 8D A9 ? ? ? ? 89 74 24 14 0F BF 75 00 85 F6 74 ? 33 C9 85 D2 7E ? '..
   '8B FE 69 FF 2C 03 00 00 0F BF BF ? ? ? ?'
 -- sendUnitsToAttackBreachedCastle, after the test that ai_attackwave NOPs:
--- the first attack group moves to the target's lord (edx, [esp+0x20]). A
--- failed move (+52) returns 0 for the whole call (+0x13E); a group's attack on
--- the castle starts at +0x49 with its role (eax, [esp+0x10]) and the tribe in
--- edi. The AI is the argument at [esp+0x38].
+-- a group moves to the target's lord (edx, [esp+0x20]). A failed move (+52)
+-- returns 0 for the whole call (+0x13E); a group's raid on the castle starts
+-- at +0x49 with its role (eax, [esp+0x10]) and the tribe in edi. The AI is the
+-- argument at [esp+0x38].
 local breachSignature = '85 D2 74 45 3D BA 00 00 00 74 3E 8B C2 69 C0 90 04 00 00 0F BF 88 ? ? ? ? 0F BF 80 ? ? ? ? '..
   '6A 00 6A 00 6A 00 51 50 57 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 84 02 01 00 00 C7 44 24 18 01 00 00 00 '..
   'E9 AD 00 00 00 8B 4C 24 28 50 57 E8 ? ? ? ? 85 C0 0F 85 9A 00 00 00 81 7C 24 10 BA 00 00 00'
 local breachMove = '85 C0 0F 84 02 01 00 00'
--- The loop's lord-moved flag ([esp+0x18]) before that move, and the raid
--- order of a group (+0x4F, giveSomeRaidCommand(tribe, role)): the tribe's
--- player and its raid target building, after the roles it never raids.
-local breachFlag = '83 7C 24 18 00'
-local raidSignature = '55 8B 6C 24 08 56 8B F5 69 F6 ? ? ? ? 8B 86 ? ? ? ? 0F BF 96 ? ? ? ? 57 8B 7C 24 14 '..
-  '81 FF BA 00 00 00'
--- updateAIPlayerState in attack state 6: those orders, then the walking and
--- the climbing keep test on the AI and its target; all three failing set
--- state 5.
+-- updateAIPlayerState in attack state 6: those orders, then the walking (+26)
+-- and the climbing (+52) keep test on the AI and its target; all three
+-- failing set state 5.
 local breachCallerSignature = 'E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? 8B 97 ? ? ? ? 52 56 B9 ? ? ? ? E8 ? ? ? ? '..
   '85 C0 0F 85 ? ? ? ? 8B 87 ? ? ? ? 50 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? C7 87 ? ? ? ? 05 00 00 00'
+-- Attack state 5 after its orders: the walking (+13) and the climbing (+35)
+-- keep test; either passing sets state 6 (+48).
+local assaultTestSignature = '8B 97 ? ? ? ? 52 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 75 1A 8B 87 ? ? ? ? 50 56 B9 ? ? ? ? '..
+  'E8 ? ? ? ? 85 C0 0F 84 ? ? ? ? 5D C7 87 ? ? ? ? 06 00 00 00'
+-- Attack state 4: the walking keep test (+13); passing jumps (+20) to that
+-- state 6, else state 5.
+local approachTestSignature = '8B 8F ? ? ? ? 51 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? 56 8B CB '..
+  'C7 87 ? ? ? ? 05 00 00 00 E8'
+-- The state-5 wall assault of the main army, slots 192 to 199: each group's
+-- units get targets of kind 0x3F2 from the per-unit assignment (+104), a
+-- method of the tribe table (+91).
+local mainAssaultSignature = '8B 44 24 04 69 C0 F4 39 00 00 83 B8 ? ? ? ? 00 74 68 55 56 57 33 F6 8D B8 ? ? ? ? '..
+  '8B FF 0F BF 0F 85 C9 74 46 8B 54 24 10 8B C1 69 D2 7D 0E 00 00 69 C0 ? ? ? ? 8B A8 ? ? ? ? 03 D6 '..
+  '3B 2C 95 ? ? ? ? 75 23 66 83 B8 ? ? ? ? 00 74 19 68 F2 03 00 00 51 B9 ? ? ? ? 66 C7 80 ? ? ? ? 02 00 '..
+  'E8 ? ? ? ? 83 C6 01 83 C7 02 83 FE 08'
+-- The assignment: the tribe (ebx) and its first unit; its wall search for kind
+-- 0x3F2 (+0x163), which UCP2-Legacy ai_attackwave replaces with a jump.
+local assignSignature = '83 EC 14 53 8B 5C 24 1C 56 57 8B F9 53 89 7C 24 18 33 F6 E8'
+local wallSearch = '50 B9 ? ? ? ? ? ? ? ? ? 85 C0 0F 84 70 01 00 00 81 7C 24 2C 14 04 00 00'
+-- ai_attackwave's target cycle: a saved counter c (+2, +45) picks walls below
+-- 4, towers below 6, else buildings, then counts up to the slider value (+38)
+-- and starts again at 0.
+local cycleSignature = '8B 1D ? ? ? ? 83 FB 04 7D 07 E8 ? ? ? ? EB 11 83 FB 06 7D 07 E8 ? ? ? ? EB 05 '..
+  'E8 ? ? ? ? 43 83 FB ? 7C 02 31 DB 89 1D ? ? ? ? E9'
 -- updateAIPlayerState in attack state 1: recreate the engineers' group, set
 -- state 2, the gate paths, the approach tile on the way to the target nearest
 -- the AI's own campground (+0x2B98), then the move of every attack group to
@@ -115,12 +133,7 @@ function M.resolve(game)
   local breach = context.find('breached castle orders', breachSignature)
   context.verify(breach + 0x103, 'breached castle lord reload', '8B 54 24 20')
   context.verify(breach + 0x13E, 'breached castle end', '5F 5E 5B 33 C0 5D 83 C4 24 C2 04 00')
-  context.verify(breach - 0x17, 'breached castle lord flag', breachFlag)
-  local raid = context.call(breach + 0x4F, 'breached castle raid order')
-  context.verify(raid, 'breached castle raid order', raidSignature)
-  assert(read(breach + 43) == game.tribes and read(raid + 10) == game.tribeStride
-      and read(raid + 16) == game.tribes + 0x2C and read(raid + 23) == game.tribes + game.tribeTargetBuilding,
-    'AIC Tactics: inconsistent native breached castle orders')
+  assert(read(breach + 43) == game.tribes, 'AIC Tactics: inconsistent native breached castle orders')
   local caller = context.find('breached castle state', breachCallerSignature)
   local walk = context.call(caller + 26, 'walking keep test')
   -- The walking test passes mode 0; a module can change that mode byte.
@@ -132,6 +145,23 @@ function M.resolve(game)
       and read(walk + 17) == hasKeep and read(walk + 56) == keepTile and read(walk + 70) == area
       and read(walk + 115) == finder and context.call(walk + 119, 'walking keep route') == route,
     'AIC Tactics: inconsistent native breached castle state')
+  local assault = context.find('wall assault keep tests', assaultTestSignature)
+  local approach = context.find('approach keep test', approachTestSignature)
+  assert(read(assault + 2) == game.players + 0x2BD8 and read(assault + 24) == game.players + 0x2BD8
+      and read(approach + 2) == game.players + 0x2BD8
+      and read(assault + 9) == game.gameState and read(assault + 31) == game.gameState
+      and read(approach + 9) == game.gameState
+      and context.call(assault + 13, 'wall assault walking keep test') == walk
+      and context.call(assault + 35, 'wall assault climbing keep test') == keep
+      and context.call(approach + 13, 'approach walking keep test') == walk
+      and approach + 26 + read(approach + 22) == assault + 48,
+    'AIC Tactics: inconsistent native attack state keep tests')
+  local mainAssault = context.find('main army wall assault', mainAssaultSignature)
+  local assign = context.call(mainAssault + 104, 'wall assault assignment')
+  context.verify(assign, 'wall assault assignment', assignSignature)
+  context.verify(assign + 0x15D, 'wall assault wall search', wallSearch)
+  assert(read(mainAssault + 26) == game.players + 0x310C + 192 * 2 and read(mainAssault + 91) == game.tribes,
+    'AIC Tactics: inconsistent native wall assault')
 
   -- The table lies in a readable, initialised data section of the game's
   -- image (PE section flags 0x40000000 and 0x40, no code flag 0x20) and is the
@@ -169,7 +199,9 @@ function M.resolve(game)
 
   result.keepBreachTest, result.keepWalkTest, result.climbsTowers = keep, walk, climbing
   result.breachLordMove, result.breachAttack, result.breachEnd = breach + 52, breach + 0x49, breach + 0x13E
-  result.breachRaidCall, result.breachRaid = breach + 0x4F, raid
+  result.walkTestCalls = {approach + 13, assault + 13, caller + 26}
+  result.climbTestCalls = {assault + 35, caller + 52}
+  result.assignTargets, result.wallSearchCall = assign, assign + 0x163
   result.rallyCall, result.rallyMove = rally + 67, rallyMove
   result.readyCall, result.attackReady = rally + 87, ready
   return result
@@ -177,34 +209,59 @@ end
 
 -- `hooks` is nil before install, else the installed stubs.
 function M.preflight(game, hooks)
-  local site, raid, rally, ready = game.breachLordMove, game.breachRaidCall, game.rallyCall, game.readyCall
+  local site, rally, ready = game.breachLordMove, game.rallyCall, game.readyCall
+  local function calls(call, target)
+    return core.readByte(call) == 0xE8 and call + 5 + core.readInteger(call + 1) == target
+  end
   if hooks then
-    assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == hooks.breach
-        and core.readByte(raid) == 0xE8 and raid + 5 + core.readInteger(raid + 1) == hooks.raid,
+    local tests = true
+    for _, call in ipairs(game.walkTestCalls) do tests = tests and calls(call, hooks.walk) end
+    for _, call in ipairs(game.climbTestCalls) do tests = tests and calls(call, hooks.climb) end
+    assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == hooks.breach and tests,
       'AIC Tactics: the native breached castle orders were replaced; restart with compatible modules')
-    assert(core.readByte(rally) == 0xE8 and rally + 5 + core.readInteger(rally + 1) == hooks.rally,
+    assert(calls(rally, hooks.rally),
       'AIC Tactics: the native attack rally was replaced; restart with compatible modules')
-    assert(core.readByte(ready) == 0xE8 and ready + 5 + core.readInteger(ready + 1) == hooks.ready,
+    assert(calls(ready, hooks.ready),
       'AIC Tactics: the native attack readiness test was replaced; restart with compatible modules')
     return
   end
   context.verify(site, 'breached castle orders', breachMove)
-  assert(context.call(raid, 'breached castle raid order') == game.breachRaid,
-    'AIC Tactics: the native breached castle orders were replaced; restart with compatible modules')
+  local tests = true
+  for _, call in ipairs(game.walkTestCalls) do tests = tests and calls(call, game.keepWalkTest) end
+  for _, call in ipairs(game.climbTestCalls) do tests = tests and calls(call, game.keepBreachTest) end
+  assert(tests, 'AIC Tactics: the native attack state keep tests were replaced; restart with compatible modules')
   assert(context.call(rally, 'attack rally move') == game.rallyMove,
     'AIC Tactics: the native attack rally was replaced; restart with compatible modules')
   assert(context.call(ready, 'attack readiness') == game.attackReady,
     'AIC Tactics: the native attack readiness test was replaced; restart with compatible modules')
 end
 
--- open(player) == 1 sends the group whose move to the lord failed, and the
--- groups after it, against the castle without the lord, and marks them with
--- lord-moved flag 2; 0 ends the orders with 0 as before. For a marked group,
--- target(player, tribe, role) == 1 replaces the native raid order. keeps(player)
--- == 1 leaves the attack groups where they stand instead of the rally move of
--- attack state 1. skips(player) == 1 passes the readiness test of attack
--- state 2.
-function M.install(game, open, target, keeps, skips)
+-- ai_attackwave's cycle at the wall search of the per-unit assignment: the
+-- counter's address and the slider value, or nil while the native search is
+-- called there. Its tower and building searches are the assignment's own.
+function M.attackCycle(game)
+  local read, site = core.readInteger, game.wallSearchCall
+  if core.readByte(site) == 0xE8 then return nil end
+  assert(core.readByte(site) == 0xE9, 'AIC Tactics: the native wall assault search was replaced')
+  local cycle = site + 5 + read(site + 1)
+  context.verify(cycle, 'ai_attackwave target cycle', cycleSignature)
+  local assign = game.assignTargets
+  assert(read(cycle + 2) == read(cycle + 45)
+      and context.call(cycle + 23, 'ai_attackwave tower search') == context.call(assign + 0x371, 'tower search')
+      and context.call(cycle + 30, 'ai_attackwave building search') == context.call(assign + 0x329, 'building search')
+      and cycle + 54 + read(cycle + 50) == site + 5,
+    'AIC Tactics: unknown ai_attackwave target cycle')
+  local length = core.readByte(cycle + 38)
+  return read(cycle + 2), length >= 128 and length - 256 or length
+end
+
+-- open(player) == 1 lets the group whose move to the lord failed raid the
+-- castle, and the next groups move to him; 0 ends the orders with 0 as
+-- before. shut(player, castle) == 1 makes a passing keep test of attack
+-- states 4 to 6 fail. keeps(player) == 1 leaves the attack groups where they
+-- stand instead of the rally move of attack state 1. skips(player) == 1
+-- passes the readiness test of attack state 2.
+function M.install(game, open, shut, keeps, skips)
   local site = game.breachLordMove
   local hook = core.allocateAssembly([[
     test eax, eax
@@ -216,9 +273,6 @@ function M.install(game, open, target, keeps, skips)
     test eax, eax
     popad
     jz ended
-    xor edx, edx
-    mov dword [esp + 0x20], edx
-    mov dword [esp + 0x18], 2
     mov eax, dword [esp + 0x10]
     jmp attack
 ended:
@@ -226,24 +280,25 @@ ended:
 moved:
     jmp resume
   ]], {breachOpen = open, attack = game.breachAttack, finish = game.breachEnd, resume = site + 8})
-  -- Called with the tribe at [esp+4] and the role at [esp+8]; the orders'
-  -- lord-moved flag is at [esp+0x24] and the AI at [esp+0x44].
-  local raid = core.allocateAssembly([[
-    cmp dword [esp + 0x24], 2
-    jne nativeOrder
-    push ecx
-    push dword [esp + 0xC]
-    push dword [esp + 0xC]
-    push dword [esp + 0x50]
-    call breachTarget
-    add esp, 12
-    pop ecx
-    test eax, eax
-    jz nativeOrder
-    ret 8
-nativeOrder:
-    jmp giveRaid
-  ]], {breachTarget = target, giveRaid = game.breachRaid})
+  -- A keep test with the AI at [esp+4] and its target at [esp+8], thiscall
+  -- on the game state; a pass stands unless shut(AI, target) answers 1.
+  local function test(native)
+    return core.allocateAssembly([[
+      push dword [esp + 8]
+      push dword [esp + 8]
+      call keepTest
+      test eax, eax
+      jz done
+      push dword [esp + 8]
+      push dword [esp + 8]
+      call keepShut
+      add esp, 8
+      xor eax, 1
+done:
+      ret 8
+    ]], {keepTest = native, keepShut = shut})
+  end
+  local walk, climb = test(game.keepWalkTest), test(game.keepBreachTest)
   local rally = core.allocateAssembly([[
     push ecx
     push dword [esp + 8]
@@ -269,10 +324,11 @@ passed:
     ret 4
   ]], {skips = skips, attackReady = game.attackReady})
   core.writeCode(site, {core.jmpTo(hook), 0x90, 0x90, 0x90})
-  core.writeCode(game.breachRaidCall, {core.callTo(raid)})
+  for _, call in ipairs(game.walkTestCalls) do core.writeCode(call, {core.callTo(walk)}) end
+  for _, call in ipairs(game.climbTestCalls) do core.writeCode(call, {core.callTo(climb)}) end
   core.writeCode(game.rallyCall, {core.callTo(rally)})
   core.writeCode(game.readyCall, {core.callTo(ready)})
-  return {breach = hook, raid = raid, rally = rally, ready = ready}
+  return {breach = hook, walk = walk, climb = climb, rally = rally, ready = ready}
 end
 
 return M

@@ -487,7 +487,8 @@ coordinated:
   end
   -- Lord hunt runs inside the combat owner's per-AI attack update, monthly
   -- target selection and unit census; its own hooks are in the native orders
-  -- after a breach and in the rally move of attack state 1.
+  -- after a breach, the keep tests of attack states 4 to 6 and the rally move
+  -- of attack state 1.
   local huntHooks
   function native.preflightLordHunt()
     native.preflightCombat()
@@ -497,15 +498,26 @@ coordinated:
     if huntHooks then return end
     native.preflightLordHunt()
     native.activateCombat()
-    huntHooks = require('native-lord-hunt-bindings').install(game, native.lordHuntBreachOpen,
-      native.lordHuntBreachTarget, native.lordHuntKeepsPlace, native.lordHuntSkipsWait)
+    local bindings = require('native-lord-hunt-bindings')
+    -- UCP2-Legacy, a dependency, has patched the wall search by now.
+    local found, counter, length = pcall(bindings.attackCycle, game)
+    if not found then
+      log(ERROR, tostring(counter) .. '; after a breach no troops split off to buildings')
+      counter = nil
+    end
+    core.writeInteger(native.lordHuntCycle, game.assignTargets)
+    core.writeInteger(native.lordHuntCycle + 4, counter or 0)
+    core.writeInteger(native.lordHuntCycle + 8, counter and length or 0)
+    huntHooks = bindings.install(game, native.lordHuntBreachOpen, native.lordHuntKeepShut,
+      native.lordHuntKeepsPlace, native.lordHuntSkipsWait)
   end
-  function native.configureLordHunt(retarget, siege, share, split)
+  function native.configureLordHunt(retarget, siege, share, split, buildings)
     if not native.enableOptional('LordHunt', retarget == 1 or share > 0) then retarget, share = 0, 0 end
     core.writeInteger(native.lordHuntRetargetFallback, retarget)
     core.writeInteger(native.lordHuntSiegeFallback, siege)
     core.writeInteger(native.lordHuntShareFallback, share)
     core.writeInteger(native.lordHuntSplitFallback, split)
+    core.writeInteger(native.lordHuntBreachBuildingsFallback, buildings)
   end
   function native.preflightEngineerRoles()
     if engineerRoleHook then return end

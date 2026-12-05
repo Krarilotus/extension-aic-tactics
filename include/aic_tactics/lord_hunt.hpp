@@ -7,21 +7,29 @@ namespace SHC141 {
 // Lord hunt settings, indexed by installed AIC character 1..16. Each value is
 // 0 (use the module setting) or the character's choice + 1:
 // lordHuntRetarget 0 off, 1 on; lordHuntSiege 0 hiding castle, 1 home castle;
-// lordHuntShare and lordHuntSplit are percentages 0..100.
+// lordHuntShare and lordHuntSplit are percentages 0..100;
+// lordHuntBreachBuildings 0 off, 1 on.
 extern int lordHuntRetarget[17];
 extern int lordHuntSiege[17];
 extern int lordHuntShare[17];
 extern int lordHuntSplit[17];
+extern int lordHuntBreachBuildings[17];
 extern int lordHuntRetargetFallback;
 extern int lordHuntSiegeFallback;
 extern int lordHuntShareFallback;
 extern int lordHuntSplitFallback;
+extern int lordHuntBreachBuildingsFallback;
+// The native per-unit wall assault assignment (tribes, tribe, kind), the
+// address of UCP2-Legacy ai_attackwave's target cycle counter (0 without that
+// cycle) and its slider value.
+extern unsigned int lordHuntCycle[3];
 
 enum LordHuntPhase {
     LordHuntHidingDecided = 1,  // the attack has followed the lord to a shelter
     LordHuntKeepsPlace = 2,     // the next attack state 1 leaves the army where it stands
     LordHuntOver = 4,           // both hunt waves are spent
-    LordHuntSkipsWait = 8       // the next attack state 2 marches without waiting for the groups to stand
+    LordHuntSkipsWait = 8,      // the next attack state 2 marches without waiting for the groups to stand
+    LordHuntBreachSplit = 16    // this stay in attack state 6 has split its building share off
 };
 
 enum LordHuntSplitOrder { NoSplitOrder, SplitAttacksBuilding, SplitAttacksWall, SplitMoves };
@@ -83,18 +91,16 @@ SiegeRetarget updateLordHunt(void* aic, int player);
 // The castle an attack on `opponent` sieges: the hiding castle while a
 // redirect for that opponent is active, otherwise the opponent's own.
 int lordHuntSiegeCastle(int player, int opponent);
-// The native breached castle orders failed to move the first attack group to
-// the target's lord: 1 sends that group and the next ones against the castle
-// of an attack lord hunt follows while the native keep tests find it open;
-// 0 keeps the native end of the orders.
+// The native breached castle orders failed to move an attack group to the
+// target's lord: 1 lets that group raid the castle and the next groups move
+// to him, in an attack lord hunt follows while a native keep test finds the
+// castle open and a unit of the attack reaches him; 0 keeps the native end of
+// the orders.
 int __cdecl lordHuntBreachOpen(int player);
-// The native breached castle orders are about to give the attack group
-// `tribe` of `role` its raid order, after lordHuntBreachOpen sent the groups
-// against the castle. 1: the group attacks (or keeps attacking) the building
-// the lord stands on, else the nearest wall, gatehouse or tower of the castle
-// to him that it can stand next to, spread over the groups; 0 leaves the
-// native raid order, also for a group that reaches the lord.
-int __cdecl lordHuntBreachTarget(int player, int tribe, int role);
+// A native keep test of attack states 4 to 6 found `castle` open to `player`:
+// 1 makes it fail, in an attack lord hunt follows while no unit of the attack
+// reaches the lord (off his keep), so the wall assault of state 5 goes on.
+int __cdecl lordHuntKeepShut(int player, int castle);
 // Native attack state 1 is about to move every attack group to the rally by
 // the AI's own castle: 1 leaves them where they stand, once, after lord hunt
 // moved a marching or assaulting attack to another castle.

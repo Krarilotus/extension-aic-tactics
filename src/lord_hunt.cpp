@@ -13,10 +13,13 @@ int lordHuntRetarget[17];
 int lordHuntSiege[17];
 int lordHuntShare[17];
 int lordHuntSplit[17];
+int lordHuntBreachBuildings[17];
 int lordHuntRetargetFallback = 1;
 int lordHuntSiegeFallback = 0;
 int lordHuntShareFallback = 50;
 int lordHuntSplitFallback = 50;
+int lordHuntBreachBuildingsFallback = 0;
+unsigned int lordHuntCycle[3];
 LordHuntState lordHunts[9];
 LordHuntCensus lordHuntCensus[9];
 int lordHuntUnits[9];
@@ -43,9 +46,10 @@ const int Spread = 6;                  // tiles between the wall or tower target
 const int ReturnBudget = 32;
 const int ReachQueries = 32;           // area pairs per AI update, hunt and split troops each
 const int TargetableLimit = 100;       // the native targetable building list
-// Attack groups of the native breach orders (Extreme's role table holds 19).
-const int BreachGroups = 20;
-const int BreachRaidRole = 0xBA;       // the breach role the native orders never send to the lord
+// AIAttackWaveTarget of the wall assault assignment: buildings.
+const int BuildingsKind = 0x3F5;
+// ai_attackwave's cycle: steps from this one on pick buildings.
+const int CycleBuildingStep = 6;
 // The returning mask holds one bit per detached record; this bit asks for the
 // native return order once the groups of a finished attack are back.
 const int ReturnAfterAttack = 0x100;
@@ -55,6 +59,7 @@ typedef int (__thiscall *AreaRoute)(void*, int, int, int, int);
 typedef void (__thiscall *Relay)(void*, int, int, int, unsigned int, int);
 typedef void (__thiscall *PlayerAction)(void*, int);
 typedef int (__thiscall *KeepTest)(void*, int, int);
+typedef int (__thiscall *Assign)(void*, int, int);
 
 // Census scratch, rebuilt at every census reset.
 short slotOwner[TribeCapacity];
@@ -289,6 +294,17 @@ void handBack(void* aic, int player, LordHuntState& state, int& reference)
     reference = 0;
 }
 
+// The record of the troops a breach sends at the lord's building or at
+// buildings, or -1.
+int breachRecord(int player)
+{
+    for (int index = 0; index < DetachedGroupsPerPlayer; ++index) {
+        const DetachedGroup& group = detachedGroups[player][index];
+        if (group.duty == BreachDuty && !group.returning) return index;
+    }
+    return -1;
+}
+
 // The melee split groups, state.splitGroup's first: the split records other
 // than the shooters'.
 int meleeGroups(int player, const LordHuntState& state, int* list)
@@ -352,7 +368,7 @@ void returnGroups(void* aic, int player, LordHuntState& state)
     for (int index = 0; index < DetachedGroupsPerPlayer; ++index) {
         if (!(state.returning & (1 << index))) continue;
         const DetachedGroup& group = detachedGroups[player][index];
-        if ((group.duty != HuntDuty && group.duty != SplitDuty) || !group.returning) {
+        if ((group.duty != HuntDuty && group.duty != SplitDuty && group.duty != BreachDuty) || !group.returning) {
             state.returning &= ~(1 << index);
             continue;
         }
@@ -377,8 +393,10 @@ SiegeRetarget finish(void* aic, int player, LordHuntState& state)
     SiegeRetarget change = {0, 0};
     if (state.host && field(player, 0x2BD8) == state.host) change.castle = state.origin;
     int list[DetachedGroupsPerPlayer];
-    const bool groups = state.huntGroup || state.shooterGroup || meleeGroups(player, state, list) > 0;
+    int breach = breachRecord(player) + 1;
+    const bool groups = state.huntGroup || state.shooterGroup || breach || meleeGroups(player, state, list) > 0;
     handBack(aic, player, state, state.huntGroup);
+    handBack(aic, player, state, breach);
     endSplit(aic, player, state);
     const int returning = state.returning | (groups && state.returning ? ReturnAfterAttack : 0);
     std::memset(&state, 0, sizeof(state));
@@ -521,15 +539,15 @@ bool targetHolds(int castle, int target, unsigned int uid)
 struct Claims {
     int castle;
     int count;
-    int target[BreachGroups];
-    unsigned int uid[BreachGroups];
-    int x[BreachGroups];
-    int y[BreachGroups];
+    int target[DetachedGroupsPerPlayer];
+    unsigned int uid[DetachedGroupsPerPlayer];
+    int x[DetachedGroupsPerPlayer];
+    int y[DetachedGroupsPerPlayer];
 };
 
 void claim(Claims& claims, int target, unsigned int uid, int x, int y)
 {
-    if (claims.count == BreachGroups) return;
+    if (claims.count == DetachedGroupsPerPlayer) return;
     claims.target[claims.count] = target;
     claims.uid[claims.count] = uid;
     claims.x[claims.count] = x;
@@ -646,6 +664,167 @@ bool keepOpen(int player, int castle)
 {
     return keepWalkable(player, castle) || reinterpret_cast<KeepTest>(nativeBindings.keepBreachTest)(
         reinterpret_cast<void*>(nativeBindings.gameState), player, castle);
+}
+
+// A unit of the attack reaches the lord: a census candidate, a hunter or a
+// breach troop. A lord on no path area counts as reached.
+bool lordReached(int player, const LordHuntState& state, const Lord& lord, Reach& memo)
+{
+    if (!area(lord.tile)) return true;
+    const LordHuntCensus& census = lordHuntCensus[player];
+    for (int index = 0; index < census.candidateCount; ++index)
+        if (reachesLord(memo, census.candidates[index] & 0xFFFF, lord) == Reached) return true;
+    const int groups[2] = {state.huntGroup - 1, breachRecord(player)};
+    int members[LordHuntCandidateCapacity];
+    for (int which = 0; which < 2; ++which) {
+        if (groups[which] < 0) continue;
+        const int count = detachedGroupMembers(player, groups[which], members, LordHuntCandidateCapacity);
+        for (int member = 0; member < count; ++member)
+            if (reachesLord(memo, members[member], lord) == Reached) return true;
+    }
+    return false;
+}
+
+// The attack lord hunt follows against `castle`, with the lord alive and off
+// a keep.
+bool followedLord(int player, int castle, Lord& lord)
+{
+    if (player < 1 || player > 8) return false;
+    const LordHuntState& state = lordHunts[player];
+    const int ch = character(player);
+    return ch && enabled(ch) && state.origin && (castle == state.origin || (state.host && castle == state.host))
+        && liveLord(state.origin, lord) && !onKeep(lord, state.origin) && !onKeep(lord, castle);
+}
+
+// The first group of the native breach orders: the first live group in the
+// order of their slots, without the backup slots 186 to 188 that they never
+// send to the lord.
+int firstAttackGroup(int player)
+{
+    static const int slots[16] = {192, 193, 194, 195, 196, 197, 198, 199, 190, 191, 12, 11, 189, 15, 16, 17};
+    const unsigned int address = playerAddress(player);
+    for (int index = 0; index < 16; ++index) {
+        const int tribe = at<short>(address + 0x310C + slots[index] * 2);
+        if (tribe > 0 && tribe < TribeCapacity
+            && at<unsigned int>(tribeAddress(tribe) + 0x34) == at<unsigned int>(address + 0x329C + slots[index] * 4)
+            && liveMember(player, at<short>(tribeAddress(tribe) + 0x5A), tribe)) return tribe;
+    }
+    return 0;
+}
+
+// While the wall assault goes on because no unit of the attack reaches the
+// lord (`shut`), the first group of the breach orders attacks the gate, tower
+// or wall he stands on if it can stand next to it, in a record of its own; the
+// native assault orders every other unit. The group follows him to another
+// such target and returns once there is none.
+void attackLordStructure(void* aic, int player, LordHuntState& state, const LordHuntCensus& census,
+    const Lord& lord, int castle, bool shut, Reach& memo)
+{
+    const int structure = shut && lord.height > 0 ? structureOf(lord.tile) : 0;
+    const Claims none = {castle, 0};
+    int target = 0, x = 0, y = 0;
+    unsigned int uid = 0;
+    const int record = breachRecord(player);
+    if (record >= 0) {
+        DetachedGroup& group = detachedGroups[player][record];
+        if (!group.target) return;
+        const int lead = detachedGroupLeader(player, record);
+        if (structure && lead && structureOf(tileIndex(group.x, group.y)) == structure
+            && targetHolds(castle, group.target, group.targetUID)) return;
+        if (structure && lead && nearestDefence(memo, none, unitArea(lead), lord.x, lord.y, structure, target, uid, x, y)) {
+            order(group.tribe, uid ? OrderAttackBuilding : OrderAttackWall, target, uid);
+            group.target = target;
+            group.targetUID = uid;
+            group.x = x;
+            group.y = y;
+            return;
+        }
+        int reference = record + 1;
+        handBack(aic, player, state, reference);
+        return;
+    }
+    const int tribe = structure ? firstAttackGroup(player) : 0;
+    if (!tribe) return;
+    const int leader = at<short>(tribeAddress(tribe) + 0x5A);
+    if (!nearestDefence(memo, none, unitArea(leader), lord.x, lord.y, structure, target, uid, x, y)) return;
+    const int index = openDetachedGroup(player, BreachDuty);
+    if (index < 0) return;
+    for (int candidate = 0; candidate < census.candidateCount; ++candidate) {
+        const int unit = census.candidates[candidate] & 0xFFFF;
+        if (census.candidates[candidate] >> 16 == MainArmySource && at<short>(unitAddress(unit) + 0x2D8) == tribe)
+            moveUnitToDetachedGroup(player, index, unit);
+    }
+    DetachedGroup& group = detachedGroups[player][index];
+    group.target = target;
+    group.targetUID = uid;
+    group.x = x;
+    group.y = y;
+    int reference = index + 1;
+    if (detachedGroupSize(player, index) <= 0) {
+        handBack(aic, player, state, reference);
+        return;
+    }
+    order(group.tribe, uid ? OrderAttackBuilding : OrderAttackWall, target, uid);
+    aggressive(group.tribe);
+    diagnostic("player %d: the lord of player %d is out of reach on a building; the first attack group attacks it",
+        player, state.origin);
+}
+
+// In attack state 6 with the setting on, the units of the roles that
+// UCP2-Legacy ai_attackwave's cycle serves before a breach (main army, siege
+// defence, vanguard and assassins) each take one step of that cycle, from its
+// own counter, once per stay in state 6. The units whose step picks buildings
+// move into one record, whose units the native wall assault assignment gives
+// buildings (kind 0x3F5), as the cycle does before a breach; the others keep
+// the native orders to the lord. The record returns when state 6 ends or the
+// target has no building left.
+void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, const LordHuntCensus& census,
+    int castle, int phase)
+{
+    if (phase != 6) state.phase &= ~LordHuntBreachSplit;
+    const bool on = phase == 6 && setting(lordHuntBreachBuildings, ch, lordHuntBreachBuildingsFallback) == 1;
+    const Assign assign = reinterpret_cast<Assign>(lordHuntCycle[0]);
+    void* tribes = reinterpret_cast<void*>(nativeBindings.tribes);
+    const int record = breachRecord(player);
+    if (record >= 0) {
+        if (detachedGroups[player][record].target) return;
+        int reference = record + 1;
+        if (!on || !assign || field(castle, 0x3684) <= 0 || detachedGroupSize(player, record) <= 0)
+            handBack(aic, player, state, reference);
+        else assign(tribes, detachedGroups[player][record].tribe, BuildingsKind);
+        return;
+    }
+    if (!on || (state.phase & LordHuntBreachSplit)) return;
+    state.phase |= LordHuntBreachSplit;
+    int* counter = reinterpret_cast<int*>(lordHuntCycle[1]);
+    const int length = static_cast<int>(lordHuntCycle[2]);
+    if (!assign || !counter || length <= CycleBuildingStep) return;
+    int picks[LordHuntCandidateCapacity];
+    int count = 0, cycled = 0;
+    for (int index = 0; index < census.candidateCount; ++index) {
+        const int entry = census.candidates[index];
+        const unsigned int address = unitAddress(entry & 0xFFFF);
+        const int role = at<short>(address + 0x42A);
+        const int tribe = at<short>(address + 0x2D8);
+        if (entry >> 16 != MainArmySource || (role != 12 && role != 13 && role != 19 && role != 20)
+            || tribe <= 0 || tribe >= TribeCapacity || slotOwner[tribe] != player) continue;
+        const int step = *counter;
+        *counter = step + 1 < length ? step + 1 : 0;
+        ++cycled;
+        if (step >= CycleBuildingStep) picks[count++] = entry & 0xFFFF;
+    }
+    if (!count) return;
+    const int index = openDetachedGroup(player, BreachDuty);
+    if (index < 0) return;
+    for (int pick = 0; pick < count; ++pick) moveUnitToDetachedGroup(player, index, picks[pick]);
+    int reference = index + 1;
+    if (detachedGroupSize(player, index) <= 0) {
+        handBack(aic, player, state, reference);
+        return;
+    }
+    aggressive(detachedGroups[player][index].tribe);
+    assign(tribes, detachedGroups[player][index].tribe, BuildingsKind);
+    diagnostic("player %d: %d of %d troops split off to the buildings of player %d", player, count, cycled, castle);
 }
 
 // The split troops have no siege plan. Until the game's keep tests find the
@@ -871,18 +1050,6 @@ void huntLord(void* aic, int player, int share, LordHuntState& state, const Lord
     if (!(state.phase & LordHuntOver)) startHunt(aic, player, share, 1, source, state, census, lord, memo);
 }
 
-// The target the breach fallback gave a native attack group.
-struct BreachAim { int tribe; unsigned int tribeUID; int target; unsigned int uid; int x; int y; };
-BreachAim breachAims[9][BreachGroups];
-// Area pairs of the current native breach orders, from the failed lord move on.
-Reach breachReach[9];
-
-// The group still exists and its target stands.
-bool aimHolds(const BreachAim& aim, int castle)
-{
-    return aim.tribe > 0 && at<unsigned int>(tribeAddress(aim.tribe) + 0x34) == aim.tribeUID
-        && targetHolds(castle, aim.target, aim.uid);
-}
 } // namespace
 
 void resetLordHuntCensus()
@@ -947,7 +1114,6 @@ SiegeRetarget updateLordHunt(void* aic, int player)
         state.origin = target;
         state.originLordUID = static_cast<int>(lord.uid);
         breachNoted[player] = 0;
-        std::memset(breachAims[player], 0, sizeof(breachAims[player]));
     }
     // The attack ended, its opponent changed, or the lord is gone.
     if (!ch || phase < 1 || phase > 6 || (target != state.origin && target != state.host)
@@ -969,12 +1135,13 @@ SiegeRetarget updateLordHunt(void* aic, int player)
         endSplit(aic, player, state);
         if (state.host && field(state.origin, 0x3684) > 0) siege(state, state.origin, phase, change);
     }
-    // Native state 6 holds an attack on an emptied castle while its keep is
-    // open. With no building left there, no hunters out, no split attacking a
-    // wall there and no eligible hunt candidate that can reach the lord, the
-    // army sieges the castle he hides in; with no such
-    // castle the attack ends through the native cleanup.
-    if (enabled(ch) && phase == 6 && !change.phase && !state.host && target == state.origin && !state.huntGroup
+    // An attack on an emptied castle stays in native state 6, or in state 5
+    // while lord hunt fails the open keep tests. With no building left there,
+    // no hunters out, no split attacking a wall there and no eligible hunt
+    // candidate that can reach the lord, the army sieges the castle he hides
+    // in; with no such castle the attack ends through the native cleanup.
+    if (enabled(ch) && (phase == 6 || (phase == 5 && keepOpen(player, target))) && !change.phase && !state.host
+        && target == state.origin && !state.huntGroup
         && field(state.origin, 0x3684) == 0 && !(state.splitTo == state.origin && splitAttacks(player, state))) {
         const int lordArea = area(lord.tile);
         bool reachable = !lordArea;
@@ -1009,68 +1176,35 @@ SiegeRetarget updateLordHunt(void* aic, int player)
         handBack(aic, player, state, state.huntGroup);
         state.huntWave = 0;
     }
+    // The breach troops act in attack states 5 and 6 of this castle only.
+    const int breachPhase = enabled(ch) && !change.phase ? phase : 0;
+    const bool shut = breachPhase == 5 && !onKeep(lord, state.origin) && !onKeep(lord, target)
+        && keepOpen(player, target) && !lordReached(player, state, lord, memo);
+    attackLordStructure(aic, player, state, census, lord, target, shut, memo);
+    splitBuildingShare(aic, player, ch, state, census, target, breachPhase);
     return change;
 }
 
 int __cdecl lordHuntBreachOpen(int player)
 {
-    if (player < 1 || player > 8) return 0;
-    const LordHuntState& state = lordHunts[player];
-    const int ch = character(player), target = field(player, 0x2BD8);
-    // Only the attacks lord hunt follows: on a human player, or on the
-    // shelter it turned to.
-    int open = 0;
-    if (ch && enabled(ch) && state.origin && (target == state.origin || (state.host && target == state.host))) {
-        // The native state 6 keeps the attack while either test passes.
-        open = keepOpen(player, target) ? 1 : 0;
-    }
-    if (open && breachNoted[player] != target)
-        diagnostic("player %d: the lord of player %d is out of reach; the attack groups take the castle of player %d",
-            player, state.origin, target);
-    breachNoted[player] = open ? target : 0;
-    breachReach[player].player = player;
-    breachReach[player].count = 0;
-    return open;
+    Lord lord;
+    const int castle = player >= 1 && player <= 8 ? field(player, 0x2BD8) : 0;
+    if (!followedLord(player, castle, lord) || !keepOpen(player, castle)) return 0;
+    Reach memo = {player, 0};
+    return lordReached(player, lordHunts[player], lord, memo) ? 1 : 0;
 }
 
-int __cdecl lordHuntBreachTarget(int player, int tribe, int role)
+int __cdecl lordHuntKeepShut(int player, int castle)
 {
-    if (player < 1 || player > 8 || tribe <= 0 || tribe >= TribeCapacity || role == BreachRaidRole) return 0;
-    const LordHuntState& state = lordHunts[player];
     Lord lord;
-    if (!state.origin || !liveLord(state.origin, lord)) return 0;
-    const int castle = field(player, 0x2BD8);
-    const unsigned int tribeUID = at<unsigned int>(tribeAddress(tribe) + 0x34);
-    BreachAim* aims = breachAims[player];
-    Claims claims = {castle, 0}, none = {castle, 0};
-    int self = -1, spare = -1;
-    for (int index = 0; index < BreachGroups; ++index) {
-        const BreachAim& aim = aims[index];
-        if (aim.tribe == tribe && aim.tribeUID == tribeUID) self = index;
-        else if (aimHolds(aim, castle)) claim(claims, aim.target, aim.uid, aim.x, aim.y);
-        else if (spare < 0) spare = index;
-    }
-    if (self >= 0 && aimHolds(aims[self], castle)) return 1;
-    if (self >= 0) aims[self].tribe = 0;
-    const int leader = at<short>(tribeAddress(tribe) + 0x5A);
-    if (!liveMember(player, leader, tribe)) return 0;
-    Reach& memo = breachReach[player];
-    if (reachesLord(memo, leader, lord) == Reached) return 0;
-    // The building the lord stands on, else the nearest defence to him that no
-    // other group attacks, else the nearest one.
-    const int from = unitArea(leader);
-    int target = 0, x = 0, y = 0;
-    unsigned int uid = 0;
-    if (!(lord.height > 0 && nearestDefence(memo, none, from, lord.x, lord.y, structureOf(lord.tile), target, uid, x, y))
-        && !nearestDefence(memo, claims, from, lord.x, lord.y, 0, target, uid, x, y)
-        && !nearestDefence(memo, none, from, lord.x, lord.y, 0, target, uid, x, y)) return 0;
-    order(tribe, uid ? OrderAttackBuilding : OrderAttackWall, target, uid);
-    const int slot = self >= 0 ? self : spare;
-    if (slot >= 0) {
-        const BreachAim aim = {tribe, tribeUID, target, uid, x, y};
-        aims[slot] = aim;
-    }
-    return 1;
+    if (!followedLord(player, castle, lord)) return 0;
+    Reach memo = {player, 0};
+    const int shut = lordReached(player, lordHunts[player], lord, memo) ? 0 : 1;
+    if (shut && breachNoted[player] != castle)
+        diagnostic("player %d: the castle of player %d is open, the lord of player %d out of reach; the wall assault goes on",
+            player, castle, lordHunts[player].origin);
+    breachNoted[player] = shut ? castle : 0;
+    return shut;
 }
 
 int __cdecl lordHuntKeepsPlace(int player)

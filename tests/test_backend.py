@@ -23,7 +23,7 @@ def backend():
         patrolOrders=22700,patrolFormation=22800,patrolSpacing=22900,
         patrolOrdersFallback=23000,patrolFormationFallback=23004,patrolSpacingFallback=23008,
         lordHuntRetarget=23100,lordHuntSiege=23200,lordHuntShare=23400,
-        lordHuntSplit=23500,
+        lordHuntSplit=23500,lordHuntBreachBuildings=23600,
         patrolExtraGroups=24100,patrolMinSize=24200,patrolRadius=24300,siegeScreen=24400,
         siegeScreenForward=24500,siegeScreenExtraGroups=24600,
         allySettings=26000,allyFallback=27000,

@@ -297,15 +297,15 @@ void hidingLordGetsTheSiegeAndHomeGetsASplit()
     census();
     const SiegeRetarget again = updateLordHunt(AIC, Attacker);
     assert(again.castle == 0 && again.phase == 0);
-    // After a breach, a lord out of reach: the attack takes the shelter it
-    // turned to, or his own castle, while a native keep test passes.
+    // A passing keep test of the shelter it turned to, or of his own castle,
+    // fails while no troop reaches the lord, and the breach orders end.
     assert(!lordHuntBreachOpen(Attacker));
     keepClimbOpen = 1;
-    assert(lordHuntBreachOpen(Attacker));
+    assert(!lordHuntBreachOpen(Attacker) && lordHuntKeepShut(Attacker, Ally));
     keepClimbOpen = 0;
     keepWalkOpen = 1;
     put<int>(player(Attacker), 0x2BD8, Human);
-    assert(lordHuntBreachOpen(Attacker));
+    assert(!lordHuntBreachOpen(Attacker) && lordHuntKeepShut(Attacker, Human) && !lordHuntKeepShut(Attacker, 4));
     put<int>(player(Attacker), 0x2BD8, Ally);
 }
 
