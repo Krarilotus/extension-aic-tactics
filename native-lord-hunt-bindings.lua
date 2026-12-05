@@ -148,7 +148,9 @@ function M.resolveAttackWave(game)
   end
   -- Walls, then towers and gatehouses, then buildings.
   searches[2], searches[3] = searches[3], searches[2]
-  local breach = context.find('breached castle orders', breachSignature)
+  -- Lord hunt's hook at breach + 52 lies inside breachSignature.
+  local breach = game.breachLordMove and game.breachLordMove - 52
+    or context.find('breached castle orders', breachSignature)
   context.verify(breach - 0x17, 'breached castle group test', breachGroupTest)
   local list = context.find('wall target list', wallListSignature)
   local flag = context.find('wall flag test', wallFlagSignature)
