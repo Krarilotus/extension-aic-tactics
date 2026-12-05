@@ -447,6 +447,7 @@ void __fastcall updateOffensiveArmy(void* aic, void*, int player)
         reinterpret_cast<PlayerAction>(nativeBindings.updateAIPlayerState)(aic, player);
         finishArmyUpdate(player, phaseBefore);
         applySiegeRetarget(player, updateLordHunt(aic, player));
+        crewSiegeTents(player);
         return;
     }
     TargetContext context;
@@ -468,6 +469,7 @@ void __fastcall updateOffensiveArmy(void* aic, void*, int player)
     reinterpret_cast<PlayerAction>(nativeBindings.updateAIPlayerState)(aic, player);
     finishArmyUpdate(player, phaseBefore);
     applySiegeRetarget(player, updateLordHunt(aic, player));
+    crewSiegeTents(player);
 }
 
 void __fastcall returnFromAttack(void* aic, void*, int player)

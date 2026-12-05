@@ -22,6 +22,8 @@ bool reserveRoleAvailable(void* aic, int player, int role);
 // A reserve member, or a relief member away through its helper's attacks:
 // the native attack army census and tunneller cleanup leave it alone.
 int __cdecl isReserveUnit(int unit);
+// The reserve's engineer group (slot 18) while it is live, else 0.
+int reserveEngineerGroup(int player);
 void resetReserveCensus();
 void __cdecl restoreReserves();
 // After a save is restored whose AIC gave role `from` the unit type that the

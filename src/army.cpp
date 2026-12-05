@@ -235,6 +235,13 @@ int __cdecl isReserveUnit(int unit)
         & (1U << (unit % 16))) != 0 ? 1 : 0;
 }
 
+int reserveEngineerGroup(int player)
+{
+    if (!owned(player)) return 0;
+    const ReserveGroup& group = reserves[player].groups[0];
+    return validGroup(group, player) ? group.id : 0;
+}
+
 bool reserveRoleAvailable(void* aic, int player, int role)
 {
     if (!enabled(player)) return true;
