@@ -36,7 +36,7 @@ extern unsigned int lordHuntCycle[3];
 enum LordHuntPhase {
     LordHuntHidingDecided = 1,  // the attack has followed the lord to a shelter
     LordHuntKeepsPlace = 2,     // the next attack state 1 leaves the army where it stands
-    LordHuntOver = 4,           // both hunt waves are spent while the lord stayed off his keep
+    LordHuntOver = 4,           // both hunt waves fell while they reached the lord
     LordHuntSkipsWait = 8,      // the next attack state 2 marches without waiting for the groups to stand
     LordHuntBreachSplit = 16    // this stay in attack state 6 has split its building share off
 };
@@ -100,7 +100,7 @@ SiegeRetarget updateLordHunt(void* aic, int player);
 // Gives ai_attackwave the player's cycle length: 6 + its AI's building parts,
 // or 0 for the slider. Called before each native attack update.
 void applyAttackCycle(int player);
-// The same for players 1..8, after a save is read.
+// The same for players 1..8, when a map or save is read.
 void __cdecl applyAttackCycles();
 // The castle an attack on `opponent` sieges: the hiding castle while a
 // redirect for that opponent is active, otherwise the opponent's own.

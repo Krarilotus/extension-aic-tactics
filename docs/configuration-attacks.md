@@ -78,7 +78,7 @@ UCP2-Legacy's improved attack waves (`ai_attackwave`) choose the wall assault's 
 
 - **Before the breach** UCP2-Legacy's target choice uses the AI's cycle.
 - **After the breach** `AICTactics_LordHuntBreachBuildings` splits troops off to buildings by the same cycle (see [lord hunt](configuration-lord-hunt.md)).
-- **Each AI player** keeps its own place in the cycle. AIC Tactics gives UCP2-Legacy the AI's cycle length before each native attack update and after a save is read.
+- **Each AI player** keeps its own place in the cycle. AIC Tactics gives UCP2-Legacy the AI's cycle length when a map or save is read and before each native attack update.
 
 Without `ai_attackwave` the field has no effect.
 

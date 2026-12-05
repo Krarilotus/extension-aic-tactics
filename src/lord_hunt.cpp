@@ -161,6 +161,14 @@ bool onKeep(const Lord& lord, int player)
     return lord.height > 0 && keep > 0 && tileBuilding(lord.tile) == keep;
 }
 
+// The lord stands up on a keep, his own or another castle's.
+bool onAnyKeep(const Lord& lord)
+{
+    for (int player = 1; player <= 8; ++player)
+        if (onKeep(lord, player)) return true;
+    return false;
+}
+
 int unitArea(int unit) { return area(at<int>(unitAddress(unit) + 0xD4)); }
 
 struct Reach {
@@ -952,6 +960,8 @@ void startHunt(void* aic, int player, int share, int wave, int source, LordHuntS
 {
     Candidate list[LordHuntCandidateCapacity];
     int reachable = 0;
+    // An ended hunt stays ended while a candidate reaches the lord.
+    const bool over = (state.phase & LordHuntOver) != 0;
     for (int index = 0; index < census.candidateCount; ++index) {
         const int entry = census.candidates[index];
         if (entry >> 16 != source) continue;
@@ -961,11 +971,16 @@ void startHunt(void* aic, int player, int share, int wave, int source, LordHuntS
         if (source == MainArmySource ? tribe <= 0 || tribe >= TribeCapacity || slotOwner[tribe] != player
                 : !inSplit(player, tribe)) continue;
         if (reachesLord(memo, unit, lord) != Reached) continue;
+        if (over) return;
         const Candidate candidate = {huntRank(at<short>(address + 0x42A)),
             distance(at<short>(address + 0xC4), at<short>(address + 0xC6), lord.x, lord.y), unit};
         insert(list, reachable, candidate);
     }
-    if (!reachable) return;
+    if (!reachable) {
+        // No troop reaches him: the hunt pauses, and the next one starts at wave 1.
+        state.phase &= ~LordHuntOver;
+        return;
+    }
     const int chosen = wave == 1 ? (reachable * share + 99) / 100 : reachable;
     const int index = openDetachedGroup(player, HuntDuty);
     if (index < 0) return;
@@ -1011,10 +1026,9 @@ void huntLord(void* aic, int player, int share, LordHuntState& state, const Lord
         }
         for (int member = 0; member < count; ++member) leaving += leaves(reach[member], reached);
         if (leaving == count) {
-            // Every hunter left for its unit type: the wave ends without its
-            // escalation.
+            // Every hunter left for its unit type: he is out of their reach and
+            // the hunt pauses.
             handBack(aic, player, state, state.huntGroup);
-            if (state.huntWave >= 2) state.phase |= LordHuntOver;
             state.huntWave = 0;
             state.huntClosedTick = 0;
             return;
@@ -1051,10 +1065,16 @@ void huntLord(void* aic, int player, int share, LordHuntState& state, const Lord
     }
     int source = state.splitTo && keepArea(state.splitTo) == lordArea ? SplitTroopSource : MainArmySource;
     if (state.huntWave) {
-        // Every hunter is gone: the rest of that army goes, once.
+        // Every hunter is gone. Lost while the way to him was shut, the hunt
+        // pauses; lost while they reached him, the rest of that army goes,
+        // once, and after that wave the hunt ends.
         const int wave = state.huntWave;
+        const bool shut = state.huntClosedTick != 0;
         source = state.huntSource;
         handBack(aic, player, state, state.huntGroup);
+        state.huntWave = 0;
+        state.huntClosedTick = 0;
+        if (shut) return;
         if (wave >= 2) {
             diagnostic("player %d: the second wave of hunters is gone; the hunt ends", player);
             state.phase |= LordHuntOver;
@@ -1063,7 +1083,7 @@ void huntLord(void* aic, int player, int share, LordHuntState& state, const Lord
         startHunt(aic, player, share, 2, source, state, census, lord, memo);
         return;
     }
-    if (!(state.phase & LordHuntOver)) startHunt(aic, player, share, 1, source, state, census, lord, memo);
+    startHunt(aic, player, share, 1, source, state, census, lord, memo);
 }
 
 } // namespace
@@ -1183,10 +1203,11 @@ SiegeRetarget updateLordHunt(void* aic, int player)
     orderSplit(aic, player, state);
     // The hunt runs while the army marches or assaults (native attack states 3
     // to 6) and this decision keeps that state, and while the lord is off his
-    // keep; otherwise the native attack orders stand. His keep ends the current
-    // hunt; when he leaves it again, a new hunt starts at wave 1.
+    // keep; otherwise the native attack orders stand. A keep, his own or
+    // another castle's, pauses the hunt; when he leaves it, a new hunt starts
+    // at wave 1.
     const int share = setting(lordHuntShare, ch, lordHuntShareFallback);
-    const bool keep = share > 0 && onKeep(lord, state.origin);
+    const bool keep = share > 0 && onAnyKeep(lord);
     if (share > 0 && phase >= 3 && !change.phase && !keep)
         huntLord(aic, player, share, state, census, lord, memo);
     else {

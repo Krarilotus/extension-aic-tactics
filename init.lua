@@ -52,19 +52,15 @@ local function enable(self, config)
       or 'AIC Tactics: checking settings. Press Start again when all players have responded.',0,0)
   end)
   -- The owners' answers are fixed for a match, so they are read when its map or save is read.
+  -- Each AI's building share then goes to ai_attackwave before its first wall assault pick.
   local callbacks = self.recruitmentState.callbacks
   for _, name in ipairs({'initialize', 'deserialize'}) do
     local read = callbacks[name]
     callbacks[name] = function(...)
       native.refreshOwnerAnswers()
-      return read(...)
+      read(...)
+      native.refreshAttackCycles()
     end
-  end
-  -- A save holds the AI types of its players.
-  local deserialize = callbacks.deserialize
-  callbacks.deserialize = function(...)
-    deserialize(...)
-    native.refreshAttackCycles()
   end
   mapState:registerSection('aic-tactics', callbacks,
     {required=true, format='aic-tactics-state-14'})

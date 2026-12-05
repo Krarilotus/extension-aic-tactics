@@ -502,7 +502,7 @@ coordinated:
   end
   -- UCP2-Legacy ai_attackwave's target cycle, while that change is on. Each
   -- AI player gets its cycle length before every native attack update and
-  -- after a save is read.
+  -- when a map or save is read.
   local applyAttackCycles
   function native.configureAttackCycle()
     local legacy = modules['ucp2-legacy']
