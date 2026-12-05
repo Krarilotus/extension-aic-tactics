@@ -310,6 +310,7 @@ function M.resolve(game)
     siegeGoldSub = goldSub, siegeGoldAddress = goldAddress,
     siegeDirectSpawn = direct, siegeDirectExit = directExit,
     siegeGroupMove = groupMove, siegePlaceTent = placeTent,
+    tribeInstruction = context.call(placeTent + 0x138, 'native assault tent order'),
     popUnitFromTribe = popUnit, siegeAssaultPlacementCall = assaultPlacementCall,
     siegeAssaultBatchCall = assaultCall, siegeAssaultBatch = assault,
     tribeAttackWave = tribeAttackWave, siegeGetUnitForIndex = getUnit,

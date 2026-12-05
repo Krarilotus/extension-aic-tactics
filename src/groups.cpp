@@ -62,6 +62,16 @@ bool wallOf(int tile, int player, bool searching)
     return (at<unsigned char>(nativeBindings.tileWallOwner + tile) & 7) + 1 == player;
 }
 
+bool towerOf(int tile, int player)
+{
+    const int id = tileBuilding(tile);
+    if (id <= 0 || id >= static_cast<int>(nativeBindings.buildingCapacity)) return false;
+    const unsigned int record = buildingAddress(id);
+    const int type = at<short>(record + BuildingType);
+    return at<short>(record + BuildingLife) == 2 && at<short>(record + BuildingOwner) == player
+        && type >= FirstTowerType && type <= LastTowerType;
+}
+
 int area(int tile)
 {
     // A detachment restored from a save can ask while the feature that resolves the map is off.

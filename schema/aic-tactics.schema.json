@@ -379,12 +379,6 @@
       ],
       "description": "Which castle gets the full siege when the army splits because the lord's own castle still has people and buildings. Absent uses the module setting (default HidingCastle)."
     },
-    "AICTactics_LordHuntSwitchPercent": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100,
-      "description": "During an attack, turn to another castle only while this percent of the army's largest size remains. Absent uses the module setting (default 80)."
-    },
     "AICTactics_LordHuntShare": {
       "type": "integer",
       "minimum": 0,
@@ -396,6 +390,10 @@
       "minimum": 0,
       "maximum": 100,
       "description": "Percent of the army sent to the castle without the full siege. Absent uses the module setting (default 50)."
+    },
+    "AICTactics_LordHuntBreachBuildings": {
+      "type": "boolean",
+      "description": "Once a unit of the attack reaches the lord after a breach, the main army, siege defence, vanguard and assassin troops keep splitting off to the target's buildings at UCP2-Legacy ai_attackwave's building share; the others go for the lord. Without ai_attackwave it has no effect. Absent uses the module setting (default false)."
     },
     "AICTactics_AllyRelief": {
       "type": "boolean",

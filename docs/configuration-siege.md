@@ -21,7 +21,20 @@ Improved Siege Engines' retry can then send it again. An assault batch takes
 no more engines than free native tribe slots; when it can take every free
 attack engineer, one slot stays free to rebuild their group. Before each
 assault batch, idle attack engineers in another group, such as a crew group
-kept from an earlier wave or a save, rejoin their group.
+kept from an earlier wave or a save, rejoin their group. When the group then
+holds fewer engineers than the crews of the authored `SiegeEngine1..8` list
+once, the next wave's reserve (`AttackPreparation: DuringAttack`) gives the
+rest; the reserve keeps what is left.
+
+While the assault runs (attack states 3–5), every tent of the current wave
+short of its native crew gets engineers. Its workers and the engineers on
+their way into it count. The engineers come from the attack engineer group
+first, which the game uses only in the assault batch, then from the next
+wave's reserve, then from attack engineers in no group. They form a crew group
+as the batch's do and get the game's tent order. One group slot stays free.
+Rams and siege towers need no crew after their tent; their engineers stay in
+the engine. Spare attack engineers stay in their group and the game's next
+assault batch takes them, as it does natively.
 `false` retains
 native placement. If absent, the
 AI inherits the module's **Protect units at siege sites** switch

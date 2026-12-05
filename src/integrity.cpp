@@ -71,14 +71,14 @@ template<class Sink> void visitIntegrity(Sink& digest, int legacyInterval,
     digest.word(static_cast<unsigned int>(patrolSpacingFallback));
     digest.block(lordHuntRetarget + 1, sizeof(int) * 16);
     digest.block(lordHuntSiege + 1, sizeof(int) * 16);
-    digest.block(lordHuntSwitch + 1, sizeof(int) * 16);
     digest.block(lordHuntShare + 1, sizeof(int) * 16);
     digest.block(lordHuntSplit + 1, sizeof(int) * 16);
+    digest.block(lordHuntBreachBuildings + 1, sizeof(int) * 16);
     digest.word(static_cast<unsigned int>(lordHuntRetargetFallback));
     digest.word(static_cast<unsigned int>(lordHuntSiegeFallback));
-    digest.word(static_cast<unsigned int>(lordHuntSwitchFallback));
     digest.word(static_cast<unsigned int>(lordHuntShareFallback));
     digest.word(static_cast<unsigned int>(lordHuntSplitFallback));
+    digest.word(static_cast<unsigned int>(lordHuntBreachBuildingsFallback));
     digest.block(configurations + 1, sizeof(CharacterConfiguration) * 16);
     digest.block(aicRecords, 676 * 16);
     digest.word(defenseCensusTick);

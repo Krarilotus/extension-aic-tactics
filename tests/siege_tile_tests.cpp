@@ -7,6 +7,8 @@ CharacterConfiguration configurations[17];
 NativeBindings nativeBindings;
 int siegeHarassPolicy[17];
 int siegeHarassFallback;
+int __cdecl isReserveUnit(int) { return 0; }
+int reserveEngineerGroup(int) { return 0; }
 }}
 
 using namespace AicTactics::SHC141;

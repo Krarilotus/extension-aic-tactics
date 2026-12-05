@@ -194,7 +194,6 @@ void setup(unsigned int stride)
     std::memset(lordHunts, 0, sizeof(lordHunts));
     std::memset(lordHuntRetarget, 0, sizeof(lordHuntRetarget));
     std::memset(lordHuntSiege, 0, sizeof(lordHuntSiege));
-    std::memset(lordHuntSwitch, 0, sizeof(lordHuntSwitch));
     std::memset(lordHuntShare, 0, sizeof(lordHuntShare));
     std::memset(lordHuntSplit, 0, sizeof(lordHuntSplit));
     std::memset(censusLord, 0, sizeof(censusLord));
@@ -274,7 +273,7 @@ void hidingLordGetsTheSiegeAndHomeGetsASplit()
     const SiegeRetarget change = updateLordHunt(AIC, Attacker);
     const LordHuntState& state = lordHunts[Attacker];
     assert(change.castle == Ally && change.phase == 1);
-    assert(state.origin == Human && state.host == Ally && state.splitTo == Human && state.peak == 20);
+    assert(state.origin == Human && state.host == Ally && state.splitTo == Human);
     assert(lordHuntSiegeCastle(Attacker, Human) == Ally && lordHuntSiegeCastle(Attacker, Ally) == Ally);
     assert(lordHuntSiegeCastle(Attacker, 4) == 4 && lordHuntSiegeCastle(Human, Human) == Human);
     // Half the army, closest to the human's keep first: units 10..19,
@@ -298,15 +297,15 @@ void hidingLordGetsTheSiegeAndHomeGetsASplit()
     census();
     const SiegeRetarget again = updateLordHunt(AIC, Attacker);
     assert(again.castle == 0 && again.phase == 0);
-    // After a breach, a lord out of reach: the attack takes the shelter it
-    // turned to, or his own castle, while a native keep test passes.
+    // A passing keep test of the shelter it turned to, or of his own castle,
+    // fails while no troop reaches the lord, and the breach orders end.
     assert(!lordHuntBreachOpen(Attacker));
     keepClimbOpen = 1;
-    assert(lordHuntBreachOpen(Attacker));
+    assert(!lordHuntBreachOpen(Attacker) && lordHuntKeepShut(Attacker, Ally));
     keepClimbOpen = 0;
     keepWalkOpen = 1;
     put<int>(player(Attacker), 0x2BD8, Human);
-    assert(lordHuntBreachOpen(Attacker));
+    assert(!lordHuntBreachOpen(Attacker) && lordHuntKeepShut(Attacker, Human) && !lordHuntKeepShut(Attacker, 4));
     put<int>(player(Attacker), 0x2BD8, Ally);
 }
 
@@ -342,25 +341,34 @@ void reachableLordDrawsAHuntThatReturnsWhenTheWayCloses()
     assert(nativeReturns == 0);
 }
 
-void lordLeavingTheShelterTurnsTheAttackBack()
+void siegeFollowsTheLordsShelters()
 {
     LordHuntState& state = lordHunts[Attacker];
     const int split = state.splitGroup;
+    // Out in the open: the siege and the split stay.
     place(1, Human, 55, 0, 150, 150, Field);
     ++tick;
     census();
     updateLordHunt(AIC, Attacker);
-    assert(state.host == Ally && state.splitGroup == split);
-    // Out of the shelter for 200 ticks.
+    tick += 300;
+    census();
+    SiegeRetarget change = updateLordHunt(AIC, Attacker);
+    assert(change.castle == 0 && change.phase == 0 && state.host == Ally && state.splitGroup == split);
+    // Sheltered in his own keep area, shut to walkers, for 200 ticks: the
+    // siege goes home and the split troops rejoin.
+    keepWalkOpen = 0;
+    place(1, Human, 55, 0, 101, 102, Home);
+    ++tick;
+    census();
+    assert(updateLordHunt(AIC, Attacker).castle == 0 && state.host == Ally);
     tick += 200;
     census();
-    const SiegeRetarget change = updateLordHunt(AIC, Attacker);
+    change = updateLordHunt(AIC, Attacker);
     assert(change.castle == Human && change.phase == 1);
-    assert(!state.host && !state.splitTo && !state.splitGroup && (state.phase & LordHuntSwitchedBack));
-    assert(!(state.phase & LordHuntHidingDecided));
+    assert(!state.host && !state.splitTo && !state.splitGroup);
     assert(detachedGroups[Attacker][split - 1].returning == 1);
     assert(lordHuntSiegeCastle(Attacker, Human) == Human);
-    // Back in the shelter: followed again after 200 ticks.
+    // Back in the ally's castle: followed again after 200 ticks.
     put<int>(player(Attacker), 0x2BD8, Human);
     place(1, Human, 55, 0, 201, 101, Shelter);
     ++tick;
@@ -397,16 +405,15 @@ void finishedRedirectPutsTheTargetBack()
     assert(change.castle == Human && lordHunts[Attacker].origin == 0);
 }
 
-void weakenedArmyDoesNotSwitchCastles()
+void weakenedArmyFollowsTheLord()
 {
-    put<int>(aic + 676, 0x1F4, 40);   // the army was 40 strong; 20 is below 80%
+    put<int>(aic + 676, 0x1F4, 40);   // AttForceBase 40, twenty troops left
+    put<int>(player(Attacker), 0x2BA4, 5);
     census();
     const SiegeRetarget change = updateLordHunt(AIC, Attacker);
-    assert(change.castle == 0 && lordHunts[Attacker].host == 0 && !(lordHunts[Attacker].phase & LordHuntHidingDecided));
-    // Before the march (state 2) the switch is free.
-    put<int>(player(Attacker), 0x2BA4, 2);
-    census();
-    assert(updateLordHunt(AIC, Attacker).castle == Ally);
+    assert(change.castle == Ally && change.phase == 1 && lordHunts[Attacker].host == Ally);
+    // The assaulting army skips the native rally once.
+    assert(lordHuntKeepsPlace(Attacker) == 1 && lordHuntKeepsPlace(Attacker) == 0);
 }
 
 void homeSiegeChoiceSendsTheSplitToTheShelter()
@@ -550,12 +557,12 @@ void run(unsigned int stride)
     setup(stride);
     hidingLordGetsTheSiegeAndHomeGetsASplit();
     reachableLordDrawsAHuntThatReturnsWhenTheWayCloses();
-    lordLeavingTheShelterTurnsTheAttackBack();
+    siegeFollowsTheLordsShelters();
     endOfAttackReturnsEveryGroupAndRepeatsTheNativeReturn();
     setup(stride);
     finishedRedirectPutsTheTargetBack();
     setup(stride);
-    weakenedArmyDoesNotSwitchCastles();
+    weakenedArmyFollowsTheLord();
     setup(stride);
     homeSiegeChoiceSendsTheSplitToTheShelter();
     setup(stride);

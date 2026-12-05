@@ -81,6 +81,9 @@ engineer helpers already exclude grouped engineers.
 At handover, transfer at most 16 units and inspect at most 64 membership words per
 AI update. Survivors keep their groups; the reserve fills available role/size
 capacity. Surplus troops remain in the reserve. No unit is despawned for bookkeeping.
+With a siege placement policy, the current wave's siege comes first: its
+assault batch and its tents short of their crew take reserve engineers
+([siege placement](configuration-siege.md)); the reserve keeps the rest.
 Group limits are the existing slot capacities: patrol 2, backup 3, siege defense 2,
 main 8. Allocation failure leaves recruitment/transfer waiting.
 

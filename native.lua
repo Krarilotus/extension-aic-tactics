@@ -486,26 +486,40 @@ coordinated:
     core.writeInteger(native.siegeScreenExtraGroupsFallback, screenExtra)
   end
   -- Lord hunt runs inside the combat owner's per-AI attack update, monthly
-  -- target selection and unit census; its own hook is in the native orders
-  -- after a breach.
-  local breachHook
+  -- target selection and unit census; its own hooks are in the native orders
+  -- after a breach and their call in attack state 6, the keep tests of attack
+  -- states 4 to 6 and the rally move of attack state 1.
+  local huntHooks
   function native.preflightLordHunt()
     native.preflightCombat()
-    require('native-lord-hunt-bindings').preflight(game, breachHook)
+    require('native-lord-hunt-bindings').preflight(game, huntHooks)
   end
   function native.activateLordHunt()
-    if breachHook then return end
+    if huntHooks then return end
     native.preflightLordHunt()
     native.activateCombat()
-    breachHook = require('native-lord-hunt-bindings').install(game, native.lordHuntBreachOpen)
+    local bindings = require('native-lord-hunt-bindings')
+    -- UCP2-Legacy, a dependency, has patched the wall search by now.
+    local found, counter, length = pcall(bindings.attackCycle, game)
+    if not found then
+      log(ERROR, tostring(counter) .. '; after a breach no troops split off to buildings')
+      counter = nil
+    end
+    core.writeInteger(native.lordHuntCycle, game.assignTargets)
+    core.writeInteger(native.lordHuntCycle + 4, counter or 0)
+    core.writeInteger(native.lordHuntCycle + 8, counter and length or 0)
+    core.writeInteger(native.lordHuntCycle + 12, game.listsPrepare)
+    core.writeInteger(native.lordHuntCycle + 16, game.listsBuild)
+    huntHooks = bindings.install(game, native.lordHuntBreachOpen, native.lordHuntKeepShut,
+      native.lordHuntKeepsPlace, native.lordHuntSkipsWait)
   end
-  function native.configureLordHunt(retarget, siege, switch, share, split)
+  function native.configureLordHunt(retarget, siege, share, split, buildings)
     if not native.enableOptional('LordHunt', retarget == 1 or share > 0) then retarget, share = 0, 0 end
     core.writeInteger(native.lordHuntRetargetFallback, retarget)
     core.writeInteger(native.lordHuntSiegeFallback, siege)
-    core.writeInteger(native.lordHuntSwitchFallback, switch)
     core.writeInteger(native.lordHuntShareFallback, share)
     core.writeInteger(native.lordHuntSplitFallback, split)
+    core.writeInteger(native.lordHuntBreachBuildingsFallback, buildings)
   end
   function native.preflightEngineerRoles()
     if engineerRoleHook then return end

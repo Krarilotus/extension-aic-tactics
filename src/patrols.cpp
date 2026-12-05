@@ -49,9 +49,6 @@ const int PatrolRingSlack = 6;
 // Logic flags the native distance fill does not walk on from: sea, border,
 // border edge, river (OpenSHC Logic1).
 const int NoWalkFlags = 0x100031;
-// Lookout tower, perimeter and defence turret, square and round tower (OpenSHC BuildingType).
-const int FirstTowerType = 74;
-const int LastTowerType = 78;
 // Fixed work per AI update across every non-native patrol group.
 const int PatrolPathBudget = 6;
 const int PatrolOrderBudget = 3;
@@ -220,17 +217,6 @@ unsigned int distanceLayer(int player)
 }
 
 bool onMap(TilePoint point) { return point.x >= 0 && point.x < 400 && point.y >= 0 && point.y < 400; }
-
-// A standing lookout, turret or tower of `player` on the tile.
-bool towerOf(int tile, int player)
-{
-    const int id = tileBuilding(tile);
-    if (id <= 0 || id >= static_cast<int>(nativeBindings.buildingCapacity)) return false;
-    const unsigned int record = buildingAddress(id);
-    const int type = at<short>(record + BuildingType);
-    return at<short>(record + BuildingLife) == 2 && at<short>(record + BuildingOwner) == player
-        && type >= FirstTowerType && type <= LastTowerType;
-}
 
 bool defenceOf(int tile, int player) { return wallOf(tile, player, false) || towerOf(tile, player); }
 

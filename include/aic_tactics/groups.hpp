@@ -22,12 +22,18 @@ int tileBuilding(int tile);
 // owner byte (& 7) + 1. `searching` also excludes tiles with logic flag 0x2,
 // which are not attacked as walls.
 bool wallOf(int tile, int player, bool searching);
+// Lookout tower, perimeter and defence turret, square and round tower (OpenSHC BuildingType).
+const int FirstTowerType = 74;
+const int LastTowerType = 78;
+// A standing lookout, turret or tower of `player` on the tile.
+bool towerOf(int tile, int player);
 // The tile's path area (0 = not walkable), as the native path queries read it.
 int area(int tile);
 
 // Detached attack groups: troops an AI duty moves out of the native role
 // slots into a tribe of their own (a lord hunt, a split assault, an extra
-// patrol, an ally relief force, an extra siege-defence group). The native AI
+// patrol, an ally relief force, an extra siege-defence group, the troops a
+// breach sends at the lord's building or at buildings). The native AI
 // never orders a tribe outside its slot table, so the owning duty does, and
 // the record below is saved so a reload continues the same duty with the
 // same troops.
@@ -38,7 +44,8 @@ enum GroupDuty {
     SplitDuty = 3,
     ReliefDuty = 4,
     SiegeDefenceDuty = 5,
-    GroupDutyCount = 6
+    BreachDuty = 6,
+    GroupDutyCount = 7
 };
 
 struct DetachedGroup {
