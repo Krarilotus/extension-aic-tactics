@@ -51,12 +51,6 @@ const int PatrolOrderBudget = 3;
 const int PatrolMoveBudget = 16;
 const int PatrolReturnBudget = 16;
 const int PatrolRetreatBudget = 64;
-// Unit types that shoot: archer, crossbowman, Arabian archer, slinger, horse archer, fire thrower.
-bool ranged(int type)
-{
-    return type == 22 || type == 23 || type == 70 || type == 72 || type == 74 || type == 76;
-}
-
 template<class T> T& at(unsigned int address) { return *reinterpret_cast<T*>(address); }
 typedef void (__thiscall *PlayerAction)(void*, int);
 typedef void (__thiscall *TribeAction)(void*, int);
@@ -656,7 +650,7 @@ bool stationSiegeDefence(void* tribes, int player, int ai, int tribe, TilePoint 
     TilePoint candidates[2], keep, station;
     int count = 0;
     const int type = at<short>(unitAddress(at<short>(tribeAddress(tribe) + 0x5A)) + 0x8E);
-    if (!ranged(type) && keepPosition(at<int>(playerAddress(player) + 0x2BD8), keep)
+    if (!rangedTroop(type) && keepPosition(at<int>(playerAddress(player) + 0x2BD8), keep)
         && siegeScreenStation(engine, keep, setting(siegeScreenForward, ai, siegeScreenForwardFallback), station))
         candidates[count++] = station;
     if (atEngine) candidates[count++] = engine;

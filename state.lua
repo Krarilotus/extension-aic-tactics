@@ -163,6 +163,7 @@ function M.new(native, legacyInterval, version)
     for _, name in ipairs(huntFallbacks) do result[#result + 1] = word(core.readInteger(native[name])) end
     result[#result + 1] = core.readString(native.allySettings + allyBytes, 16 * allyBytes)
     result[#result + 1] = core.readString(native.allyFallback, allyBytes)
+    result[#result + 1] = (native.crossFords and '1' or '0') .. (native.defenceDistances and '1' or '0')
     -- Features another module left off install no hooks even for an AI that opts in.
     local off = {}
     for key in pairs(native.unavailableFeatures) do off[#off + 1] = key end

@@ -247,13 +247,14 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
         return;
     }
     bool member[20], firing[20];
-    int firingCount = 0;
+    int firingCount = 0, memberCount = 0;
     for (int index = 0; index < census.count; ++index) {
         const SiegeHarassEngine& engine = census.engines[index];
         const unsigned int unit = nativeBindings.unitRecords + engine.unit * 0x490;
         member[index] = validEngine(player, engine) && at<short>(unit + 0x432) == target;
         firing[index] = member[index]
             && (at<int>(unit + 0x3BC) > 0 || at<short>(unit + 0x39C) == 9);
+        if (member[index]) ++memberCount;
         if (firing[index]) ++firingCount;
     }
     // Shots keep an engaged plan engaged. A gathering plan engages only when
@@ -329,11 +330,12 @@ void __cdecl updateSiegeHarassment(void* aic, int player)
         } else if (moveGroup(engine.tribe, goalX, goalY)) ++issued;
     }
     if (!engaged) {
-        // After the timeout, advance a smaller group, but not a lone engine
-        // when a group was requested. Explicit minimum 0/1 allows one.
-        // Engines already firing from this side count toward the advance.
+        // After the timeout, advance a smaller group: a pair when a group was
+        // requested, a lone engine when it is the only one. Explicit minimum
+        // 0/1 allows one. Engines already firing from this side count toward
+        // the advance.
         const bool timedOut = now - plan.phaseTick >= 800;
-        const int required = desired > 1 ? 2 : 1;
+        const int required = desired > 1 && memberCount > 1 ? 2 : 1;
         if (ready + sideFiring >= desired || (timedOut && ready + sideFiring >= required)) {
             // The group is engaged only when enough advance orders were
             // accepted; after a partial advance it gathers again.

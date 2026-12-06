@@ -11,6 +11,8 @@ unsigned int tribeAddress(int tribe);
 unsigned int unitAddress(int unit);
 // A living unit of the player that belongs to the given tribe.
 bool liveMember(int player, int unit, int tribe);
+// Unit types that shoot: archer, crossbowman, Arabian archer, slinger, horse archer, fire thrower.
+bool rangedTroop(int type);
 // A native building record: buildings + 0x14 + id * 0x32C. Life 2 = standing.
 unsigned int buildingAddress(int building);
 const unsigned int BuildingLife = 0xD0, BuildingType = 0xD2, BuildingOwner = 0xD6;

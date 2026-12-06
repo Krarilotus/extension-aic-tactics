@@ -220,6 +220,31 @@ meanwhile. After two searches in a row without a reachable building the group
 goes to its campfire and the raid has no building, as when the game finds none.
 Fighting groups and groups that keep their target are not touched.
 
+## Main attack approach distances
+
+Attack state 1 rallies the main army at the first reachable tile on a contour
+of the game's distance fill round the target castle (50, 70 or 98 tiles). Two
+hidden module switches (default off) change what that fill measures; the
+game's contour, scoring, formation and later phases stay as they are.
+
+- `crossFords`: the fill steps over a river tile where a walking link of the
+  path map (`PathLinkageLayer`) crosses the tile's corner with a ford at one
+  end, as units cross diagonal fords. Sea, map edge and other river tiles still
+  stop it. This applies to every caller of the fill: the approach plan and the
+  later attack states, each castle's distance extent and the attack lists.
+- `defenceDistances`: in the approach plan only, the fill also starts from the
+  target's dangerous defence patterns. A pattern is the walls, gatehouses,
+  gates and towers connected to a tile where the target's ranged troops stand
+  up on them, with those troops' native combat value summed. Troops up on
+  defences count four times their ground value in a ranged fight, so a pattern
+  is dangerous unless a quarter of the ranged combat value of the AI's attack
+  troops (roles 10 to 20) exceeds its sum. Tower engines and ground troops do
+  not count. The castle zone gets its values back after the fill.
+
+Per plan this is one pass over the unit records, a flood over the defence
+tiles connected to the troops found (at most 8,192) and up to four link tests
+for each river tile the fill reaches. Nothing is saved.
+
 ## Save, replay and performance gates
 
 Configuration ABI is 352 bytes per character. State format 19 includes native AIC

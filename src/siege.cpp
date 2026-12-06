@@ -216,9 +216,17 @@ bool selectableEngineer(int player, int unit)
         && *reinterpret_cast<const unsigned char*>(record + 0x32F) != 2;
 }
 
-// Appends the selectable members of `tribe` in member order to `units` until
-// it holds `limit` units, and returns the new count.
-int selectableMembers(int player, int tribe, int* units, int count, int limit)
+// A selectable engineer without the order to man a siege engine (instruction 16).
+bool tentEngineer(int player, int unit)
+{
+    return selectableEngineer(player, unit) && *reinterpret_cast<const short*>(unitAddress(unit) + 0x39C) != 16;
+}
+
+typedef bool (*EngineerTest)(int player, int unit);
+
+// Appends the members of `tribe` that pass `test` in member order to `units`
+// until it holds `limit` units, and returns the new count.
+int selectableMembers(int player, int tribe, int* units, int count, int limit, EngineerTest test)
 {
     if (tribe <= 0 || tribe >= TribeCapacity) return count;
     const unsigned int group = tribeAddress(tribe);
@@ -226,7 +234,7 @@ int selectableMembers(int player, int tribe, int* units, int count, int limit)
         const unsigned int bits = *reinterpret_cast<const unsigned short*>(group + 0x60 + word * 2);
         for (int bit = 0; bit < 16 && count < limit; ++bit) {
             const int unit = word * 16 + bit;
-            if ((bits & (1U << bit)) && liveMember(player, unit, tribe) && selectableEngineer(player, unit))
+            if ((bits & (1U << bit)) && liveMember(player, unit, tribe) && test(player, unit))
                 units[count++] = unit;
         }
     }
@@ -287,7 +295,7 @@ void reclaimIdleAttackEngineers(int player, int character)
     const int reserve = reserveEngineerGroup(player);
     const int first = count;
     if (held < planned) count = selectableMembers(player, reserve, sourceUnits, count,
-        planned - held < maximumUnits - count ? count + planned - held : maximumUnits);
+        planned - held < maximumUnits - count ? count + planned - held : maximumUnits, selectableEngineer);
     for (int index = first; index < count; ++index)
         reinterpret_cast<RemoveUnit>(nativeBindings.removeUnitFromTribe)(
             reinterpret_cast<void*>(nativeBindings.tribes), sourceUnits[index], reserve);
@@ -589,9 +597,10 @@ void __fastcall buildLargerSiegeForce(void* aic, void*, int player)
 // its native crew, counting its workers and the engineers on their way into it
 // (order 8), gets engineers: the attack engineer tribe's, which the game uses
 // only in the assault batch, then the next wave's reserve's, then untribed
-// ones. They form a tribe as the batch's selection does and get the tent order
-// the assault constructor gives (instruction 15). A tribe slot stays free to
-// rebuild the attack engineer tribe.
+// ones, except engineers ordered to man an engine. They form a tribe as the
+// batch's selection does and get the tent order the assault constructor gives
+// (instruction 15). A tribe slot stays free to rebuild the attack engineer
+// tribe.
 void crewSiegeTents(int player)
 {
     if (!siegePlacementPolicyEnabled(player) || !nativeBindings.tribeInstruction
@@ -624,7 +633,7 @@ void crewSiegeTents(int player)
         for (int index = 0; index < count; ++index)
             if (assignedToTent(unit, tents[index])) --needs[index];
         if (spare < 64 && *reinterpret_cast<const short*>(unitAddress(unit) + 0x2D8) == 0
-            && selectableEngineer(player, unit)) untribed[spare++] = unit;
+            && tentEngineer(player, unit)) untribed[spare++] = unit;
     }
     void* const tribes = reinterpret_cast<void*>(nativeBindings.tribes);
     int used = 0;
@@ -635,12 +644,12 @@ void crewSiegeTents(int player)
         const int sources[2] = {attackEngineerGroup(player), reserveEngineerGroup(player)};
         int size = 0, taken[2];
         for (int source = 0; source < 2; ++source) {
-            size = selectableMembers(player, sources[source], crew, size, need);
+            size = selectableMembers(player, sources[source], crew, size, need, tentEngineer);
             taken[source] = size;
         }
         while (size < need && used < spare) {
             const int unit = untribed[used++];
-            if (*reinterpret_cast<const short*>(unitAddress(unit) + 0x2D8) == 0 && selectableEngineer(player, unit))
+            if (*reinterpret_cast<const short*>(unitAddress(unit) + 0x2D8) == 0 && tentEngineer(player, unit))
                 crew[size++] = unit;
         }
         if (!size) return;

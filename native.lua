@@ -796,6 +796,121 @@ handled:
     assert(type(fallback) == 'boolean', 'AIC Tactics: raidRetarget must be boolean')
     core.writeInteger(native.raidRetargetFallback, native.enableOptional('RaidRetarget', fallback) and 1 or 0)
   end
+  -- The AI distance fill (all its callers) passes a river tile on where a
+  -- walking link of the path map (PathLinkageLayer) crosses the tile's corner
+  -- with a ford at one end, as units cross diagonal fords. Sea, map edge and
+  -- other river tiles stay where the fill stops.
+  local fordHook
+  function native.preflightCrossFords()
+    local site = game.fillRiverTest
+    if fordHook then
+      assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == fordHook,
+        'AIC Tactics: the native distance fill was replaced; restart with compatible modules')
+    else
+      require('native-context').verify(site, 'distance fill river test', 'F7 04 AD ? ? ? ? 31 00 10 00 0F 85')
+    end
+  end
+  function native.activateCrossFords()
+    if fordHook then return end
+    native.preflightCrossFords()
+    -- Corners in matrix order N, E, S, W: the link from one axis neighbour to
+    -- the next is SE (0x08), SW (0x20), NW (0x80) and NE (0x02).
+    local hook = core.allocateAssembly([[
+      test dword [ebp*4 + logic], 0x100031
+      jz pass
+      mov eax, dword [ebp*4 + logic]
+      and eax, 0x100031
+      cmp eax, 0x100000
+      jne stop
+      mov ecx, edi
+      shl ecx, 5
+      mov eax, dword [ecx + matrix]
+      add eax, ebp
+      test byte [eax + links], 0x08
+      jz east
+      mov edx, dword [ecx + matrix + 8]
+      call ford
+      jnz pass
+    east:
+      mov eax, dword [ecx + matrix + 8]
+      add eax, ebp
+      test byte [eax + links], 0x20
+      jz south
+      mov edx, dword [ecx + matrix + 16]
+      call ford
+      jnz pass
+    south:
+      mov eax, dword [ecx + matrix + 16]
+      add eax, ebp
+      test byte [eax + links], 0x80
+      jz west
+      mov edx, dword [ecx + matrix + 24]
+      call ford
+      jnz pass
+    west:
+      mov eax, dword [ecx + matrix + 24]
+      add eax, ebp
+      test byte [eax + links], 0x02
+      jz stop
+      mov edx, dword [ecx + matrix]
+      call ford
+      jnz pass
+    stop:
+      jmp blocked
+    pass:
+      jmp expand
+    ford:
+      add edx, ebp
+      mov eax, dword [eax*4 + logic]
+      or eax, dword [edx*4 + logic]
+      test eax, 0x200000
+      ret
+    ]], {logic = game.fillLogic, links = game.fillLinks, matrix = game.fillTileMap,
+      blocked = game.fillBlocked, expand = game.fillExpand})
+    core.writeCode(game.fillRiverTest, {core.jmpTo(hook), 0x90, 0x90, 0x90, 0x90, 0x90, 0x90,
+      0x90, 0x90, 0x90, 0x90, 0x90, 0x90})
+    fordHook = hook
+  end
+  -- The approach plan of attack state 1 measures its contour also from the
+  -- target's dangerous defence patterns (seedApproachDefences).
+  local defenceHook
+  function native.preflightDefenceDistances()
+    local context = require('native-context')
+    assert(context.call(game.approachFillCall, 'approach distance fill') == (defenceHook or game.distanceFill)
+        and game.fillTileMap == game.siegeTileMap,
+      'AIC Tactics: the native approach distances were replaced; restart with compatible modules')
+  end
+  function native.activateDefenceDistances()
+    if defenceHook then return end
+    native.preflightDefenceDistances()
+    -- The fill's four arguments: limit, contour, area and the AI.
+    local hook = core.allocateAssembly([[
+      push ecx
+      push dword [esp + 20]
+      push zone
+      call seedZone
+      add esp, 8
+      pop ecx
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      push dword [esp + 16]
+      call fill
+      push zone
+      call restoreZone
+      add esp, 4
+      ret 16
+    ]], {zone = game.fillZone, seedZone = native.seedApproachDefences, fill = game.distanceFill,
+      restoreZone = native.restoreApproachDefences})
+    core.writeCode(game.approachFillCall, {core.callTo(hook)})
+    defenceHook = hook
+  end
+  function native.configureDistances(fords, defences)
+    assert(type(fords) == 'boolean' and type(defences) == 'boolean',
+      'AIC Tactics: crossFords and defenceDistances must be boolean')
+    native.crossFords = native.enableOptional('CrossFords', fords)
+    native.defenceDistances = native.enableOptional('DefenceDistances', defences)
+  end
   function native.configureTowerCrew(fallback)
     towerFallback = fallback
     native.enableOptional('TowerCrew', fallback)
@@ -883,6 +998,8 @@ handled:
   optional('AllyGates', 'relief gate opening', {'Layout', 'Gate'}, 'AllyRelief')
   optional('AllyReliefKeep', 'relief on the keep', {'Layout', 'Keep'}, 'AllyRelief')
   optional('TowerCrew', 'siege tower crews', {'Grace', table.unpack(siege)})
+  optional('CrossFords', 'ford crossings', {'Layout', 'DistanceFill'})
+  optional('DefenceDistances', 'manned defence distances', plus(combat, 'Siege', 'Walls', 'DistanceFill'))
   -- Activates a module switch and returns whether the feature is on.
   function native.enableOptional(key, wanted)
     if wanted then native['activate' .. key]() end

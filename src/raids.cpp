@@ -744,6 +744,12 @@ void registerSplitGroups()
 }
 } // namespace
 
+bool elevatingBuilding(int building)
+{
+    return building > 0 && building < 2000 && at<short>(buildingAddress(building) + 0xD0) == 2
+        && elevating(at<short>(buildingAddress(building) + 0xD2));
+}
+
 bool raidPoliciesEnabled()
 {
     for (int character = 1; character <= 16; ++character)
@@ -794,10 +800,7 @@ void countRaidUnit(int unit, int power)
     if (power > 0) {
         // A unit standing up on a live gatehouse or tower counts twice.
         const int tile = at<short>(address + 0xBC) > 0 && nativeBindings.siegeTileMap ? tileIndex(x, y) : 0;
-        const int building = tile ? tileBuilding(tile) : 0;
-        const int added = building > 0 && building < 2000
-            && at<short>(buildingAddress(building) + 0xD0) == 2
-            && elevating(at<short>(buildingAddress(building) + 0xD2))
+        const int added = tile && elevatingBuilding(tileBuilding(tile))
             ? (power > 0x3FFFFFFF ? 0x7FFFFFFF : power * 2) : power;
         int& cell = raidUnitPower[player][(y / 16) * 32 + x / 16];
         cell = added > 0x7FFFFFFF - cell ? 0x7FFFFFFF : cell + added;

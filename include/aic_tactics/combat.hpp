@@ -53,6 +53,11 @@ void __fastcall updateOffensiveRaids(void* aic, void*, int player);
 void __fastcall returnFromAttack(void* aic, void*, int player);
 int __cdecl commitOpponent(int player);
 int __cdecl preserveRandomWaveRequirement(int playerOffset);
+// Around the native distance fill of attack state 1's approach plan (the AI's
+// phase already 2): the target's dangerous defence patterns join its castle
+// zone (AIZoneLayer 1) the fill starts from, and get their values back after it.
+void __cdecl seedApproachDefences(unsigned char* zone, int player);
+void __cdecl restoreApproachDefences(unsigned char* zone);
 
 } // namespace SHC141
 } // namespace AicTactics

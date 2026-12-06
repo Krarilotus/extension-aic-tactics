@@ -94,6 +94,47 @@ local readySignature = '83 EC 14 8B 44 24 18 69 C0 F4 39 00 00'
 local climbSignature = '0F BF 96 A2 06 00 00 8B 14 95 ? ? ? ? 33 DB 81 FD 8F 01 00 00'
 -- TileMapState layer offsets (OpenSHC Map/TileMapState.hpp).
 local logicLayer, wallOwnerLayer, areaLayer, rowTable = 0x165160, 0x2C6E50, 0x363ED0, 0x8A40F8
+local linkLayer, zoneLayer = 0x38B2F0, 0x400F50
+-- PathFindingState::updateWalkLayerAndAIPathCostLayer, the AI distance fill
+-- from the tiles whose AIZoneLayer value is 1: a tile at the contour distance
+-- whose area the AI reaches becomes an approach candidate (+22), then a tile
+-- whose logic flags hold sea, border, border edge or river (+57) passes the
+-- fill to none of its four axis neighbours (+68); the others are read from
+-- TileMapState's directionTranslationMatrix (+84).
+local fillSignature = '0F BF 14 6D ? ? ? ? 8B 44 24 24 6A 00 52 50 53 B9 ? ? ? ? E8 ? ? ? ? 85 C0 74 1A '..
+  'A1 ? ? ? ? 3D E8 03 00 00 7D 0E 89 2C C5 ? ? ? ? 83 05 ? ? ? ? 01 F7 04 AD ? ? ? ? 31 00 10 00 '..
+  '0F 85 ? ? ? ? C1 E7 05 B9 ? ? ? ? 81 C7 ? ? ? ?'
+local fillStart, fillPrologue = 0x3F5, '83 EC 08 53 55 56 57 8B F1 BF 01 00 00 00 01 7E 04'
+-- AICState::recomputeAIPathCostToAttackedKeep(AI, contour): the attacked
+-- castle (+18), the AIZoneLayer cleared (+97) and built (+173), then the fill
+-- (+188) to distance 110 from that zone with the contour distance, the area of
+-- the AI's campground and the AI.
+local planSignature = '53 55 56 57 8B 7C 24 14 8B F7 69 F6 F4 39 00 00 8B 8E ? ? ? ? 8B 86 ? ? ? ? '..
+  '0F BF 2C 45 ? ? ? ? 8B D1 69 D2 F4 39 00 00 8B 82 ? ? ? ? 83 F8 78 7E 07 BB 62 00 00 00 EB 11 '..
+  '33 DB 83 F8 5A 0F 9E C3 83 EB 01 83 E3 14 83 C3 32 83 7C 24 18 00 75 02 33 DB 8B C7 69 C0 BC 77 01 00 '..
+  '68 ? ? ? ? 6A 00 89 88 ? ? ? ? 68 10 3A 01 00 B9 ? ? ? ? E8 ? ? ? ? 8B 8E ? ? ? ? 51 57 B9 ? ? ? ? '..
+  'E8 ? ? ? ? 85 C0 6A 01 B9 ? ? ? ? 74 0B 8B 96 ? ? ? ? 6A 01 52 EB 09 8B 86 ? ? ? ? 6A 00 50 '..
+  'E8 ? ? ? ? 57 55 53 6A 6E B9 ? ? ? ? E8 ? ? ? ? 5F 5E 5D 5B C2 08 00'
+
+-- The fill's river test and the approach plan's call of the fill, checked
+-- against the tile map the fill reads.
+function M.resolveDistanceFill(game)
+  local read = core.readInteger
+  local fill = context.find('distance fill', fillSignature)
+  local tileMap = read(fill + 84)
+  context.verify(fill - fillStart, 'distance fill', fillPrologue)
+  assert(read(fill + 60) == tileMap + logicLayer and read(fill + 4) == tileMap + areaLayer,
+    'AIC Tactics: inconsistent native distance fill layers')
+  local plan = context.find('approach distances', planSignature)
+  assert(context.call(plan + 188, 'approach distance fill') == fill - fillStart
+      and read(plan + 184) == read(fill + 18) and read(plan + 97) == tileMap + zoneLayer
+      and read(plan + 32) == tileMap + areaLayer and read(plan + 18) == game.players + 0x2BD8,
+    'AIC Tactics: inconsistent native approach distances')
+  return {fillRiverTest = fill + 57, fillExpand = fill + 74, fillBlocked = fill + 74 + read(fill + 70),
+    fillTileMap = tileMap, fillLogic = tileMap + logicLayer, fillLinks = tileMap + linkLayer,
+    fillZone = tileMap + zoneLayer,
+    distanceFill = fill - fillStart, approachFillCall = plan + 188}
+end
 
 -- The path area layer and its area routine, checked against the siege tile map.
 function M.resolveArea(game)

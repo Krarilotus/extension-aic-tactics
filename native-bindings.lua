@@ -68,6 +68,7 @@ local owners = {
   AttackWave = {'native-lord-hunt-bindings', 'resolveAttackWave'},
   Area = {'native-lord-hunt-bindings', 'resolveArea'},
   Walls = {'native-lord-hunt-bindings', 'resolveWalls'},
+  DistanceFill = {'native-lord-hunt-bindings', 'resolveDistanceFill'},
   Allies = {'native-ally-bindings'},
   Keep = {'native-ally-bindings', 'resolveKeep'},
   Gate = {'native-gate-bindings'},
