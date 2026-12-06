@@ -109,12 +109,6 @@ int splitMembers(int player)
     return members;
 }
 
-// Gatehouses, gates and towers.
-bool elevating(int type)
-{
-    return (type >= 45 && type <= 48) || type == 60 || type == 61 || (type >= 74 && type <= 78);
-}
-
 bool combatant(int type)
 {
     return (type >= 22 && type <= 28) || type == 37 || (type >= 70 && type <= 76);
@@ -743,12 +737,6 @@ void registerSplitGroups()
     }
 }
 } // namespace
-
-bool elevatingBuilding(int building)
-{
-    return building > 0 && building < 2000 && at<short>(buildingAddress(building) + 0xD0) == 2
-        && elevating(at<short>(buildingAddress(building) + 0xD2));
-}
 
 bool raidPoliciesEnabled()
 {

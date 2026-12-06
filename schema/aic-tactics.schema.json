@@ -341,7 +341,7 @@
     },
     "AICTactics_DefenceDistances": {
       "type": "boolean",
-      "description": "The AI's main attack rally keeps its distance also from the target's walls, gates and towers whose ranged troops outmatch a quarter of the AI's ranged attack troops. Absent uses the module setting defenceDistances (default false)."
+      "description": "The AI's main attack rally keeps its distance also from the target's walls, gates and towers whose ranged troops outmatch a quarter of the AI's ranged attack troops, and its patrol groups weigh the defenders in reach of each stop. Absent uses the module setting defenceDistances (default false)."
     },
     "AICTactics_SiegeScreen": {
       "enum": [

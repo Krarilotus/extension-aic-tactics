@@ -9,6 +9,8 @@
 namespace AicTactics { namespace SHC141 {
 NativeBindings nativeBindings;
 int configurationLocked;
+int defenceDistances[17];
+int defenceDistancesFallback;
 PlayerCensus combatCensus[9];
 unsigned int combatCensusTick;
 int combatCensusValid;

@@ -9,6 +9,8 @@
 namespace AicTactics { namespace SHC141 {
 NativeBindings nativeBindings;
 int configurationLocked;
+int defenceDistances[17];
+int defenceDistancesFallback;
 }}
 
 using namespace AicTactics;
@@ -429,14 +431,14 @@ void routes(unsigned int stride, unsigned int stance)
 {
     // Routes: slot 15 is group 1 and circles one way instead of the native dispatcher's
     // order, slot 16 is group 2 and circles the other way, each from the point nearest
-    // its leader (south).
+    // its leader (south); group 2 passes over the station group 1 holds.
     setup(stride, stance, 3);
     dispatchAttackPatrols(AIC, 0, 1);
-    TilePoint point = ring(4);
-    assert(dispatchCalls == 0 && get<short>(tribe(5), stance) == 1);
-    assert(moveCalls == 2 && moveTribe == 6 && moveX == point.x && moveY == point.y && point.y == 112);
+    TilePoint point = ring(3);
+    assert(dispatchCalls == 0 && get<short>(tribe(5), stance) == 1 && ring(4).y == 112);
+    assert(moveCalls == 2 && moveTribe == 6 && moveX == point.x && moveY == point.y);
     assert(patrolRoutes[1][0].uid == 505 && patrolRoutes[1][0].point == 4 && patrolRoutes[1][0].step == 1);
-    assert(patrolRoutes[1][1].uid == 606 && patrolRoutes[1][1].target == 2 && patrolRoutes[1][1].point == 4);
+    assert(patrolRoutes[1][1].uid == 606 && patrolRoutes[1][1].target == 2 && patrolRoutes[1][1].point == 3);
     assert(patrolRoutes[1][1].step == -1);
     // The rest follows slot 16 alone.
     put<short>(player(1), 0x310C + 15 * 2, 0);
@@ -448,21 +450,21 @@ void routes(unsigned int stride, unsigned int stance)
     // Arrived: the next point.
     leaderAt(6, point.x, point.y + 2);
     dispatchAttackPatrols(AIC, 0, 1);
-    point = ring(3);
-    assert(moveCalls == 3 && moveX == point.x && moveY == point.y && patrolRoutes[1][1].point == 3);
+    point = ring(2);
+    assert(moveCalls == 3 && moveX == point.x && moveY == point.y && patrolRoutes[1][1].point == 2);
     // A rejected next point takes the alternate after it. The leader stands
     // three tiles off the point, more than PatrolArrived from the alternate.
     leaderAt(6, point.x - 3, point.y + 3);
-    blockedTile = tileOf(ring(2).x, ring(2).y);
+    blockedTile = tileOf(ring(1).x, ring(1).y);
     dispatchAttackPatrols(AIC, 0, 1);
-    point = ring(1);
-    assert(moveX == point.x && moveY == point.y && patrolRoutes[1][1].point == 1);
+    point = ring(0);
+    assert(moveX == point.x && moveY == point.y && patrolRoutes[1][1].point == 0);
     // A leader standing still for the step time: one alternate, then the native search.
     blockedTile = -1;
     tick += 1601;
     dispatchAttackPatrols(AIC, 0, 1);
-    point = ring(0);
-    assert(moveX == point.x && patrolRoutes[1][1].point == 0 && patrolRoutes[1][1].stalls == 1);
+    point = ring(15);
+    assert(moveX == point.x && patrolRoutes[1][1].point == 15 && patrolRoutes[1][1].stalls == 1);
     tick += 1601;
     destinationCalls = 0;
     dispatchAttackPatrols(AIC, 0, 1);

@@ -15,7 +15,7 @@ The native game recruits up to two attack patrol groups (`AttUnitPatrolGroupsCou
 | `AICTactics_SiegeScreenExtraGroups` | `siegeScreenExtraGroups` | 0–6 | 0 | Extra groups split off the two native siege-defence groups while the engines work (states 3–4), with `EngineApproach`. 0 keeps the AI's own groups. See [Extra siege-defence groups](#extra-siege-defence-groups). |
 | `AICTactics_BuildingParts` | `attackWave` | 0–100 | off, 1 when on | This AI's building share in the wall assault. See [Building share](#building-share). |
 | `AICTactics_CrossFords` | `crossFords` (hidden) | `true`, `false` | `false` | The AI's distances cross fords. See [Main attack rally](#main-attack-rally). |
-| `AICTactics_DefenceDistances` | `defenceDistances` (hidden) | `true`, `false` | `false` | The AI's main attack rally keeps its distance also from the target's manned outer defences. See [Main attack rally](#main-attack-rally). |
+| `AICTactics_DefenceDistances` | `defenceDistances` (hidden) | `true`, `false` | `false` | The AI's main attack rally keeps its distance also from the target's manned outer defences, and its patrol groups weigh the defenders in reach of each stop. See [Main attack rally](#main-attack-rally) and [Stops and defenders](#stops-and-defenders). |
 
 An absent field uses the module setting; an explicit value changes it for that character only. The numeric defaults are those Smarter Patrols was tested with.
 
@@ -33,10 +33,20 @@ In `Spread` and `Routes` the groups are ordered in a fixed order: native slot 15
 
 Every route point must lie on the playable map and be reachable for that group (the game's own tribe path check), and the game must accept the move.
 
-- **The next point.** A group gets its next point when it arrives within five tiles of the current one. Until then it is not re-ordered, so a valid march is never restarted. In `Spread` a group is re-ordered only when its place changes (below). If the next point is rejected, the one after it is tried. A direction without a ring point (for example behind mountains) is passed over, up to one full ring; each direction is tried once, the point just left is not tried again, and at most two points are tried.
+- **The next point.** A group gets its next point when it arrives within five tiles of the current one, or when another group holds its point: two groups never share a point. Until then it is not re-ordered, so a valid march is never restarted. In `Spread` a group is re-ordered only when its place changes (below). If the next point is rejected, the one after it is tried. A direction without a ring point (for example behind mountains) is passed over, up to one full ring; each direction is tried once, the point just left is not tried again, and at most two points are tried.
 - **No progress.** If a group's leader stays on one tile for 800 ticks (one game month), the group moves on to the next point. Every step counts as progress, also one away from the point on a way round terrain. Time spent fighting does not count: an enemy within the range the native siege-defence rally treats as a fight. After a second such stall, or when both tried points are rejected or no direction has a ring point, the native search takes over for 800 ticks. The route then resumes from the point nearest the group.
 
 Each AI update issues at most six path checks and three move orders for these groups together.
+
+### Stops and defenders
+
+With `AICTactics_DefenceDistances` each ring point is weighed against the target's ranged troops standing up on its walls, gatehouses and towers, valued by the game's own combat value as for the [main attack rally](#main-attack-rally).
+
+- **In reach.** The defenders in reach of a tile stand within `PatrolRadius` + 6 tiles of it. Troops on structures count four times: a group outmatches them when its ranged combat value is more than four times theirs.
+- **The stop.** In each direction the stop is the first tile from the ring point outward, up to `PatrolRadius` + 6 tiles further, whose defenders in reach the group outmatches or that no defender reaches. Otherwise it is the ring point.
+- **Order.** In `Routes` a group goes first to the stops facing defenders it outmatches, then to the stops no defender reaches, then to the rest, each kind in the group's own route order round the castle. `Spread` keeps its places and uses these stops.
+
+The stops are weighed when a group gets its next point, from the castle as it stands then, so a stop changes kind as defenders fall or arrive.
 
 ### Spread spacing
 
