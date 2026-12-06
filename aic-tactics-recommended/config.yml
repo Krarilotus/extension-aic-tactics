@@ -1,0 +1,22 @@
+meta:
+  version: 1.0.0
+config-sparse:
+  modules:
+    aic-tactics:
+      config:
+        safeSiegePlacement:
+          contents:
+            suggested-value: true
+        actualSiegeResourcePayment:
+          contents:
+            suggested-value: true
+        raidRetarget:
+          contents:
+            suggested-value: true
+        crossFords:
+          contents:
+            suggested-value: true
+        defenceDistances:
+          contents:
+            suggested-value: true
+  plugins: {}
