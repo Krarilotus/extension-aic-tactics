@@ -1,4 +1,4 @@
--- Per-character attack patrol, siege-defence and assault settings. An absent
+-- Per-character attack patrol, rally, siege-defence and assault settings. An absent
 -- field uses the module setting from Customizations; an explicit value switches
 -- the feature for this character only. Stored per AI as 0 (use the module
 -- setting) or the chosen value + 1, like the siege fields. An absent
@@ -10,7 +10,8 @@ local ignored = 'AICTactics_PatrolSpacing'
 local M = {fields = {'AICTactics_PatrolMode', 'AICTactics_PatrolOrders', 'AICTactics_PatrolFormation', ignored,
   'AICTactics_PatrolExtraGroups', 'AICTactics_PatrolMinSize', 'AICTactics_PatrolRadius',
   'AICTactics_SiegeScreen', 'AICTactics_SiegeScreenForward', 'AICTactics_SiegeScreenExtraGroups',
-  'AICTactics_SiegeTowerCrew', 'AICTactics_BuildingParts'}}
+  'AICTactics_SiegeTowerCrew', 'AICTactics_BuildingParts', 'AICTactics_CrossFords',
+  'AICTactics_DefenceDistances'}}
 local modes = {Vanilla = 0, Spread = 1, Routes = 2}
 local orders = {Native = true, AllGroups = true}
 local formations = {Native = true, Wing = true, Mirror = true, Routes = true}
@@ -30,7 +31,7 @@ M.modes, M.screens = modes, screens
 -- module setting word named <array>Fallback. attackBuildingParts follows them;
 -- its module setting is attackWaveFallback, a cycle length.
 M.arrays = {'patrolMode', 'patrolExtraGroups', 'patrolMinSize', 'patrolRadius', 'siegeScreen',
-  'siegeScreenForward', 'siegeScreenExtraGroups'}
+  'siegeScreenForward', 'siegeScreenExtraGroups', 'crossFords', 'defenceDistances'}
 
 local function integer(value, low, high)
   return type(value) == 'number' and value == math.floor(value) and value >= low and value <= high
@@ -66,8 +67,12 @@ function M.prepare(previous, spec, resetting, check)
   if mode == nil then mode = earlierMode(order, formation) end
   assert(screen == nil or type(screen) == 'string', 'AICTactics_SiegeScreen must be a string')
   check(screen == nil or screens[screen] ~= nil, 'AICTactics_SiegeScreen must be Native or EngineApproach')
-  local crew = result.AICTactics_SiegeTowerCrew
-  assert(crew == nil or type(crew) == 'boolean', 'AICTactics_SiegeTowerCrew must be a boolean')
+  local switches = {}
+  for _, field in ipairs({'AICTactics_SiegeTowerCrew', 'AICTactics_CrossFords', 'AICTactics_DefenceDistances'}) do
+    local value = result[field]
+    assert(value == nil or type(value) == 'boolean', field .. ' must be a boolean')
+    switches[field] = value == nil and 0 or value and 2 or 1
+  end
   local stored = {}
   for _, number in ipairs(numbers) do
     local value = result[number[1]]
@@ -80,7 +85,8 @@ function M.prepare(previous, spec, resetting, check)
   return result, {mode == nil and 0 or modes[mode] + 1, stored.AICTactics_PatrolExtraGroups,
     stored.AICTactics_PatrolMinSize, stored.AICTactics_PatrolRadius, screen == nil and 0 or screens[screen] + 1,
     stored.AICTactics_SiegeScreenForward, stored.AICTactics_SiegeScreenExtraGroups,
-    crew == nil and 0 or crew and 2 or 1, stored.AICTactics_BuildingParts}
+    switches.AICTactics_CrossFords, switches.AICTactics_DefenceDistances,
+    switches.AICTactics_SiegeTowerCrew, stored.AICTactics_BuildingParts}
 end
 
 function M.active(candidate)

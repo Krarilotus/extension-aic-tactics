@@ -86,8 +86,9 @@ function M.new(native)
     local previousHunt = {}
     for index, name in ipairs(huntArrays) do previousHunt[index] = core.readInteger(native[name] + ai * 4) end
     local attacks, hunt, allies = envelope.attacks, envelope.lordHunt, envelope.allies
-    -- attacks: the values of patrolArrays, the tower crew, then the building parts.
-    local crew, parts = #patrolArrays + 1, #patrolArrays + 2
+    -- attacks: the values of patrolArrays (crossFords 8, defenceDistances 9),
+    -- the tower crew, then the building parts.
+    local fords, defences, crew, parts = 8, 9, #patrolArrays + 1, #patrolArrays + 2
     local changesHunt = false
     for index = 1, #huntArrays do
       if hunt[index] ~= 0 or previousHunt[index] ~= 0 then changesHunt = true end
@@ -154,12 +155,16 @@ function M.new(native)
     if allies[8] == 2 then native.preflightAllyGates() end
     if allies[9] == 2 then native.preflightAllyReliefKeep() end
     if attacks[crew] == 2 then native.preflightTowerCrew() end
+    if attacks[fords] == 2 then native.preflightCrossFords() end
+    if attacks[defences] == 2 then native.preflightDefenceDistances() end
     if attacks[parts] ~= 0 then native.preflightAttackWave() end
     -- Per-AI values of a feature that is off are stored as unset.
     local off = native.unavailableFeatures
     if off.Recruitment then compiled.mode = 0 end
     if off.Recruitment or off.Composition then compiled.defenseComposition = 0 end
     if off.TowerCrew then attacks[crew] = 0 end
+    if off.CrossFords then attacks[fords] = 0 end
+    if off.DefenceDistances then attacks[defences] = 0 end
     if off.Combat then
       for _, row in ipairs(compiled.conditions) do
         -- A recruitment rule using threat observation requires the combat census.
@@ -231,6 +236,8 @@ function M.new(native)
       if allies[8] == 2 then native.activateAllyGates() end
       if allies[9] == 2 then native.activateAllyReliefKeep() end
       if attacks[crew] == 2 then native.activateTowerCrew() end
+      if attacks[fords] == 2 then native.activateCrossFords() end
+      if attacks[defences] == 2 then native.activateDefenceDistances() end
       if attacks[parts] ~= 0 then native.activateAttackWave() end
       writeRecord(ai, words)
       core.writeInteger(native.siegePaymentPolicy + ai * 4, envelope.siege[2])

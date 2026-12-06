@@ -798,8 +798,9 @@ handled:
   end
   -- The AI distance fill (all its callers) passes a river tile on where a
   -- walking link of the path map (PathLinkageLayer) crosses the tile's corner
-  -- with a ford at one end, as units cross diagonal fords. Sea, map edge and
-  -- other river tiles stay where the fill stops.
+  -- with a ford at one end, as units cross diagonal fords, when the player the
+  -- fill measures for crosses fords (crossesFords). Sea, map edge and other
+  -- river tiles stay where the fill stops.
   local fordHook
   function native.preflightCrossFords()
     local site = game.fillRiverTest
@@ -814,7 +815,8 @@ handled:
     if fordHook then return end
     native.preflightCrossFords()
     -- Corners in matrix order N, E, S, W: the link from one axis neighbour to
-    -- the next is SE (0x08), SW (0x20), NW (0x80) and NE (0x02).
+    -- the next is SE (0x08), SW (0x20), NW (0x80) and NE (0x02). ebx holds the
+    -- fill's player, its fourth argument, which the fill also gives its area test.
     local hook = core.allocateAssembly([[
       test dword [ebp*4 + logic], 0x100031
       jz pass
@@ -830,7 +832,7 @@ handled:
       jz east
       mov edx, dword [ecx + matrix + 8]
       call ford
-      jnz pass
+      jnz crossing
     east:
       mov eax, dword [ecx + matrix + 8]
       add eax, ebp
@@ -838,7 +840,7 @@ handled:
       jz south
       mov edx, dword [ecx + matrix + 16]
       call ford
-      jnz pass
+      jnz crossing
     south:
       mov eax, dword [ecx + matrix + 16]
       add eax, ebp
@@ -846,7 +848,7 @@ handled:
       jz west
       mov edx, dword [ecx + matrix + 24]
       call ford
-      jnz pass
+      jnz crossing
     west:
       mov eax, dword [ecx + matrix + 24]
       add eax, ebp
@@ -854,9 +856,15 @@ handled:
       jz stop
       mov edx, dword [ecx + matrix]
       call ford
-      jnz pass
+      jnz crossing
     stop:
       jmp blocked
+    crossing:
+      push ebx
+      call crosses
+      add esp, 4
+      test eax, eax
+      jz stop
     pass:
       jmp expand
     ford:
@@ -866,13 +874,14 @@ handled:
       test eax, 0x200000
       ret
     ]], {logic = game.fillLogic, links = game.fillLinks, matrix = game.fillTileMap,
-      blocked = game.fillBlocked, expand = game.fillExpand})
+      blocked = game.fillBlocked, expand = game.fillExpand, crosses = native.crossesFords})
     core.writeCode(game.fillRiverTest, {core.jmpTo(hook), 0x90, 0x90, 0x90, 0x90, 0x90, 0x90,
       0x90, 0x90, 0x90, 0x90, 0x90, 0x90})
     fordHook = hook
   end
-  -- The approach plan of attack state 1 measures its contour also from the
-  -- target's dangerous defence patterns (seedApproachDefences).
+  -- The approach plan of attack state 1 of an AI with defenceDistances
+  -- measures its contour also from the target's dangerous defence patterns
+  -- (seedApproachDefences).
   local defenceHook
   function native.preflightDefenceDistances()
     local context = require('native-context')
@@ -908,8 +917,9 @@ handled:
   function native.configureDistances(fords, defences)
     assert(type(fords) == 'boolean' and type(defences) == 'boolean',
       'AIC Tactics: crossFords and defenceDistances must be boolean')
-    native.crossFords = native.enableOptional('CrossFords', fords)
-    native.defenceDistances = native.enableOptional('DefenceDistances', defences)
+    core.writeInteger(native.crossFordsFallback, native.enableOptional('CrossFords', fords) and 1 or 0)
+    core.writeInteger(native.defenceDistancesFallback,
+      native.enableOptional('DefenceDistances', defences) and 1 or 0)
   end
   function native.configureTowerCrew(fallback)
     towerFallback = fallback
