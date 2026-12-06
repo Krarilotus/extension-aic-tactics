@@ -40,6 +40,11 @@ bool liveMember(int player, int unit, int tribe)
         && at<unsigned int>(address + 0x2E4) == at<unsigned int>(tribeAddress(tribe) + 0x34);
 }
 
+bool rangedTroop(int type)
+{
+    return type == 22 || type == 23 || type == 70 || type == 72 || type == 74 || type == 76;
+}
+
 int tileIndex(int x, int y)
 {
     if (x < 0 || y < 0 || x >= 400 || y >= 400) return 0;

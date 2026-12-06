@@ -15,6 +15,8 @@ local function enable(self, config)
   local roleCounting = option(config, 'correctEngineerRoleCounting', false)
   local towerCrew = option(config, 'siegeTowerCrew', false)
   local raidRetarget = option(config, 'raidRetarget', false)
+  local crossFords = option(config, 'crossFords', false)
+  local defenceDistances = option(config, 'defenceDistances', false)
   local diagnostics = option(config, 'diagnostics', false)
   local patrols = {require('config.attacks').fallbacks(config)}
   local hunt = {require('config.lord-hunt').fallbacks(config)}
@@ -82,6 +84,7 @@ local function enable(self, config)
   native.configureAllies(allies)
   native.configureTowerCrew(towerCrew)
   native.configureRaidRetarget(raidRetarget)
+  native.configureDistances(crossFords, defenceDistances)
   if diagnostics then
     local ok, problem = pcall(function()
       core.writeInteger(native.diagnosticsLog, utils.createLuaFunctionWrapper(function(registers)

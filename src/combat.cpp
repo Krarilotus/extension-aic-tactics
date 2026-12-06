@@ -513,5 +513,113 @@ int __cdecl preserveRandomWaveRequirement(int playerOffset)
         && config->combat.targeting.commitment != UntilDefeated ? 1 : 0;
 }
 
+namespace {
+// One approach plan: the target's ranged troops on its defences, the defence
+// tiles connected to them in flood order with each tile's pattern + 1, and
+// the AIZoneLayer tiles seeded with their former values.
+const int ApproachTroops = 2048;
+const int ApproachTiles = 8192;
+int troopTile[ApproachTroops], troopX[ApproachTroops], troopY[ApproachTroops], troopPower[ApproachTroops];
+int patternStart[ApproachTroops + 1], patternPower[ApproachTroops];
+int visitedTile[ApproachTiles];
+short visitedX[ApproachTiles], visitedY[ApproachTiles];
+unsigned short patternOf[TileCapacity];
+int seededTile[ApproachTiles];
+unsigned char seededValue[ApproachTiles];
+int seededCount;
+
+// A wall, gatehouse, gate or tower tile of the player.
+bool defenceTile(int tile, int player)
+{
+    if (wallOf(tile, player, false)) return true;
+    const int building = tileBuilding(tile);
+    return elevatingBuilding(building) && at<short>(buildingAddress(building) + BuildingOwner) == player;
+}
+} // namespace
+
+void __cdecl seedApproachDefences(unsigned char* zone, int player)
+{
+    seededCount = 0;
+    if (player < 1 || player > 8 || playerValue(player, nativeBindings.players + 0x2BA4) != 2) return;
+    const int target = playerValue(player, nativeBindings.players + 0x2BD8);
+    if (target < 1 || target > 8 || target == player) return;
+    typedef int (__thiscall *CombatValue)(void*, int);
+    int values[80];
+    for (int type = 0; type < 80; ++type)
+        values[type] = rangedTroop(type) ? reinterpret_cast<CombatValue>(nativeBindings.combatValue)(
+            reinterpret_cast<void*>(nativeBindings.troopValues), type) : 0;
+    // The ranged power of the AI's attack troops (roles 10 to 20), and the
+    // target's ranged troops standing up on its walls, gatehouses and towers.
+    __int64 attack = 0;
+    int troops = 0;
+    for (int unit = 1; unit < static_cast<int>(nativeBindings.unitCapacity); ++unit) {
+        const unsigned int address = unitAddress(unit);
+        if (at<short>(address + 0x8C) != 2 || at<short>(address + 0x2A0) != 0
+            || at<int>(address + 0x3C8) <= 0) continue;
+        const int type = at<short>(address + 0x8E);
+        if (type < 0 || type >= 80 || values[type] <= 0) continue;
+        const int owner = at<short>(address + 0x96);
+        if (owner == player) {
+            const int role = at<short>(address + 0x42A);
+            if (role >= 10 && role <= 20) attack += values[type];
+        } else if (owner == target && at<short>(address + 0xBC) > 0 && troops < ApproachTroops) {
+            const int x = at<short>(address + 0xC4), y = at<short>(address + 0xC6);
+            const int tile = tileIndex(x, y);
+            if (!tile || !defenceTile(tile, target)) continue;
+            troopTile[troops] = tile;
+            troopX[troops] = x;
+            troopY[troops] = y;
+            troopPower[troops++] = values[type];
+        }
+    }
+    // A defence pattern: the defence tiles connected to a troop's tile.
+    int visited = 0, patterns = 0;
+    for (int troop = 0; troop < troops; ++troop) {
+        if (!patternOf[troopTile[troop]] && visited < ApproachTiles) {
+            patternStart[patterns] = visited;
+            patternPower[patterns] = 0;
+            patternOf[troopTile[troop]] = static_cast<unsigned short>(++patterns);
+            visitedTile[visited] = troopTile[troop];
+            visitedX[visited] = static_cast<short>(troopX[troop]);
+            visitedY[visited++] = static_cast<short>(troopY[troop]);
+            for (int index = patternStart[patterns - 1]; index < visited; ++index)
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const int x = visitedX[index] + dx, y = visitedY[index] + dy;
+                        const int tile = x > 0 && x < 399 && y > 0 && y < 399 ? tileIndex(x, y) : 0;
+                        if (!tile || patternOf[tile] || visited == ApproachTiles || !defenceTile(tile, target)) continue;
+                        patternOf[tile] = static_cast<unsigned short>(patterns);
+                        visitedTile[visited] = tile;
+                        visitedX[visited] = static_cast<short>(x);
+                        visitedY[visited++] = static_cast<short>(y);
+                    }
+        }
+        if (patternOf[troopTile[troop]]) patternPower[patternOf[troopTile[troop]] - 1] += troopPower[troop];
+    }
+    patternStart[patterns] = visited;
+    // Troops up on defences count four times their ground power in a ranged
+    // fight: a pattern is dangerous unless a quarter of the attack's ranged
+    // power exceeds its power. Its tiles join the castle zone the fill starts from.
+    for (int pattern = 0; pattern < patterns; ++pattern) {
+        if (attack > 4 * static_cast<__int64>(patternPower[pattern])) continue;
+        for (int index = patternStart[pattern]; index < patternStart[pattern + 1]; ++index) {
+            const int tile = visitedTile[index];
+            if (zone[tile] == 1) continue;
+            seededTile[seededCount] = tile;
+            seededValue[seededCount++] = zone[tile];
+            zone[tile] = 1;
+        }
+    }
+    for (int index = 0; index < visited; ++index) patternOf[visitedTile[index]] = 0;
+}
+
+void __cdecl restoreApproachDefences(unsigned char* zone)
+{
+    while (seededCount > 0) {
+        --seededCount;
+        zone[seededTile[seededCount]] = seededValue[seededCount];
+    }
+}
+
 } // namespace SHC141
 } // namespace AicTactics

@@ -115,6 +115,18 @@ options:
     type: boolean
     value: false
 - hidden: true
+  name: crossFords
+  url: aic-tactics.crossFords
+  contents:
+    type: boolean
+    value: false
+- hidden: true
+  name: defenceDistances
+  url: aic-tactics.defenceDistances
+  contents:
+    type: boolean
+    value: false
+- hidden: true
   name: safeSiegePlacement
   url: aic-tactics.safeSiegePlacement
   contents:

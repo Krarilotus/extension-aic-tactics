@@ -50,6 +50,8 @@ extern int raidCountActive;
 // 1 once the native raid building choice is hooked and the module setting is on.
 extern int raidRetargetFallback;
 bool raidPoliciesEnabled();
+// A live gatehouse, gate or tower; troops stand up on it.
+bool elevatingBuilding(int building);
 void rejoinStrayRaiders(void* aic, int player);
 void resetRaidUnitCensus();
 void countRaidUnit(int unit, int power);
