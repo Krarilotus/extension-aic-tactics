@@ -16,7 +16,7 @@ siegeScreen_native: Oyun davranışı
 siegeTowerCrew: Kuşatma kulesi ekibi
 siegeTowerCrew_descr: Kuşatma savunması askerlerini sura giden kuşatma kulelerine bindirir. Improved Siegeengines içinde tırmanılabilir kule gerekir.
 allyRelief: "Müttefik asker desteği"
-allyRelief_descr: "Yapay zekâ müttefikleri tehdit altındaki müttefiklere ve insan müttefik istediğinde boşta saldırı birlikleri gönderir."
+allyRelief_descr: "Yapay zekâ müttefikleri tehdit altındaki yapay zekâ müttefiklerine ve insan müttefik istediğinde boşta saldırı birlikleri gönderir."
 allyGoods: "Müttefik malı ve altını"
 allyGoods_descr: "Daha yoksul yapay zekâlar güçlü müttefiklerden mal ve asker alma altını ister; insanlar istediklerinde altın alır."
 ai: Yapay zekâ

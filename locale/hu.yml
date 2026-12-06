@@ -16,7 +16,7 @@ siegeScreen_native: Játék működése
 siegeTowerCrew: Ostromtorony legénysége
 siegeTowerCrew_descr: Felszállítja az ostromvédelmet a fal felé tartó ostromtornyokra. Megmászható tornyok kellenek az Improved Siegeengines modulban.
 allyRelief: "Szövetségesi csapatsegítség"
-allyRelief_descr: "Az MI-szövetségesek tétlen támadó csapatokat küldenek a fenyegetett szövetségeseknek és emberi kérésre."
+allyRelief_descr: "Az MI-szövetségesek tétlen támadó csapatokat küldenek a fenyegetett MI-szövetségeseknek és emberi kérésre."
 allyGoods: "Szövetségesi javak és arany"
 allyGoods_descr: "A szegényebb MI javakat és toborzási aranyat kér az erősebb szövetségestől; ember kérésre kap aranyat."
 ai: MI

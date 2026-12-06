@@ -431,8 +431,12 @@ void relief(unsigned int stride)
     // Calm: nobody goes.
     update(2);
     assert(relieved(2) == -1);
-    // The human ally's home is threatened: 75% of 12 = 9 go, the engineer stays.
+    // A threatened human ally who has not asked gets no relief.
     combatCensus[1].homePower[4] = 150;
+    update(2);
+    assert(relieved(2) == -1);
+    // An AI ally's home is threatened: 75% of 12 = 9 go, the engineer stays.
+    field(1, 0x2300) = 2;
     update(2);
     assert(relieved(2) == 9 && detachedGroups[2][0].target == 1 && detachedGroups[2][0].targetUID == 101);
     assert(at<short>(unit(1), 0x2D8) == 10 && moves == 1 && moveX == 50 && moveY == 50);
@@ -507,6 +511,7 @@ void reinforcement(unsigned int stride)
 {
     setup(stride);
     army();
+    field(1, 0x2300) = 2;
     combatCensus[1].homePower[4] = 150;
     update(2);
     assert(relieved(2) == 9 && moves == 1);
@@ -547,9 +552,10 @@ void request(unsigned int stride)
     combatCensusTick = tick;
     update(2);
     assert(relieved(2) == -1 && field(2, 0x384C) == 0);
-    // A request from the ally already relieved keeps that relief past a calm month.
+    // A request from the AI ally already relieved keeps that relief past a calm month.
     tick += 3 * AllyTicksPerMonth;
     combatCensusTick = tick;
+    field(1, 0x2300) = 2;
     combatCensus[1].homePower[4] = 150;
     update(2);
     assert(relieved(2) == 9 && allyStates[2].reliefRequested == 0);
@@ -595,6 +601,7 @@ void keep(unsigned int stride)
     at<short>(building(1), 0xEE) = 48;
     at<short>(building(1), 0xF0) = 46;
     allySettings[2][AllyReliefKeep] = 2;
+    field(1, 0x2300) = 2;
     combatCensus[1].homePower[4] = 150;
     update(2);
     assert(relieved(2) == 9 && keepOrders == 1 && moves == 0);
@@ -636,6 +643,7 @@ void gates(unsigned int stride)
     // Shut out: the relief walks to the outside door.
     pathOK = 0;
     pathOnly = 65 * 400 + 42;
+    field(1, 0x2300) = 2;
     combatCensus[1].homePower[4] = 150;
     update(2);
     assert(relieved(2) == 9 && moves == 1 && moveX == 42 && moveY == 65);
