@@ -1,7 +1,7 @@
 name: aic-tactics-recommended
 display-name: AIC Tactics Recommended
 author: Krarilotus, Monsterfish
-version: 1.0.0
+version: 1.0.1
 type: plugin
 game:
 - SHC==1.41
