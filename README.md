@@ -26,6 +26,13 @@ AI authors add the tactic fields to a personality's AIC. These guides explain th
 - [Ally help](docs/configuration-allies.md)
 - [JSON schema](schema/aic-tactics.schema.json) for editors and validation
 
+## Vanilla and Recommended
+
+Two plugins in this repository form the AIC Tactics family in the launcher:
+`aic-tactics-recommended` (offered first) switches on safe siege placement, real siege
+engine costs, raid retargeting, ford crossing and defence distances.
+`aic-tactics-vanilla` keeps every tactic at the game's behaviour.
+
 ## Requirements
 
 - Stronghold Crusader or Crusader Extreme 1.41 with UCP 3.0.8 or newer

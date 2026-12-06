@@ -1,0 +1,20 @@
+name: aic-tactics-vanilla
+display-name: AIC Tactics Vanilla
+author: Krarilotus, Monsterfish
+version: 1.0.0
+type: plugin
+game:
+- SHC==1.41
+- SHCE==1.41
+family:
+- name: aic-tactics
+  root: true
+  members:
+  - aic-tactics-recommended
+  default: aic-tactics-recommended
+meta:
+  version: 1.0.0
+dependencies:
+  framework: ^3.0.8
+  frontend: '>=1.0.17 <2.0.0'
+  aic-tactics: ^0.0.36
