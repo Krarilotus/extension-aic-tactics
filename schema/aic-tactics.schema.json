@@ -335,6 +335,14 @@
       "type": "boolean",
       "description": "Board this AI's siege-defence troops (AttUnitSiegeDef) on its wall-bound towers when climbing is active. Absent uses the module setting (default false)."
     },
+    "AICTactics_CrossFords": {
+      "type": "boolean",
+      "description": "The AI's distance measurement for its main attack rally and attack lists crosses the fords units walk over. Absent uses the module setting crossFords (default false)."
+    },
+    "AICTactics_DefenceDistances": {
+      "type": "boolean",
+      "description": "The AI's main attack rally keeps its distance also from the target's walls, gates and towers whose ranged troops outmatch a quarter of the AI's ranged attack troops. Absent uses the module setting defenceDistances (default false)."
+    },
     "AICTactics_SiegeScreen": {
       "enum": [
         "Native",

@@ -224,22 +224,29 @@ Fighting groups and groups that keep their target are not touched.
 
 Attack state 1 rallies the main army at the first reachable tile on a contour
 of the game's distance fill round the target castle (50, 70 or 98 tiles). Two
-hidden module switches (default off) change what that fill measures; the
-game's contour, scoring, formation and later phases stay as they are.
+hidden module switches (default off) and the per-character fields
+`AICTactics_CrossFords` and `AICTactics_DefenceDistances` change what that fill
+measures; the game's contour, scoring, formation and later phases stay as they
+are.
 
 - `crossFords`: the fill steps over a river tile where a walking link of the
   path map (`PathLinkageLayer`) crosses the tile's corner with a ford at one
   end, as units cross diagonal fords. Sea, map edge and other river tiles still
   stop it. This applies to every caller of the fill: the approach plan and the
   later attack states, each castle's distance extent and the attack lists.
-- `defenceDistances`: in the approach plan only, the fill also starts from the
-  target's dangerous defence patterns. A pattern is the walls, gatehouses,
-  gates and towers connected to a tile where the target's ranged troops stand
-  up on them, with those troops' native combat value summed. Troops up on
-  defences count four times their ground value in a ranged fight, so a pattern
-  is dangerous unless a quarter of the ranged combat value of the AI's attack
-  troops (roles 10 to 20) exceeds its sum. Tower engines and ground troops do
-  not count. The castle zone gets its values back after the fill.
+  Each fill follows the player it measures for: the AI for its approach and
+  attack lists, the owner for a castle's extent. The game's shared zone layer
+  is measured for player 1. A player without an AIC character uses the module
+  switch.
+- `defenceDistances`: in the approach plan of the attacking AI only, the fill
+  also starts from the target's dangerous defence patterns. A pattern is the
+  walls, gatehouses, gates and towers connected to a tile where the target's
+  ranged troops stand up on them, with those troops' native combat value
+  summed. Troops up on defences count four times their ground value in a
+  ranged fight, so a pattern is dangerous unless a quarter of the ranged combat
+  value of the AI's attack troops (roles 10 to 20) exceeds its sum. Tower
+  engines and ground troops do not count. The castle zone gets its values back
+  after the fill.
 
 Per plan this is one pass over the unit records, a flood over the defence
 tiles connected to the troops found (at most 8,192) and up to four link tests

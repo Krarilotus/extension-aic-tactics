@@ -535,12 +535,30 @@ bool defenceTile(int tile, int player)
     const int building = tileBuilding(tile);
     return elevatingBuilding(building) && at<short>(buildingAddress(building) + BuildingOwner) == player;
 }
+
+// The setting of the player's AIC character, else the module setting.
+int playerSetting(const int values[17], int player, int fallback)
+{
+    const CharacterConfiguration* config = configuration(player);
+    return setting(values, config ? static_cast<int>(config - configurations) : 0, fallback);
+}
 } // namespace
+
+int crossFords[17];
+int defenceDistances[17];
+int crossFordsFallback;
+int defenceDistancesFallback;
+
+int __cdecl crossesFords(int player)
+{
+    return playerSetting(crossFords, player, crossFordsFallback);
+}
 
 void __cdecl seedApproachDefences(unsigned char* zone, int player)
 {
     seededCount = 0;
-    if (player < 1 || player > 8 || playerValue(player, nativeBindings.players + 0x2BA4) != 2) return;
+    if (player < 1 || player > 8 || !playerSetting(defenceDistances, player, defenceDistancesFallback)
+        || playerValue(player, nativeBindings.players + 0x2BA4) != 2) return;
     const int target = playerValue(player, nativeBindings.players + 0x2BD8);
     if (target < 1 || target > 8 || target == player) return;
     typedef int (__thiscall *CombatValue)(void*, int);

@@ -65,6 +65,15 @@ local wallSearch = '50 B9 ? ? ? ? ? ? ? ? ? 85 C0 0F 84 70 01 00 00 81 7C 24 2C 
 -- wall search call) and 0x3F6 (towers and gatehouses, +0x20E), each with the
 -- unit pushed and the troop value state in ecx.
 local searchKinds = {{0x1C6, '81 FE F5 03 00 00 75 10 50 B9'}, {0x20E, '81 FE F6 03 00 00 75 10 50 B9'}}
+-- The target lists rams and siege towers take a new target from when theirs
+-- falls: the searches for kinds 0x3F6 (towers and gatehouses, +0x20E) and
+-- 0x413 (walls, +0x226), each reading its list's count per AI (+0x23, +0x2D;
+-- stride 0x177BC, entries from count + 8).
+local engineLists = {
+  {0x20E, '81 FE F6 03 00 00 75 10 50 B9', 0x23, '83 EC 14 53 55 56 57 8B 7C 24 28 69 FF 90 04 00 00 '..
+    '0F BF 9F ? ? ? ? 69 DB BC 77 01 00 83 CA FF 83 BB ? ? ? ? 00'},
+  {0x226, '81 FE 13 04 00 00 75 10 50 B9', 0x2D, '83 EC 20 55 8B 6C 24 28 69 ED 90 04 00 00 89 4C 24 20 '..
+    '0F BF 8D ? ? ? ? 69 C9 BC 77 01 00 8B 81 ? ? ? ? 69 C0 F4 39 00 00 83 B9 ? ? ? ? 00'}}
 -- sendUnitsToAttackBreachedCastle, before breachSignature: the test whether a
 -- group already went to the lord (-0x17, 5 bytes); set, the group raids (-2).
 local breachGroupTest = '83 7C 24 18 00 0F BF 9E ? ? ? ? 66 C7 86 ? ? ? ? 01 00 75 49'
@@ -247,6 +256,13 @@ function M.resolve(game)
       and approach + 26 + read(approach + 22) == assault + 48,
     'AIC Tactics: inconsistent native attack state keep tests')
   local assign = assignment(game)
+  local lists = {}
+  for index, list in ipairs(engineLists) do
+    context.verify(assign + 0x163 + list[1] - 14, 'siege engine target search', list[2])
+    local search = context.call(assign + 0x163 + list[1], 'siege engine target search')
+    context.verify(search, 'siege engine target search', list[4])
+    lists[index] = read(search + list[3])
+  end
 
   -- The table lies in a readable, initialised data section of the game's
   -- image (PE section flags 0x40000000 and 0x40, no code flag 0x20) and is the
@@ -294,7 +310,7 @@ function M.resolve(game)
   result.listsBuild = context.call(caller + 87, 'wall assault target lists')
   result.walkTestCalls = {approach + 13, assault + 13, caller + 26}
   result.climbTestCalls = {assault + 35, caller + 52}
-  result.assignTargets = assign
+  result.assignTargets, result.engineLists = assign, lists
   result.rallyCall, result.rallyMove = rally + 67, rallyMove
   result.readyCall, result.attackReady = rally + 87, ready
   return result

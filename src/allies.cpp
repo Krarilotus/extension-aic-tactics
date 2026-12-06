@@ -643,7 +643,8 @@ void endRelief(void* aic, int helper, int index, int reason)
 }
 
 // The ally to relieve: a standing help request first, else the most
-// threatened ally home (ties by player number).
+// threatened AI ally home (ties by player number). Human allies get relief
+// only when they ask.
 int reliefTarget(void* aic, int helper, int& requested)
 {
     requested = 0;
@@ -656,7 +657,7 @@ int reliefTarget(void* aic, int helper, int& requested)
         || field(helper, AttackTroops) < playerAicValue(aic, helper, AicSupportThreshold)) return 0;
     int best = 0, bestThreat = ReliefThreatPower - 1;
     for (int ally = 1; ally <= 8; ++ally) {
-        if (!helpable(helper, ally)) continue;
+        if (!isAI(ally) || !helpable(helper, ally)) continue;
         const int threat = homeThreat(ally);
         if (threat > bestThreat) { best = ally; bestThreat = threat; }
     }

@@ -24,7 +24,7 @@ def backend():
         lordHuntRetarget=23100,lordHuntSiege=23200,lordHuntShare=23400,
         lordHuntSplit=23500,lordHuntBreachBuildings=23600,
         patrolExtraGroups=24100,patrolMinSize=24200,patrolRadius=24300,siegeScreen=24400,
-        siegeScreenForward=24500,siegeScreenExtraGroups=24600,
+        siegeScreenForward=24500,siegeScreenExtraGroups=24600,crossFords=24700,defenceDistances=24800,
         allySettings=26000,allyFallback=27000,
         game={gameTick=0x1FE7DA8,initialDefenseTicks=30000},
         admissionTick=function() return native.game.gameTick end,

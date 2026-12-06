@@ -16,7 +16,7 @@ siegeScreen_native: Game behaviour
 siegeTowerCrew: Siege tower crew
 siegeTowerCrew_descr: Boards siege defence troops onto wall-bound siege towers. Needs climbable towers in Improved Siegeengines.
 allyRelief: "Ally troop relief"
-allyRelief_descr: "AI allies send idle attack troops to threatened allies, and when a human ally asks."
+allyRelief_descr: "AI allies send idle attack troops to threatened AI allies, and when a human ally asks."
 allyGoods: "Ally goods and gold"
 allyGoods_descr: "Poorer AIs ask stronger allies for goods and recruit gold; humans get gold when they ask."
 ai: AI

@@ -53,9 +53,18 @@ void __fastcall updateOffensiveRaids(void* aic, void*, int player);
 void __fastcall returnFromAttack(void* aic, void*, int player);
 int __cdecl commitOpponent(int player);
 int __cdecl preserveRandomWaveRequirement(int playerOffset);
+// Main attack rally settings, indexed by AIC character 1..16: 0 uses the
+// module setting (0 off, 1 on), else the character's choice + 1.
+extern int crossFords[17];
+extern int defenceDistances[17];
+extern int crossFordsFallback;
+extern int defenceDistancesFallback;
+// Whether the native distance fill of this player crosses fords.
+int __cdecl crossesFords(int player);
 // Around the native distance fill of attack state 1's approach plan (the AI's
-// phase already 2): the target's dangerous defence patterns join its castle
-// zone (AIZoneLayer 1) the fill starts from, and get their values back after it.
+// phase already 2), for an AI with defenceDistances: the target's dangerous
+// defence patterns join its castle zone (AIZoneLayer 1) the fill starts from,
+// and get their values back after it.
 void __cdecl seedApproachDefences(unsigned char* zone, int player);
 void __cdecl restoreApproachDefences(unsigned char* zone);
 

@@ -14,6 +14,8 @@ The native game recruits up to two attack patrol groups (`AttUnitPatrolGroupsCou
 | `AICTactics_SiegeScreenForward` | `siegeScreenForward` | 0–10 tiles | 4 | How far in front of the engines, toward the target castle, melee siege-defence groups stand. Ranged groups stay at the engines. |
 | `AICTactics_SiegeScreenExtraGroups` | `siegeScreenExtraGroups` | 0–6 | 0 | Extra groups split off the two native siege-defence groups while the engines work (states 3–4), with `EngineApproach`. 0 keeps the AI's own groups. See [Extra siege-defence groups](#extra-siege-defence-groups). |
 | `AICTactics_BuildingParts` | `attackWave` | 0–100 | off, 1 when on | This AI's building share in the wall assault. See [Building share](#building-share). |
+| `AICTactics_CrossFords` | `crossFords` (hidden) | `true`, `false` | `false` | The AI's distances cross fords. See [Main attack rally](#main-attack-rally). |
+| `AICTactics_DefenceDistances` | `defenceDistances` (hidden) | `true`, `false` | `false` | The AI's main attack rally keeps its distance also from the target's manned outer defences. See [Main attack rally](#main-attack-rally). |
 
 An absent field uses the module setting; an explicit value changes it for that character only. The numeric defaults are those Smarter Patrols was tested with.
 
@@ -88,6 +90,17 @@ In the native wall assault each attacking unit searches walls. With a building s
 - **Each AI player** keeps its own step in the cycle, in AIC Tactics' saved state: steps 0 to 3 pick walls, 4 and 5 towers or gatehouses, the rest buildings. A step at or above a lowered cycle starts the cycle again.
 - **After a breach** every attack group but the backup goes for the lord. The game sends only the first group and lets the others raid buildings. `AICTactics_LordHuntBreachBuildings` splits troops off to buildings by the same cycle (see [lord hunt](configuration-lord-hunt.md)).
 - **Wall targets.** The AI's wall target list also keeps a wall tile one of its units already targets, and a wall tile whose only neighbours of the right height are walls, gatehouses or a keep. The game leaves both out.
+
+## Main attack rally
+
+The main army gathers on a contour of the game's distance measurement round the target castle. With `AICTactics_CrossFords` the AI's measurement crosses the fords units walk over, so it can gather on its own bank. With `AICTactics_DefenceDistances` it also measures from the target's walls, gates and towers whose ranged troops outmatch a quarter of the AI's own ranged troops. The details are in [combat integration](combat-integration.md#main-attack-approach-distances).
+
+To have an AI gather as the game does, also while the module settings are on:
+
+```json
+"AICTactics_CrossFords": false,
+"AICTactics_DefenceDistances": false
+```
 
 ## Example
 

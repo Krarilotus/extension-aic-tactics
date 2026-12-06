@@ -16,7 +16,7 @@ siegeScreen_native: Comportamiento del juego
 siegeTowerCrew: Dotación de torre de asedio
 siegeTowerCrew_descr: Embarca la defensa del asedio en torres rumbo a la muralla. Requiere torres escalables en Improved Siegeengines.
 allyRelief: "Socorro de tropas aliadas"
-allyRelief_descr: "Los aliados de la IA envían tropas de ataque inactivas a aliados amenazados y por petición humana."
+allyRelief_descr: "Los aliados de la IA envían tropas de ataque inactivas a aliados de la IA amenazados y por petición humana."
 allyGoods: "Bienes y oro para aliados"
 allyGoods_descr: "Las IA más pobres piden bienes y oro de reclutamiento a aliados más fuertes; los humanos reciben oro cuando lo piden."
 ai: IA

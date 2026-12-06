@@ -16,7 +16,7 @@ siegeScreen_native: Spielverhalten
 siegeTowerCrew: Belagerungsturm-Besatzung
 siegeTowerCrew_descr: Schickt Belagerungsschutz auf Belagerungstürme Richtung Mauer. Braucht begehbare Türme in Improved Siegeengines.
 allyRelief: "Truppenhilfe für Verbündete"
-allyRelief_descr: "KI-Verbündete schicken untätige Angriffstruppen an bedrohte Verbündete sowie auf menschliche Anfrage."
+allyRelief_descr: "KI-Verbündete schicken untätige Angriffstruppen an bedrohte KI-Verbündete sowie auf menschliche Anfrage."
 allyGoods: "Waren und Gold für Verbündete"
 allyGoods_descr: "Ärmere KIs bitten stärkere Verbündete um Waren und Rekrutierungsgold; Menschen erhalten Gold auf Anfrage."
 ai: KI

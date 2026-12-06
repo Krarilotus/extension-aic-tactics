@@ -1,7 +1,11 @@
+# 0.0.36
+
+- Lord hunt with `lordHuntBreachBuildings`: after a breach, a ram or siege tower whose target falls takes the next one, as in the game. The building troops' list refresh no longer empties the engines' target lists.
+
 # 0.0.35
 
 - Siege tents short of crew no longer take engineers that are on their way to man an engine.
-- Main attack rally: with the module switch `crossFords` the game's distance measurement crosses fords, and with `defenceDistances` an AI measures its rally distance also from the target's manned outer walls, gates and towers whose ranged troops outmatch a quarter of its own. Both default off.
+- Main attack rally: with the module switch `crossFords` the game's distance measurement crosses fords, and with `defenceDistances` an AI measures its rally distance also from the target's manned outer walls, gates and towers whose ranged troops outmatch a quarter of its own. Both default off; `AICTactics_CrossFords` and `AICTactics_DefenceDistances` switch them per AI.
 - An AI loaded during a rally or assault on another opponent than the ally's accepted attack order plans it again for the ordered one, also when the game's monthly target choice already took the ordered player.
 - Coordinated siege harassment: an AI's only harassment engine advances after the one-month wait instead of waiting for a second one. With `SiegeHarassMinEngines` of 2 or more, two or more engines still advance as a pair.
 
