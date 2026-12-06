@@ -24,6 +24,7 @@ int attackWaveFallback = 0;
 int attackWaveSteps[9];
 unsigned int attackWaveSearches[3];
 unsigned int lordHuntCycle[3];
+unsigned int siegeEngineLists[2];
 LordHuntState lordHunts[9];
 LordHuntCensus lordHuntCensus[9];
 int lordHuntUnits[9];
@@ -52,6 +53,9 @@ const int ReachQueries = 32;           // area pairs per AI update, hunt and spl
 const int TargetableLimit = 100;       // the native targetable building list
 // AIAttackWaveTarget of the wall assault assignment: buildings.
 const int BuildingsKind = 0x3F5;
+// A siege engine target list per AI: count, free count, then 1000 entries of 16 bytes.
+const unsigned int EngineListStride = 0x177BC;
+const unsigned int EngineListBytes = 8 + 1000 * 16;
 // The wall assault cycle: steps from 4 pick towers or gatehouses, from this one on buildings.
 const int CycleTowerStep = 4;
 const int CycleBuildingStep = 6;
@@ -793,7 +797,9 @@ void attackLordStructure(void* aic, int player, LordHuntState& state, const Lord
 // record's idle units buildings (kind 0x3F5), as the cycle does before a
 // breach; the others keep the native orders to the lord. The record returns
 // when state 6 ends, the setting or the cycle is off, or the target has no
-// building left.
+// building left. Rams and siege towers keep the target lists the game built
+// before the breach, as the game does in state 6; rebuilt after the breach,
+// those lists can rate every remaining target unusable.
 void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, const LordHuntCensus& census,
     int castle, int phase)
 {
@@ -810,8 +816,15 @@ void splitBuildingShare(void* aic, int player, int ch, LordHuntState& state, con
         if (!on || field(castle, 0x3684) <= 0 || detachedGroupSize(player, record) <= 0)
             handBack(aic, player, state, reference);
         else if (tick - group.startTick >= ReorderTicks) {
+            static unsigned char engineLists[2][EngineListBytes];
+            for (int list = 0; list < 2; ++list)
+                std::memcpy(engineLists[list], reinterpret_cast<void*>(siegeEngineLists[list] + player * EngineListStride),
+                    EngineListBytes);
             reinterpret_cast<KeepTest>(lordHuntCycle[1])(aic, player, 0);
             reinterpret_cast<PlayerAction>(lordHuntCycle[2])(aic, player);
+            for (int list = 0; list < 2; ++list)
+                std::memcpy(reinterpret_cast<void*>(siegeEngineLists[list] + player * EngineListStride), engineLists[list],
+                    EngineListBytes);
             reinterpret_cast<Assign>(lordHuntCycle[0])(reinterpret_cast<void*>(nativeBindings.tribes), group.tribe,
                 BuildingsKind);
             group.startTick = tick;

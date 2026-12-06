@@ -497,6 +497,8 @@ coordinated:
     core.writeInteger(native.lordHuntCycle, game.assignTargets)
     core.writeInteger(native.lordHuntCycle + 4, game.listsPrepare)
     core.writeInteger(native.lordHuntCycle + 8, game.listsBuild)
+    core.writeInteger(native.siegeEngineLists, game.engineLists[1])
+    core.writeInteger(native.siegeEngineLists + 4, game.engineLists[2])
     huntHooks = bindings.install(game, native.lordHuntBreachOpen, native.lordHuntKeepShut,
       native.lordHuntKeepsPlace, native.lordHuntSkipsWait)
   end

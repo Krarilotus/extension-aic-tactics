@@ -35,6 +35,10 @@ extern unsigned int attackWaveSearches[3];
 // two native steps that refresh the wall assault's target lists
 // (aic, player, 0) and (aic, player).
 extern unsigned int lordHuntCycle[3];
+// The native target lists rams and siege towers search when their target
+// falls (towers and gatehouses, then walls): player 0's list count, each
+// player's 0x177BC bytes further.
+extern unsigned int siegeEngineLists[2];
 
 enum LordHuntPhase {
     LordHuntHidingDecided = 1,  // the attack has followed the lord to a shelter
