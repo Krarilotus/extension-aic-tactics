@@ -10,11 +10,11 @@ lordHuntShare_descr: "Pourcentage des troupes pouvant atteindre un seigneur huma
 attackWave: "Bâtiments lors de l’assaut des murs"
 attackWave_descr: "Sur 6 + N cibles de l’assaut des murs, 4 sont des murs, 2 des tours ou corps de garde et N des bâtiments. Après une brèche, tous les groupes d’attaque sauf la réserve visent le seigneur."
 siegeScreen: Escorte de défense de siège
-siegeScreen_descr: Répartit la défense de siège entre les engins actifs, la mêlée devant et les tireurs à côté.
+siegeScreen_descr: Répartit la défense de siège entre les tentes et les engins de siège, la mêlée devant et les tireurs à côté.
 siegeScreen_engineApproach: Devant les engins de siège
 siegeScreen_native: Comportement du jeu
-siegeTowerCrew: Équipage de tour de siège
-siegeTowerCrew_descr: Embarque la défense de siège dans les tours allant vers les murs. Nécessite des tours escaladables dans Improved Siegeengines.
+siegeTowerCrew: La défense de siège monte dans les tours
+siegeTowerCrew_descr: Les tours de siège de l'IA allant vers les murs embarquent sa défense de siège. Nécessite les passagers de tour dans Improved Siegeengines.
 allyRelief: "Renforts aux alliés"
 allyRelief_descr: "Les alliés IA envoient des troupes d’attaque inactives aux alliés IA menacés et sur demande humaine."
 allyGoods: "Biens et or aux alliés"

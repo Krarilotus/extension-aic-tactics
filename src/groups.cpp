@@ -77,6 +77,30 @@ bool towerOf(int tile, int player)
         && type >= FirstTowerType && type <= LastTowerType;
 }
 
+int siegeTents(int player, int* tents, int* kinds, int capacity)
+{
+    if (!nativeBindings.buildings) return 0;
+    const int wave = at<int>(nativeBindings.players + player * 0x39F4 + 0x3924);
+    // Tent building types in the order of the batch's engine table: catapult,
+    // trebuchet, siege tower, ram, shield, fire ballista.
+    const int tentTypes[6] = {80, 81, 83, 82, 84, 54};
+    int count = 0;
+    for (int building = 1; building < static_cast<int>(nativeBindings.buildingCapacity) && count < capacity;
+            ++building) {
+        const unsigned int record = buildingAddress(building);
+        if (at<short>(record + BuildingLife) != 2
+            || at<short>(record + BuildingOwner) != player
+            || at<int>(record + 0x2AC) != wave) continue;
+        const int type = at<short>(record + BuildingType);
+        for (int kind = 0; kind < 6; ++kind)
+            if (tentTypes[kind] == type) {
+                if (kinds) kinds[count] = kind;
+                tents[count++] = building;
+            }
+    }
+    return count;
+}
+
 int area(int tile)
 {
     // A detachment restored from a save can ask while the feature that resolves the map is off.

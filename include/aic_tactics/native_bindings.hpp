@@ -114,6 +114,7 @@ struct NativeBindings {
     unsigned int tribeInstruction;  // giveTribeAnInstruction(tribe, instruction, target, uid, 0)
     unsigned int tribeAttackWave;   // the tribe's attack wave (short)
     unsigned int raidChoice;        // the ordinary raid's building choice (opponent)
+    unsigned int tribeArrived;      // the siege-defence rally's test that every member stands at its point
 };
 extern NativeBindings nativeBindings;
 int nativeRandom(void*);

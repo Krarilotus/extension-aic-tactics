@@ -470,8 +470,8 @@ coordinated:
     -- bindings the game's own patrol order stays.
     if mode ~= 0 and not native.enableOptional('PatrolRoutes', true) then mode = 0 end
     if not native.enableOptional('SiegeScreen', screen == 1) then screen = 0 end
-    -- Extra siege-defence groups are handed back from the per-AI attack update.
-    if not native.enableOptional('Combat', screenExtra > 0) then screenExtra = 0 end
+    -- The tent guard and extra siege-defence groups run in the per-AI attack update.
+    if not native.enableOptional('Combat', screen == 1) then screenExtra = 0 end
     core.writeInteger(native.patrolModeFallback, mode)
     core.writeInteger(native.patrolExtraGroupsFallback, extra)
     core.writeInteger(native.patrolMinSizeFallback, minimum)
@@ -924,6 +924,11 @@ handled:
       native.enableOptional('DefenceDistances', defences) and 1 or 0)
   end
   function native.configureTowerCrew(fallback)
+    local riders = modules['improved-siegeengines']
+    if fallback and not (riders and type(riders.registerTowerCrewPolicy) == 'function') then
+      log(WARNING, 'AIC Tactics: siege tower crews need Improved Siegeengines with tower passengers.')
+      fallback = false
+    end
     towerFallback = fallback
     native.enableOptional('TowerCrew', fallback)
   end

@@ -37,16 +37,20 @@ function M.register(riders, native, game, fallback)
       and integer(tribe + 0x34) == integer(record + 0x2E4)
       and short(tribe + game.tribeAttackWave) == wave
   end
-  -- The siege-defence slots 190-191 with the native dispatcher's checks.
+  -- A siege-defence slot (190-191) tribe with the native dispatcher's checks: its ID and UID.
+  local function defenceTribe(owner, player, slot)
+    local id = short(owner + 0x310C + slot * 2)
+    local tribe = game.tribes + id * game.tribeStride
+    if id > 0 and id < 1250 and integer(tribe + 0x34) == integer(owner + 0x329C + slot * 4)
+        and integer(tribe + 0x2C) == player and short(tribe + 0x40) == 2 then
+      return id, integer(tribe + 0x34)
+    end
+  end
   local function defenceTribes(owner, player)
     local tribes = {}
     for slot = 190, 191 do
-      local id = short(owner + 0x310C + slot * 2)
-      local tribe = game.tribes + id * game.tribeStride
-      if id > 0 and id < 1250 and integer(tribe + 0x34) == integer(owner + 0x329C + slot * 4)
-          and integer(tribe + 0x2C) == player and short(tribe + 0x40) == 2 then
-        tribes[id] = integer(tribe + 0x34)
-      end
+      local id, uid = defenceTribe(owner, player, slot)
+      if id then tribes[id] = uid end
     end
     return tribes
   end
@@ -66,6 +70,8 @@ function M.register(riders, native, game, fallback)
     if crew == 1 or crew == 0 and not fallback then return false end
     local wave = integer(owner + 0x3924)
     if wave <= 0 or not inWave(record, player, wave) then return false end
+    -- Without siege-defence groups the owning module's proximity boarding stays.
+    if not defenceTribe(owner, player, 190) and not defenceTribe(owner, player, 191) then return false end
     -- Keep seats available before departure. The owning module checks both
     -- native and replacement tower orders here, before its proximity fill.
     if not wallBound(record) or riders:getFreeSeats(tower) == 0 then return true end

@@ -10,11 +10,11 @@ lordHuntShare_descr: "Kale kulesi dışındaki insan lorda ulaşabilen askerlerd
 attackWave: "Sur saldırısında binalar"
 attackWave_descr: "Sur saldırısının her 6 + N hedefinden 4'ü sur, 2'si kule veya kapı binası, N'si bina olur. Gedik açılınca yedek dışındaki tüm saldırı grupları lorda yönelir."
 siegeScreen: Kuşatma savunması eşliği
-siegeScreen_descr: Çalışan kuşatma araçlarına kuşatma savunması gruplarını dağıtır; yakın dövüş önde, menzilli yanda durur.
+siegeScreen_descr: Kuşatma savunması gruplarını kuşatma çadırlarına ve araçlarına dağıtır; yakın dövüş önde, menzilli yanda durur.
 siegeScreen_engineApproach: Kuşatma araçlarının önü
 siegeScreen_native: Oyun davranışı
-siegeTowerCrew: Kuşatma kulesi ekibi
-siegeTowerCrew_descr: Kuşatma savunması askerlerini sura giden kuşatma kulelerine bindirir. Improved Siegeengines içinde tırmanılabilir kule gerekir.
+siegeTowerCrew: Kuşatma savunması kulelere biner
+siegeTowerCrew_descr: Sura giden yapay zekâ kuşatma kuleleri, yapay zekânın kuşatma savunması askerlerini bindirir. Improved Siegeengines içinde kule yolcuları gerekir.
 allyRelief: "Müttefik asker desteği"
 allyRelief_descr: "Yapay zekâ müttefikleri tehdit altındaki yapay zekâ müttefiklerine ve insan müttefik istediğinde boşta saldırı birlikleri gönderir."
 allyGoods: "Müttefik malı ve altını"

@@ -57,6 +57,7 @@ typedef void (__thiscall *PlayerAction)(void*, int);
 typedef void (__thiscall *TribeAction)(void*, int);
 typedef void (__thiscall *TribeReturn)(void*, int, int);
 typedef int (__thiscall *TribeQuery)(void*, int, int);
+typedef int (__thiscall *TribeTest)(void*, int);
 typedef int (__thiscall *TribeMove)(void*, int, int, int, int, int, int);
 
 // `field`: the defence field is built for this update.
@@ -731,18 +732,26 @@ bool siegeDefenceRecord(int player, int index)
         && !detachedGroups[player][index].returning;
 }
 
-// One siege-defence group's station at `engine`: in front of it toward the
+// A siege-defence group's stations at `engine`: in front of it toward the
 // target keep for a melee leader, then, with `atEngine`, the engine itself.
-// Returns true when ordered.
-bool stationSiegeDefence(void* tribes, int player, int ai, int tribe, TilePoint engine, bool atEngine)
+// Returns their count.
+int siegeDefenceStations(int player, int ai, int tribe, TilePoint engine, bool atEngine, TilePoint candidates[2])
 {
-    TilePoint candidates[2], keep, station;
+    TilePoint keep, station;
     int count = 0;
     const int type = at<short>(unitAddress(at<short>(tribeAddress(tribe) + 0x5A)) + 0x8E);
     if (!rangedTroop(type) && keepPosition(at<int>(playerAddress(player) + 0x2BD8), keep)
         && siegeScreenStation(engine, keep, setting(siegeScreenForward, ai, siegeScreenForwardFallback), station))
         candidates[count++] = station;
     if (atEngine) candidates[count++] = engine;
+    return count;
+}
+
+// One siege-defence group's station at `engine`. Returns true when ordered.
+bool stationSiegeDefence(void* tribes, int player, int ai, int tribe, TilePoint engine, bool atEngine)
+{
+    TilePoint candidates[2];
+    const int count = siegeDefenceStations(player, ai, tribe, engine, atEngine, candidates);
     Budget budget = {2, 2, 0};
     for (int candidate = 0; candidate < count; ++candidate)
         if (tryStation(tribes, tribe, candidates[candidate], budget) == Ordered) return true;
@@ -792,6 +801,49 @@ void moveDetachedSiegeDefence(void* tribes, int player, int ai, int tribe, int g
             group.x = engine.x;
             group.y = engine.y;
         }
+    }
+}
+
+// The native rally walks the groups round the team's built catapults,
+// trebuchets and fire ballistas only. While its list is empty, the current
+// wave's siege tents get the groups instead, spread evenly in the rally's
+// order: a group whose members all stand at their point, not fighting and
+// not yet at its tent goes to that tent's entrance.
+void guardSiegeTents(int player, int ai)
+{
+    if (!nativeBindings.tribeArrived) return;
+    for (int slot = FirstSiegeDefenceSlot; slot <= SecondSiegeDefenceSlot; ++slot) {
+        const int tribe = slotTribe(player, slot);
+        if (tribe && at<short>(tribeAddress(tribe) + nativeBindings.tribeRallyCount) > 0) return;
+    }
+    void* const tribes = reinterpret_cast<void*>(nativeBindings.tribes);
+    const TribeTest arrived = reinterpret_cast<TribeTest>(nativeBindings.tribeArrived);
+    const int groups = siegeDefenceGroups(player);
+    int tents[16], count = -1, order = 0;
+    for (int entry = 0; entry < 2 + DetachedGroupsPerPlayer; ++entry) {
+        const int record = entry - 2;
+        if (record >= 0 && !siegeDefenceRecord(player, record)) continue;
+        const int place = order++;
+        const int tribe = record < 0 ? slotTribe(player, FirstSiegeDefenceSlot + entry)
+            : detachedGroups[player][record].tribe;
+        TilePoint leader;
+        if (!tribe || !leaderPosition(player, tribe, leader)
+            || at<short>(unitAddress(at<short>(tribeAddress(tribe) + 0x5A)) + UnitClosestEnemy) <= FightRange
+            || !arrived(tribes, tribe)) continue;
+        if (count < 0) count = siegeTents(player, tents, 0, 16);
+        if (!count) return;
+        const unsigned int tent = buildingAddress(tents[place * count / groups]);
+        TilePoint entrance, stations[2];
+        entrance.x = at<short>(tent + 0xFE);
+        entrance.y = at<short>(tent + 0x100);
+        const int choices = siegeDefenceStations(player, ai, tribe, entrance, true, stations);
+        bool there = false;
+        for (int choice = 0; choice < choices; ++choice)
+            if (patrolDistance(leader, stations[choice]) <= PatrolArrived) there = true;
+        if (there) continue;
+        // The native rally sets this stance on the slot tribes it orders.
+        at<short>(tribeAddress(tribe) + nativeBindings.tribeStance) = 2;
+        stationSiegeDefence(tribes, player, ai, tribe, entrance, true);
     }
 }
 } // namespace
@@ -870,21 +922,21 @@ void __cdecl organizeSiegeDefence(void* aic, int player)
     if (player < 1 || player > 8) return;
     const int ai = character(player);
     const int state = at<int>(playerAddress(player) + 0x2BA4);
-    const int extra = state >= 3 && state <= 4 && ai >= 1 && ai <= 16
-        && setting(siegeScreen, ai, siegeScreenFallback) == 1
-        ? setting(siegeScreenExtraGroups, ai, siegeScreenExtraGroupsFallback) : 0;
+    const bool screen = state >= 3 && state <= 4 && ai >= 1 && ai <= 16
+        && setting(siegeScreen, ai, siegeScreenFallback) == 1;
+    const int extra = screen ? setting(siegeScreenExtraGroups, ai, siegeScreenExtraGroupsFallback) : 0;
+    if (screen) configurationLocked = 1;
     if (extra > 0) {
-        configurationLocked = 1;
         Budget budget = {0, 0, PatrolMoveBudget};
         organizeDetachedGroups(aic, player, ai, SiegeDefenceDuty, FirstSiegeDefenceSlot, SiegeDefenceRole,
             extra, budget);
-        return;
+    } else if (recordsExist(player, SiegeDefenceDuty)) {
+        // The whole group at once, so the wall assault orders every member.
+        for (int index = 0; index < DetachedGroupsPerPlayer; ++index)
+            if (detachedGroups[player][index].duty == SiegeDefenceDuty)
+                handBack(aic, player, index, static_cast<int>(nativeBindings.unitCapacity));
     }
-    if (!recordsExist(player, SiegeDefenceDuty)) return;
-    // The whole group at once, so the wall assault orders every member.
-    for (int index = 0; index < DetachedGroupsPerPlayer; ++index)
-        if (detachedGroups[player][index].duty == SiegeDefenceDuty)
-            handBack(aic, player, index, static_cast<int>(nativeBindings.unitCapacity));
+    if (screen) guardSiegeTents(player, ai);
 }
 
 int __fastcall screenSiegeDefenceMove(void* tribes, void*, int tribe, int x, int y, int rally, int store, int speed)

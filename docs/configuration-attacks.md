@@ -10,7 +10,7 @@ The native game recruits up to two attack patrol groups (`AttUnitPatrolGroupsCou
 | `AICTactics_PatrolExtraGroups` | `patrolExtraGroups` | 0–6 | 0 | Extra groups split off the native patrol groups while the army attacks, in `Spread` and `Routes`. No troops are added. 0 keeps the AI's own groups. |
 | `AICTactics_PatrolMinSize` | `patrolMinSize` | 1–50 units | 4 | A patrol or the siege defence is only split as far as every group keeps this many units. |
 | `AICTactics_PatrolRadius` | `patrolRadius` | 4–100 tiles | 12 | Walking distance of the ring that `Spread` and `Routes` follow from the target castle's walls, towers and gatehouses (from its castle area when it has none). |
-| `AICTactics_SiegeScreen` | `siegeScreen` | `EngineApproach`, `Native` | `Native` | `EngineApproach` stations the siege-defence groups in front of their engines while the engines work. `Native` keeps the game's rally. |
+| `AICTactics_SiegeScreen` | `siegeScreen` | `EngineApproach`, `Native` | `Native` | `EngineApproach` stations the siege-defence groups at the siege tents while they build, then in front of the engines while they work. `Native` keeps the game's rally. |
 | `AICTactics_SiegeScreenForward` | `siegeScreenForward` | 0–10 tiles | 4 | How far in front of the engines, toward the target castle, melee siege-defence groups stand. Ranged groups stay at the engines. |
 | `AICTactics_SiegeScreenExtraGroups` | `siegeScreenExtraGroups` | 0–6 | 0 | Extra groups split off the two native siege-defence groups while the engines work (states 3–4), with `EngineApproach`. 0 keeps the AI's own groups. See [Extra siege-defence groups](#extra-siege-defence-groups). |
 | `AICTactics_BuildingParts` | `attackWave` | 0–100 | off, 1 when on | This AI's building share in the wall assault. See [Building share](#building-share). |
@@ -76,13 +76,14 @@ Extra groups use AIC Tactics' shared detached-group records, at most eight per A
 
 ## Siege-defence screen
 
-The game walks both siege-defence groups (slots 190 and 191) round its list of the team's built siege engines, in attack states 3 and 4. A group moves on once every member has reached its point and its leader is not fighting.
+The game walks both siege-defence groups (slots 190 and 191) round its list of the team's built catapults, trebuchets and fire ballistas, in attack states 3 and 4. A group moves on once every member has reached its point and its leader is not fighting. While the list is empty, as while the tents still build the engines, the game gives the groups no order.
 
 With `EngineApproach`:
 
 - **Second group.** It takes the engine half a lap further round the same list, so the two groups cover different engines. With extra groups, all groups spread evenly round the list instead.
 - **Melee groups.** A group whose leader is a melee unit stands `SiegeScreenForward` tiles in front of the engine, toward the target keep, and never more than half way there. Ranged groups stay at the engine.
 - **Checks and fallback.** Each station is checked like a patrol station; if it is rejected, the game's own rally point is used.
+- **Siege tents.** While the game's list is empty, the groups guard the AI's standing siege tents of the current wave instead, spread evenly over them in the same order. At the start of each AI attack update, a group whose members all stand at their point and whose leader is not fighting goes to its tent's entrance, melee groups `SiegeScreenForward` tiles in front of it. Once the list holds an engine, the game's walk takes over.
 - **Wall assault.** In state 5 the native wall assault orders both groups as before.
 
 ## Extra siege-defence groups
@@ -161,4 +162,4 @@ Smarter Patrols by Monsterfish, under GPL-3.0; see [CREDITS.md](../CREDITS.md).
 `siegeTowerCrew` (default off). With compatible
 Improved Siegeengines climbing active, the AI assigns its siege-defence troops
 (`AttUnitSiegeDef`) to wall-bound towers every 32 ticks. `false` keeps standard boarding
-for this character.
+for this character, as does an AI without siege-defence groups.

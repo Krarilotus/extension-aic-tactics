@@ -10,11 +10,11 @@ lordHuntShare_descr: "Az emberi lordot a lakótornyán kívül elérő csapatok 
 attackWave: "Épületek a falostromban"
 attackWave_descr: "A falostrom minden 6 + N célpontjából 4 fal, 2 torony vagy kapuház és N épület. Áttörés után a tartalékon kívül minden támadócsoport a lordra megy."
 siegeScreen: Ostromvédelmi kíséret
-siegeScreen_descr: "Szétosztja az ostromvédelmet a működő ostromgépek között: közelharcosok előttük, távolságiak mellettük."
+siegeScreen_descr: "Szétosztja az ostromvédelmet az ostromsátrak és ostromgépek között: közelharcosok előttük, távolságiak mellettük."
 siegeScreen_engineApproach: Az ostromgépek előtt
 siegeScreen_native: Játék működése
-siegeTowerCrew: Ostromtorony legénysége
-siegeTowerCrew_descr: Felszállítja az ostromvédelmet a fal felé tartó ostromtornyokra. Megmászható tornyok kellenek az Improved Siegeengines modulban.
+siegeTowerCrew: Ostromvédelem az ostromtornyokon
+siegeTowerCrew_descr: A fal felé tartó MI-ostromtornyok felveszik az MI ostromvédelmét. Toronyutasok kellenek az Improved Siegeengines modulban.
 allyRelief: "Szövetségesi csapatsegítség"
 allyRelief_descr: "Az MI-szövetségesek tétlen támadó csapatokat küldenek a fenyegetett MI-szövetségeseknek és emberi kérésre."
 allyGoods: "Szövetségesi javak és arany"

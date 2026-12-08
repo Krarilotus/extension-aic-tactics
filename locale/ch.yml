@@ -10,11 +10,11 @@ lordHuntShare_descr: "能抵达离开主堡的人类领主的部队中，前去�
 attackWave: "攻城墙时的建筑目标"
 attackWave_descr: "攻城墙时每 6 + N 个目标中，4 个为城墙，2 个为塔楼或门楼，N 个为建筑。突破后，除后备队外的所有进攻部队都去攻击领主。"
 siegeScreen: 攻城护卫阵位
-siegeScreen_descr: 攻城器械作业时，将攻城护卫队分配到各器械旁：近战居前，远程居旁。
+siegeScreen_descr: 将攻城护卫队分配到各攻城帐篷与器械旁：近战居前，远程居旁。
 siegeScreen_engineApproach: 攻城器械前方
 siegeScreen_native: 游戏行为
-siegeTowerCrew: 攻城塔乘员
-siegeTowerCrew_descr: 让攻城护卫队登上驶向城墙的攻城塔。需在 Improved Siegeengines 中启用可登攻城塔。
+siegeTowerCrew: 攻城护卫登上攻城塔
+siegeTowerCrew_descr: 驶向城墙的电脑攻城塔会载上该电脑的攻城护卫队。需在 Improved Siegeengines 中启用攻城塔乘客。
 allyRelief: "盟友援军支援"
 allyRelief_descr: "AI 盟友向受威胁的 AI 盟友以及请求支援的人类盟友派出空闲进攻部队。"
 allyGoods: "盟友物资与金币"

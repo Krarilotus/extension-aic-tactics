@@ -29,6 +29,9 @@ const int FirstTowerType = 74;
 const int LastTowerType = 78;
 // A standing lookout, turret or tower of `player` on the tile.
 bool towerOf(int tile, int player);
+// The player's standing siege tents of its current attack wave, in building
+// order, and with `kinds` each one's entry in the assault batch's engine table.
+int siegeTents(int player, int* tents, int* kinds, int capacity);
 // The tile's path area (0 = not walkable), as the native path queries read it.
 int area(int tile);
 // A live gatehouse, gate or tower; troops stand up on it.

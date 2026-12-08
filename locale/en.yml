@@ -10,11 +10,11 @@ lordHuntShare_descr: "Percent of the troops that can reach a human lord off his 
 attackWave: "Buildings in the wall assault"
 attackWave_descr: "Of every 6 + N wall assault targets, 4 are walls, 2 towers or gatehouses and N buildings. After a breach, every attack group but the backup goes for the lord."
 siegeScreen: Siege defence escort
-siegeScreen_descr: Spreads siege defence groups across siege engines while they work, melee ahead and ranged beside them.
+siegeScreen_descr: Spreads siege defence groups across siege tents and engines, melee ahead and ranged beside them.
 siegeScreen_engineApproach: Ahead of siege engines
 siegeScreen_native: Game behaviour
-siegeTowerCrew: Siege tower crew
-siegeTowerCrew_descr: Boards siege defence troops onto wall-bound siege towers. Needs climbable towers in Improved Siegeengines.
+siegeTowerCrew: Siege defence troops board siege towers
+siegeTowerCrew_descr: Wall-bound AI siege towers take the AI's siege defence troops aboard. Needs siege tower passengers in Improved Siegeengines.
 allyRelief: "Ally troop relief"
 allyRelief_descr: "AI allies send idle attack troops to threatened AI allies, and when a human ally asks."
 allyGoods: "Ally goods and gold"

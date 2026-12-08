@@ -10,11 +10,11 @@ lordHuntShare_descr: "Prozent der Truppen, die einen menschlichen Lord außerhal
 attackWave: "Gebäude beim Mauersturm"
 attackWave_descr: "Von je 6 + N Zielen des Mauersturms sind 4 Mauern, 2 Türme oder Torhäuser und N Gebäude. Nach einem Durchbruch greifen alle Angriffsgruppen außer der Reserve den Lord an."
 siegeScreen: Belagerungsschutz-Eskorte
-siegeScreen_descr: Verteilt Belagerungsschutz auf arbeitende Belagerungsgeräte, Nahkämpfer davor und Fernkämpfer daneben.
+siegeScreen_descr: Verteilt Belagerungsschutz auf Belagerungszelte und -geräte, Nahkämpfer davor und Fernkämpfer daneben.
 siegeScreen_engineApproach: Vor den Belagerungsgeräten
 siegeScreen_native: Spielverhalten
-siegeTowerCrew: Belagerungsturm-Besatzung
-siegeTowerCrew_descr: Schickt Belagerungsschutz auf Belagerungstürme Richtung Mauer. Braucht begehbare Türme in Improved Siegeengines.
+siegeTowerCrew: Belagerungsschutz besteigt Belagerungstürme
+siegeTowerCrew_descr: KI-Belagerungstürme auf dem Weg zur Mauer nehmen den Belagerungsschutz der KI auf. Braucht Turm-Passagiere in Improved Siegeengines.
 allyRelief: "Truppenhilfe für Verbündete"
 allyRelief_descr: "KI-Verbündete schicken untätige Angriffstruppen an bedrohte KI-Verbündete sowie auf menschliche Anfrage."
 allyGoods: "Waren und Gold für Verbündete"

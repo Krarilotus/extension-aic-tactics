@@ -125,8 +125,8 @@ function M.new(native)
     local needsCombat = targeting.policy ~= 0 or targeting.commitment ~= 0 or targeting.activation ~= 0
       or envelope.preparation ~= 0 or envelope.raids[1] ~= 0
       or envelope.siege[3] == 1
-      -- Extra siege-defence groups are handed back from the per-AI attack update.
-      or attacks[7] > 1
+      -- The tent guard and extra siege-defence groups run in the per-AI attack update.
+      or attacks[5] == 2 or attacks[7] > 1
     if compiled.mode == 1 then
       for _, row in ipairs(compiled.conditions) do
         if row.requiredFacts % 2 == 1 or row.forbiddenFacts % 2 == 1 then needsCombat = true end
