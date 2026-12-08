@@ -5,6 +5,7 @@
 - Siege tower crew: the launcher names the switch "Siege defence troops board siege towers". An AI without siege-defence groups keeps Improved Siegeengines' own boarding, and without Improved Siegeengines the switch stays off with a warning instead of an error.
 - AIC Tactics Recommended also switches on patrol routes, the siege defence escort, siege defence troops on siege towers, coordinated siege harassment, following a hiding human lord and ally troop relief.
 - Attack patrols with `AICTactics_DefenceDistances`, in `Spread` and `Routes`: each stop weighs the target's ranged troops on walls, gatehouses and towers within `PatrolRadius` + 6 tiles, counted four times. A stop moves outward along its direction until the group outmatches the defenders in reach or none reaches it. In `Routes` a group first visits the stops facing defenders it outmatches, then the stops no defender reaches, then the rest, each in its route order.
+- Building share in the wall assault (`attackWave`): a unit whose tower, gatehouse or building search finds no target attacks a wall instead of standing idle until the next siege round.
 
 # 0.0.36
 
