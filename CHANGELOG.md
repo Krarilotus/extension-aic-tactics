@@ -1,4 +1,4 @@
-# 0.0.37
+# 1.0.1
 
 - Attack patrols in `Routes`: two groups no longer ride to the same point. A group whose point another group holds moves on to its next one, as in `Spread`.
 - Attack patrols with `AICTactics_DefenceDistances`, in `Spread` and `Routes`: each stop weighs the target's ranged troops on walls, gatehouses and towers within `PatrolRadius` + 6 tiles, counted four times. A stop moves outward along its direction until the group outmatches the defenders in reach or none reaches it. In `Routes` a group first visits the stops facing defenders it outmatches, then the stops no defender reaches, then the rest, each in its route order.
