@@ -19,4 +19,22 @@ config-sparse:
         defenceDistances:
           contents:
             suggested-value: true
+        patrolMode:
+          contents:
+            suggested-value: Routes
+        siegeScreen:
+          contents:
+            suggested-value: EngineApproach
+        siegeTowerCrew:
+          contents:
+            suggested-value: true
+        coordinatedSiegeHarassment:
+          contents:
+            suggested-value: true
+        lordHuntRetarget:
+          contents:
+            suggested-value: true
+        allyRelief:
+          contents:
+            suggested-value: true
   plugins: {}
