@@ -10,6 +10,7 @@ Tácticas para los señores de la IA, además de sus personalidades de IA. Cada 
 - **Asedios:** escoltas para tiendas y máquinas de asedio, la defensa del asedio a bordo de las torres de asedio, campamentos de asedio que nunca construyen sobre unidades aliadas, máquinas pagadas con sus materiales y oro reales, fuerzas de asedio mayores, y catapultas y balistas de fuego que hostigan juntas.
 - **Caza del señor:** cuando un señor humano se refugia en el castillo de un aliado, la IA ataca también ese castillo.
 - **Aliados:** los aliados de la IA envían tropas a un aliado atacado y comparten bienes y oro. Pide tropas u oro en la pantalla de aliados de siempre.
+- **Economía:** cada IA puede guardar su propio máximo de hierro, brea y lúpulo, y de cada arma y armadura.
 
 ## Cómo usarlo
 

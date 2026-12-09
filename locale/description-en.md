@@ -10,6 +10,7 @@ Tactics for the AI lords, on top of their AI personalities. Each tactic keeps th
 - **Sieges:** escorts for siege tents and engines, siege-defence troops aboard siege towers, siege camps that never build on friendly units, engines paid with their real materials and gold, larger siege forces, and catapults and fire ballistas that harass together.
 - **Lord hunt:** when a human lord shelters in an ally's castle, the AI attacks that castle too.
 - **Allies:** AI allies send troops to an ally under attack and share goods and gold. Ask for troops or gold on the usual ally screen.
+- **Economy:** each AI can keep its own maximum of iron, pitch and hops, and of each weapon and armour.
 
 ## How to use it
 

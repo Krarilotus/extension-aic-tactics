@@ -56,6 +56,7 @@ local owners = {
   Recruitment = {'native-recruitment'},
   Queries = {'native-aic-queries'},
   Market = {'native-combat-bindings', 'resolveMarket'},
+  Storage = {'native-combat-bindings', 'resolveStorage'},
   Combat = {'native-combat-bindings'},
   RaidPhase = {'native-combat-bindings', 'resolveRaidPhase'},
   RaidChoice = {'native-combat-bindings', 'resolveRaidChoice'},

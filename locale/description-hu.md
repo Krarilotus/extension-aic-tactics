@@ -10,6 +10,7 @@ Taktikák az MI-lordoknak, az MI-személyiségük mellé. Minden taktika a ját�
 - **Ostromok:** kíséret az ostromsátraknak és -gépeknek, ostromvédelem az ostromtornyokon, ostromtáborok, amelyek sosem épülnek saját egységekre, valódi anyagból és aranyból fizetett gépek, nagyobb ostromseregek, valamint együtt zaklató katapultok és tűzballiszták.
 - **Lordvadászat:** ha egy emberi lord egy szövetséges várában húzódik meg, az MI azt a várat is megtámadja.
 - **Szövetségesek:** az MI-szövetségesek csapatokat küldenek a megtámadott szövetségesnek, és megosztják a javakat és az aranyat. Csapatot vagy aranyat a szokásos szövetségesi képernyőn kérhetsz.
+- **Gazdaság:** minden MI-nek saját felső határa lehet vasból, szurokból és komlóból, valamint minden fegyverből és páncélból.
 
 ## Hogyan használd
 

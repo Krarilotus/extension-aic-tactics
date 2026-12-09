@@ -10,6 +10,7 @@ Taktiken für die KI-Lords, zusätzlich zu ihren KI-Persönlichkeiten. Jede Takt
 - **Belagerungen:** Eskorten für Belagerungszelte und -geräte, Belagerungsschutz an Bord der Belagerungstürme, Belagerungslager, die nie auf eigenen Einheiten bauen, Geräte, die ihr echtes Material und Gold kosten, größere Belagerungsheere sowie Katapulte und Feuerballisten, die gemeinsam angreifen.
 - **Lordjagd:** Versteckt sich ein menschlicher Lord in der Burg eines Verbündeten, greift die KI auch diese Burg an.
 - **Verbündete:** KI-Verbündete schicken Truppen zu einem angegriffenen Verbündeten und teilen Waren und Gold. Truppen oder Gold forderst du wie gewohnt im Verbündetenmenü an.
+- **Wirtschaft:** Jede KI kann eigene Höchstbestände an Eisen, Pech und Hopfen sowie an jeder Waffe und Rüstung haben.
 
 ## So nutzt du es
 

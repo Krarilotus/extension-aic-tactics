@@ -76,7 +76,7 @@ extern "C" __declspec(dllexport) int __cdecl luaopen_aicTactics(lua_State* state
         "allyGoldRequestAllowed", "allyGoldRequestCommand", "allyGateHeld", "diagnosticsLog",
         "ownerDefenseRows", "ownerDefenseGroups", "ownerRaidTypes", "seedApproachDefences",
         "restoreApproachDefences", "crossFords", "crossFordsFallback", "defenceDistances",
-        "defenceDistancesFallback", "crossesFords"};
+        "defenceDistancesFallback", "crossesFords", "storageMaxima"};
     const unsigned int values[] = {
         reinterpret_cast<unsigned int>(configurations), sizeof(CharacterConfiguration),
         reinterpret_cast<unsigned int>(observations), sizeof(RecruitmentObservation),
@@ -190,7 +190,8 @@ extern "C" __declspec(dllexport) int __cdecl luaopen_aicTactics(lua_State* state
         reinterpret_cast<unsigned int>(ownerRaidTypes), reinterpret_cast<unsigned int>(&seedApproachDefences),
         reinterpret_cast<unsigned int>(&restoreApproachDefences), reinterpret_cast<unsigned int>(crossFords),
         reinterpret_cast<unsigned int>(&crossFordsFallback), reinterpret_cast<unsigned int>(defenceDistances),
-        reinterpret_cast<unsigned int>(&defenceDistancesFallback), reinterpret_cast<unsigned int>(&crossesFords)};
+        reinterpret_cast<unsigned int>(&defenceDistancesFallback), reinterpret_cast<unsigned int>(&crossesFords),
+        reinterpret_cast<unsigned int>(storageMaxima)};
     typedef char ExportCount[sizeof(names) / sizeof(names[0]) == sizeof(values) / sizeof(values[0]) ? 1 : -1];
     createTable(state, 0, sizeof(names) / sizeof(names[0]));
     for (unsigned int i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {

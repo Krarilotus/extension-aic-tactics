@@ -22,6 +22,8 @@ local configurationBytes, aicBytes, censusWords, harassWords, waveWords = 16 * 3
 local identityBytes = #header + 10 * 4 + 5 * 16 * 4 + configurationBytes + aicBytes
 -- Per-AI ally settings: one word per setting and character.
 local allyBytes = #require('config.allies').settings * 4
+-- Per-AI storage maximums: one word per resource type and character.
+local storageBytes = require('config.economy').words * 4
 
 local function word(value)
   if value < 0 then value = value + 4294967296 end
@@ -163,6 +165,7 @@ function M.new(native, legacyInterval, version)
     for _, name in ipairs(huntFallbacks) do result[#result + 1] = word(core.readInteger(native[name])) end
     result[#result + 1] = core.readString(native.allySettings + allyBytes, 16 * allyBytes)
     result[#result + 1] = core.readString(native.allyFallback, allyBytes)
+    result[#result + 1] = core.readString(native.storageMaxima + storageBytes, 16 * storageBytes)
     -- Features another module left off install no hooks even for an AI that opts in.
     local off = {}
     for key in pairs(native.unavailableFeatures) do off[#off + 1] = key end

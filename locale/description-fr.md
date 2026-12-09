@@ -10,6 +10,7 @@ Des tactiques pour les seigneurs IA, en plus de leur personnalité d’IA. Chaqu
 - **Sièges :** des escortes pour les tentes et engins de siège, la défense de siège à bord des tours de siège, des camps de siège qui ne bâtissent jamais sur des unités amies, des engins payés avec leurs vrais matériaux et leur or, des forces de siège plus grandes, et des catapultes et balistes à feu qui harcèlent ensemble.
 - **Chasse au seigneur :** quand un seigneur humain se réfugie dans le château d’un allié, l’IA attaque aussi ce château.
 - **Alliés :** les alliés IA envoient des troupes à un allié attaqué et partagent biens et or. Demandez des troupes ou de l’or sur l’écran habituel des alliés.
+- **Économie :** chaque IA peut garder son propre maximum de fer, de poix et de houblon, et de chaque arme et armure.
 
 ## Comment l’utiliser
 

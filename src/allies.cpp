@@ -10,6 +10,7 @@ namespace SHC141 {
 
 AllyBindings allyBindings;
 int allySettings[17][AllySettingCount];
+int storageMaxima[17][AllyResourceCount];
 int allyFallback[AllySettingCount] = {1, 1, 1000, 300, 25, 30, 75, 0, 0, 0, 1,
     ReliefEndsThreatened | ReliefEndsWaveReady | ReliefEndsAllyCalm, 12, 3};
 AllyState allyStates[9];
@@ -200,7 +201,8 @@ int givers(int receiver, int list[8])
 }
 
 // AIC storage limit sellExcessGoods holds each good to (MaxWood, MaxStone,
-// MaxFood, MaxBeer, MaxEquipment, MaxResourceOther).
+// MaxFood, MaxBeer, MaxEquipment, MaxResourceOther), unless the character
+// sets its own (storageMaxima).
 int storageField(int resource)
 {
     if (resource == 2) return 0xAC;
@@ -216,7 +218,9 @@ int storageRoom(void* aic, int player, int resource)
 {
     const int offset = storageField(resource);
     if (!offset) return -1;
-    const int room = playerAicValue(aic, player, offset) + playerAicValue(aic, player, AicVariance) - stock(player, resource);
+    const unsigned int own = static_cast<unsigned int>(storageMaxima[character(player)][resource]);
+    const int limit = own ? static_cast<int>(own - 1) : playerAicValue(aic, player, offset);
+    const int room = limit + playerAicValue(aic, player, AicVariance) - stock(player, resource);
     return room > 0 ? room : 0;
 }
 

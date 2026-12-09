@@ -24,6 +24,7 @@ AI authors add the tactic fields to a personality's AIC. These guides explain th
 - [Engineer counting](docs/configuration-engineers.md)
 - [Lord hunt](docs/configuration-lord-hunt.md)
 - [Ally help](docs/configuration-allies.md)
+- [Storage maximums](docs/configuration-economy.md)
 - [JSON schema](schema/aic-tactics.schema.json) for editors and validation
 
 ## Vanilla and Recommended

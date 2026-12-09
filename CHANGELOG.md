@@ -1,6 +1,7 @@
 # 1.0.2
 
 - The launcher page says what AIC Tactics adds and how to use it, in every launcher language: the tactics by area, the Recommended and Vanilla presets, the launcher options and the per-AI fields.
+- Storage maximums: an AI's AIC can set its own maximum of hops, iron and pitch (`MaxHops`, `MaxIron`, `MaxPitch`, else `MaxResourceOther`) and of each weapon and armour (`MaxBows`, `MaxCrossbows`, `MaxSpears`, `MaxPikes`, `MaxMaces`, `MaxSwords`, `MaxLeatherArmor`, `MaxMetalArmor`, else `MaxEquipment`). The AI sells above it; ally goods respect it.
 
 # 1.0.1
 

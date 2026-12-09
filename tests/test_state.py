@@ -32,7 +32,7 @@ def state():
         siegeScreenExtraGroups=192400,siegeScreenExtraGroupsFallback=192320,
         crossFords=192500,defenceDistances=192600,crossFordsFallback=192324,defenceDistancesFallback=192328,
         patrolRoutes=210000,patrolRouteSize=40,
-        allySettings=220000,allyFallback=221000,allyStates=221100,allyStateSize=264,
+        allySettings=220000,allyFallback=221000,storageMaxima=230000,allyStates=221100,allyStateSize=264,
         game={gameTick=0x1FE7DA8,initialDefenseTicks=0x4D34B1,aicRecords=0x23FC8E8+676,unitCapacity=2500,buildingCapacity=2000,tribeMemberWords=157,players=0x115BDF8,tribes=0x1667F78,tribeStride=0x334,
           resolved={Layout=true}},
         defenseCensusTick=23000,defenseCensusValid=23004, legacyTargetPolicy=23008,

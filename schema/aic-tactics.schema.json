@@ -6,6 +6,11 @@
   "type": "object",
   "additionalProperties": true,
   "$defs": {
+    "storageMaximum": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
     "share": {
       "type": "integer",
       "minimum": 0,
@@ -467,6 +472,50 @@
       "minimum": 0,
       "maximum": 120,
       "description": "Months after a relief before this AI helps unasked again; with WaveReady, none after its own attack. Absent uses the module setting (default 3)."
+    },
+    "MaxHops": {
+      "$ref": "#/$defs/storageMaximum",
+      "description": "Most hops this AI keeps before it sells the rest, in place of MaxResourceOther; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxResourceOther."
+    },
+    "MaxIron": {
+      "$ref": "#/$defs/storageMaximum",
+      "description": "Most iron this AI keeps before it sells the rest, in place of MaxResourceOther; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxResourceOther."
+    },
+    "MaxPitch": {
+      "$ref": "#/$defs/storageMaximum",
+      "description": "Most pitch this AI keeps before it sells the rest, in place of MaxResourceOther; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxResourceOther."
+    },
+    "MaxBows": {
+      "$ref": "#/$defs/storageMaximum",
+      "description": "Most bows this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
+    },
+    "MaxCrossbows": {
+      "$ref": "#/$defs/storageMaximum",
+      "description": "Most crossbows this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
+    },
+    "MaxSpears": {
+      "$ref": "#/$defs/storageMaximum",
+      "description": "Most spears this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
+    },
+    "MaxPikes": {
+      "$ref": "#/$defs/storageMaximum",
+      "description": "Most pikes this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
+    },
+    "MaxMaces": {
+      "$ref": "#/$defs/storageMaximum",
+      "description": "Most maces this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
+    },
+    "MaxSwords": {
+      "$ref": "#/$defs/storageMaximum",
+      "description": "Most swords this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
+    },
+    "MaxLeatherArmor": {
+      "$ref": "#/$defs/storageMaximum",
+      "description": "Most leather armour this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
+    },
+    "MaxMetalArmor": {
+      "$ref": "#/$defs/storageMaximum",
+      "description": "Most metal armour this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
     }
   }
 }

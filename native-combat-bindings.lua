@@ -8,6 +8,11 @@ local signatures = {
   returnAttack = '83 EC 0C 53 8B 5C 24 14 69 DB F4 39 00 00 83 BB ? ? ? ? 00 0F 84 D2 00 00 00 83 BB ? ? ? ? 00 0F 84 C5 00 00 00 55 56 B8 ? ? ? ? 57 89 44 24 10 8B 10 8B 48 FC 33 FF 85 D2 89 4C 24 14 89 54 24 18 0F 8E 8D 00 00 00 8B 6C 24 20 69 ED FA 1C 00 00 03 E9 8D 2C 6D ? ? ? ? EB 04 8B 4C 24 14 0F BF 75 00 85 F6 74 5C 8B 54 24 20 69 D2 7D 0E 00 00 8B C6 69 C0 ? ? ? ? 03 D7 03 D1 8B 88 ? ? ? ? 3B 0C 95 ? ? ? ? 75 37 8B 8B ? ? ? ? 6A 00 6A 00 6A 00 66 C7 80 ? ? ? ? 01 00 8B 83 ? ? ? ? 50 51 56 B9 ? ? ? ? E8 ? ? ? ? 85 C0 75 0B 56 B9 ? ? ? ? E8 ? ? ? ? 83 C7 01 83 C5 02 3B 7C 24 18 7C 8C 8B 44 24 10 83 C0 08 3D ? ? ? ? 89 44 24 10 0F 8C 4A FF FF FF 5F 5E 5D 5B 83 C4 0C C2 04 00',
   noTroops = '8B 4C 24 04 69 C9 F4 39 00 00 56 8B B1 ? ? ? ? 03 B1 ? ? ? ? 57 03 B1 ? ? ? ? 33 FF 83 B9 ? ? ? ? 06 75 3E 03 B1 ? ? ? ? 83 B9 ? ? ? ? 10 7E 13 8B 81 ? ? ? ? 99 83 E2 07 03 C2 C1 F8 03 03 F0 EB 06 03 B1 ? ? ? ? 8B 81 ? ? ? ? 03 81 ? ? ? ? 03 81 ? ? ? ? 03 F0 EB 43 8B 81 ? ? ? ? 99 2B C2 8B F8 D1 FF 83 B9 ? ? ? ? 0C 7E 13 8B 81 ? ? ? ? 99 83 E2 07 03 C2 C1 F8 03 03 F0 EB 06 03 B1 ? ? ? ? 8B 91 ? ? ? ? 03 91 ? ? ? ? 03 91 ? ? ? ? 03 F2 83 FE 01 7F 0A 5F B8 01 00 00 00 5E C2 04 00 83 FE 04 7F 07 8D 04 36 3B F8 7F EA 5F 33 C0 5E C2 04 00',
   marketPrice = '8B 44 24 04 8B 8C C1 ? ? ? ? B8 67 66 66 66 F7 E9 D1 FA 8B C2 C1 E8 1F 03 C2 C2 04 00',
+  -- AICState sellExcessGoods from its entry to the merge after the AIC field
+  -- pick of a good's storage maximum (MaxWood ... MaxResourceOther).
+  sellExcessGoods = '83 EC 18 55 8B 6C 24 20 57 8B FD 69 FF F4 39 00 00 8B 87 ? ? ? ? 85 C0 89 4C 24 1C 89 7C 24 10 0F 84 69 01 00 00 83 C0 FF 69 C0 A4 02 00 00 69 ED 7D 0E 00 00 53 8D 1C 08 8B 87 ? ? ? ? 89 44 24 18 B8 ? ? ? ? 56 89 6C 24 14 89 44 24 10 EB 08 8B 7C 24 18 8B 6C 24 14 '..
+    '8B 48 FC 8B 10 8B B3 C0 00 00 00 03 E9 03 ED 03 ED 83 FA 01 89 4C 24 20 75 08 8B 83 AC 00 00 00 EB 3A 83 FA 02 75 08 8B 83 80 00 00 00 EB 2D 83 FA 03 75 08 8B 83 B0 00 00 00 EB 20 83 FA 04 75 08 8B 83 B8 00 00 00 EB 13 83 FA 05 75 08 8B 83 BC 00 00 00 EB 06 8B 83 B4 00 00 00 '..
+    '03 C6 83 7C 24 1C 00 7E 32',
   marketCaller = '8B 44 24 10 8B 15 ? ? ? ? 8D 9C 39 E5 01 00 00 50 B9 ? ? ? ? 8D 6C 32 46 E8 ? ? ? ? 6A 00',
   combatValue = '8B 4C 24 04 8D 41 FB 83 F8 48 77 66 0F B6 80 ? ? ? ? FF 24 85 ? ? ? ? A1 ? ? ? ? C2 04 00 A1 ? ? ? ? C2 04 00 A1 ? ? ? ? C2 04 00 A1 ? ? ? ? C2 04 00 A1 ? ? ? ? C2 04 00 A1 ? ? ? ? C2 04 00 A1 ? ? ? ? C2 04 00 A1 ? ? ? ? C2 04 00 A1 ? ? ? ? C2 04 00 A1 ? ? ? ? C2 04 00 A1 ? ? ? ? C2 04 00 83 F9 16 7C 0F 83 F9 1E 7F 0A 8B 04 8D ? ? ? ? C2 04 00 33 C0 C2 04 00',
   valueCaller = '0F BF 90 A2 06 00 00 8B CF 69 C9 F4 39 00 00 8D A9 ? ? ? ? 52 B9 ? ? ? ? E8 ? ? ? ? 01 45 00 8B 2D ? ? ? ? 8B C5 69 C0 90 04 00 00',
@@ -41,6 +46,15 @@ function M.resolveMarket(game)
   assert(state > 0 and state + core.readInteger(price + 7) == game.players + 0x211DC,
     'AIC Tactics: incompatible native market layout')
   return {marketPrice = price, gameState = state}
+end
+
+-- The merge after the storage maximum pick: eax holds the AIC field, ecx the
+-- resource type and edi the player's offset.
+function M.resolveStorage(game)
+  local site = context.find('sellExcessGoods', signatures.sellExcessGoods)
+  assert(core.readInteger(site + 19) == game.players + 0x2300,
+    'AIC Tactics: incompatible native storage maximum layout')
+  return {storageLimitPick = site + 0xB8}
 end
 
 function M.resolve(game)

@@ -6,8 +6,9 @@ local siege = require('config.siege')
 local attacks = require('config.attacks')
 local lordHunt = require('config.lord-hunt')
 local allies = require('config.allies')
+local economy = require('config.economy')
 local M = {fields = {}}
-for _, component in ipairs({recruitment, targets, army, raids, siege, attacks, lordHunt, allies}) do
+for _, component in ipairs({recruitment, targets, army, raids, siege, attacks, lordHunt, allies, economy}) do
   for _, field in ipairs(component.fields) do M.fields[#M.fields + 1] = field end
 end
 
@@ -24,11 +25,12 @@ function M.defaults()
   for field, value in pairs(attacks.defaults()) do result[field] = value end
   for field, value in pairs(lordHunt.defaults()) do result[field] = value end
   for field, value in pairs(allies.defaults()) do result[field] = value end
+  for field, value in pairs(economy.defaults()) do result[field] = value end
   return result
 end
 
 -- Whether the character's 352-byte record carries a policy. The attack
--- patrol, lord hunt and ally fields live in separate per-AI arrays outside
+-- patrol, lord hunt, ally and storage fields live in separate per-AI arrays outside
 -- that record (and outside save admission), so they must not change it.
 function M.recordActive(candidate)
   return candidate.RecruitPolicy == 'WeightedRoles' or targets.active(candidate)
@@ -42,6 +44,7 @@ end
 
 function M.active(candidate)
   return M.recordActive(candidate) or attacks.active(candidate) or lordHunt.active(candidate) or allies.active(candidate)
+    or economy.active(candidate)
 end
 
 function M.prepare(previous, spec, readNative, resetting, check)
@@ -57,9 +60,11 @@ function M.prepare(previous, spec, readNative, resetting, check)
   local attackAuthored, attackCompiled = attacks.prepare(previous, spec, resetting, check)
   local huntAuthored, huntCompiled = lordHunt.prepare(previous, spec, resetting, check)
   local allyAuthored, allyCompiled = allies.prepare(previous, spec, resetting, check)
+  local economyAuthored, economyCompiled = economy.prepare(previous, spec, resetting, check)
   for field, value in pairs(attackAuthored) do authored[field] = value end
   for field, value in pairs(huntAuthored) do authored[field] = value end
   for field, value in pairs(allyAuthored) do authored[field] = value end
+  for field, value in pairs(economyAuthored) do authored[field] = value end
   for field, value in pairs(raidAuthored) do authored[field] = value end
   authored.AttackPreparation = armyAuthored.AttackPreparation
   authored.SafeSiegePlacement = siegeAuthored.SafeSiegePlacement
@@ -82,7 +87,7 @@ function M.prepare(previous, spec, readNative, resetting, check)
   return combine(authored, targetAuthored),
     {schemaVersion = 10, recruitment = compiled, targeting = targetCompiled, preparation = armyCompiled,
       raids = raidCompiled, siege = siegeCompiled, attacks = attackCompiled, lordHunt = huntCompiled,
-      allies = allyCompiled}
+      allies = allyCompiled, economy = economyCompiled}
 end
 
 function M.copy(candidate)
@@ -97,6 +102,7 @@ function M.copy(candidate)
   for field, value in pairs(attacks.copy(candidate)) do result[field] = value end
   for field, value in pairs(lordHunt.copy(candidate)) do result[field] = value end
   for field, value in pairs(allies.copy(candidate)) do result[field] = value end
+  for field, value in pairs(economy.copy(candidate)) do result[field] = value end
   return result
 end
 

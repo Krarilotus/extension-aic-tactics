@@ -10,6 +10,7 @@ Yapay zekâ lordları için, yapay zekâ kişiliklerinin üzerine taktikler. Her
 - **Kuşatmalar:** kuşatma çadırları ve makineleri için eşlik, kuşatma kulelerine binen kuşatma savunması, asla dost birimlerin üzerine kurulmayan kuşatma kampları, gerçek malzeme ve altınla ödenen makineler, daha büyük kuşatma kuvvetleri ve birlikte taciz eden mancınıklar ile ateş balistaları.
 - **Lord avı:** bir insan lord bir müttefikin kalesine sığınırsa yapay zekâ o kaleye de saldırır.
 - **Müttefikler:** yapay zekâ müttefikleri saldırı altındaki bir müttefike asker gönderir, mal ve altın paylaşır. Asker ya da altını her zamanki müttefik ekranından iste.
+- **Ekonomi:** her yapay zekâ demir, zift ve şerbetçiotu ile her silah ve zırh için kendi azami stokunu tutabilir.
 
 ## Nasıl kullanılır
 
