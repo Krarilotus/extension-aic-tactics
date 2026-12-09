@@ -1,3 +1,7 @@
+# 1.0.2
+
+- The launcher page says what AIC Tactics adds and how to use it, in every launcher language: the tactics by area, the Recommended and Vanilla presets, the launcher options and the per-AI fields.
+
 # 1.0.1
 
 - Attack patrols in `Routes`: two groups no longer ride to the same point. A group whose point another group holds moves on to its next one, as in `Spread`.
