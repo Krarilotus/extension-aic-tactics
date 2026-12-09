@@ -8,7 +8,7 @@ lordHuntRetarget_descr: Déplace le siège vers le château d’un allié si le 
 lordHuntShare: "Part de la chasse au seigneur"
 lordHuntShare_descr: "Pourcentage des troupes pouvant atteindre un seigneur humain hors de son donjon qui l’attaquent. 0 désactive la chasse."
 attackWave: "Bâtiments lors de l’assaut des murs"
-attackWave_descr: "Sur 6 + N cibles de l’assaut des murs, 4 sont des murs, 2 des tours ou corps de garde et N des bâtiments. Après une brèche, tous les groupes d’attaque sauf la réserve visent le seigneur."
+attackWave_descr: "Sur 6 + N cibles de l’assaut des murs, 4 sont des murs, 2 des tours ou corps de garde et N des bâtiments. N fixe la part des bâtiments : 0 = 0 %, 1 = 14 %, 2 = 25 %, 3 = 33 %, 6 = 50 %, 10 = 63 %, 18 = 75 %, 24 = 80 %. Après une brèche, tous les groupes d’attaque sauf la réserve visent le seigneur."
 siegeScreen: Escorte de défense de siège
 siegeScreen_descr: Répartit la défense de siège entre les tentes et les engins de siège, la mêlée devant et les tireurs à côté.
 siegeScreen_engineApproach: Devant les engins de siège

@@ -8,7 +8,7 @@ lordHuntRetarget_descr: Verlegt die Belagerung zur Burg eines Verbündeten, wenn
 lordHuntShare: "Anteil der Lordjagd"
 lordHuntShare_descr: "Prozent der Truppen, die einen menschlichen Lord außerhalb seines Bergfrieds erreichen und ihn angreifen. 0 schaltet die Jagd ab."
 attackWave: "Gebäude beim Mauersturm"
-attackWave_descr: "Von je 6 + N Zielen des Mauersturms sind 4 Mauern, 2 Türme oder Torhäuser und N Gebäude. Nach einem Durchbruch greifen alle Angriffsgruppen außer der Reserve den Lord an."
+attackWave_descr: "Von je 6 + N Zielen des Mauersturms sind 4 Mauern, 2 Türme oder Torhäuser und N Gebäude. N bestimmt den Gebäudeanteil: 0 = 0 %, 1 = 14 %, 2 = 25 %, 3 = 33 %, 6 = 50 %, 10 = 63 %, 18 = 75 %, 24 = 80 %. Nach einem Durchbruch greifen alle Angriffsgruppen außer der Reserve den Lord an."
 siegeScreen: Belagerungsschutz-Eskorte
 siegeScreen_descr: Verteilt Belagerungsschutz auf Belagerungszelte und -geräte, Nahkämpfer davor und Fernkämpfer daneben.
 siegeScreen_engineApproach: Vor den Belagerungsgeräten

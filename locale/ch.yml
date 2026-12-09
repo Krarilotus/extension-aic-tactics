@@ -8,7 +8,7 @@ lordHuntRetarget_descr: 若人类领主躲进进攻部队无法抵达的盟友�
 lordHuntShare: "追猎领主比例"
 lordHuntShare_descr: "能抵达离开主堡的人类领主的部队中，前去攻击他的百分比。0 为关闭追猎。"
 attackWave: "攻城墙时的建筑目标"
-attackWave_descr: "攻城墙时每 6 + N 个目标中，4 个为城墙，2 个为塔楼或门楼，N 个为建筑。突破后，除后备队外的所有进攻部队都去攻击领主。"
+attackWave_descr: "攻城墙时每 6 + N 个目标中，4 个为城墙，2 个为塔楼或门楼，N 个为建筑。N 决定建筑所占比例：0 = 0%，1 = 14%，2 = 25%，3 = 33%，6 = 50%，10 = 63%，18 = 75%，24 = 80%。突破后，除后备队外的所有进攻部队都去攻击领主。"
 siegeScreen: 攻城护卫阵位
 siegeScreen_descr: 将攻城护卫队分配到各攻城帐篷与器械旁：近战居前，远程居旁。
 siegeScreen_engineApproach: 攻城器械前方

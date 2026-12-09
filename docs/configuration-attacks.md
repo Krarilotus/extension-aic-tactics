@@ -96,7 +96,7 @@ The game has two siege-defence slots (190 and 191, `AttUnitSiegeDefGroupsCount` 
 
 ## Building share
 
-In the native wall assault each attacking unit searches walls. With a building share, AIC Tactics picks the target in a cycle instead: of every 6 + N picks, 4 attack walls, 2 towers or gatehouses and N buildings. A unit whose tower, gatehouse or building search finds no target searches walls. The module setting `attackWave` (a switch with the value N, default off and 1) gives every AI that cycle; `AICTactics_BuildingParts` sets N for one AI, also while the setting is off. An AI with neither keeps the game's wall assault.
+In the native wall assault each attacking unit searches walls. With a building share, AIC Tactics picks the target in a cycle instead: of every 6 + N picks, 4 attack walls, 2 towers or gatehouses and N buildings. N decides the building share: 0 = 0 %, 1 = 14 %, 2 = 25 %, 3 = 33 %, 6 = 50 %, 10 = 63 %, 18 = 75 %, 24 = 80 %. A unit whose tower, gatehouse or building search finds no target searches walls. The module setting `attackWave` (a switch with the value N, default off and 1) gives every AI that cycle; `AICTactics_BuildingParts` sets N for one AI, also while the setting is off. An AI with neither keeps the game's wall assault.
 
 - **Each AI player** keeps its own step in the cycle, in AIC Tactics' saved state: steps 0 to 3 pick walls, 4 and 5 towers or gatehouses, the rest buildings. A step at or above a lowered cycle starts the cycle again.
 - **After a breach** every attack group but the backup goes for the lord. The game sends only the first group and lets the others raid buildings. `AICTactics_LordHuntBreachBuildings` splits troops off to buildings by the same cycle (see [lord hunt](configuration-lord-hunt.md)).
