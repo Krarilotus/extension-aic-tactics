@@ -1,10 +1,14 @@
 -- Per-AI storage maximums. Each field names the game resource type whose
 -- maximum it sets; an absent field keeps the AIC MaxResourceOther (hops, iron,
 -- pitch) or MaxEquipment (weapons and armour) for that good.
-local M = {resources = {MaxHops = 3, MaxIron = 6, MaxPitch = 7, MaxBows = 17, MaxCrossbows = 18,
-  MaxSpears = 19, MaxPikes = 20, MaxMaces = 21, MaxSwords = 22, MaxLeatherArmor = 23, MaxMetalArmor = 24}}
-M.fields = {'MaxHops', 'MaxIron', 'MaxPitch', 'MaxBows', 'MaxCrossbows', 'MaxSpears', 'MaxPikes',
-  'MaxMaces', 'MaxSwords', 'MaxLeatherArmor', 'MaxMetalArmor'}
+local goods = {{'Hops', 3}, {'Iron', 6}, {'Pitch', 7}, {'Bows', 17}, {'Crossbows', 18}, {'Spears', 19},
+  {'Pikes', 20}, {'Maces', 21}, {'Swords', 22}, {'LeatherArmor', 23}, {'MetalArmor', 24}}
+local M = {resources = {}, fields = {}}
+for index, good in ipairs(goods) do
+  local field = 'AICTactics_Max' .. good[1]
+  M.fields[index] = field
+  M.resources[field] = good[2]
+end
 -- Words per AI in the native storage maximums, one per resource type.
 M.words = 25
 

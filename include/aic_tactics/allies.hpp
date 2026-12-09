@@ -57,8 +57,8 @@ extern int allySettings[17][AllySettingCount];
 // Module settings (booleans 0/1), written at enable.
 extern int allyFallback[AllySettingCount];
 
-// Each character's own storage maximum by resource type (AIC MaxIron,
-// MaxBows ...), index = AIC character 1..16: 0 uses the AIC field the game
+// Each character's own storage maximum by resource type (AICTactics_MaxIron,
+// AICTactics_MaxBows ...), index = AIC character 1..16: 0 uses the AIC field the game
 // picks for that good, else the maximum + 1 as an unsigned word. The native
 // sellExcessGoods hook and the goods an ally sends read it.
 extern int storageMaxima[17][AllyResourceCount];

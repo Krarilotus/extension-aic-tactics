@@ -4,17 +4,17 @@ In the native game an AI sells a good once its stock passes the AIC maximum for 
 
 | AIC field | Values | Absent | Effect |
 | --- | --- | --- | --- |
-| `MaxHops` | 0–2147483647 | `MaxResourceOther` | Most hops this AI keeps before it sells the rest. |
-| `MaxIron` | 0–2147483647 | `MaxResourceOther` | Most iron this AI keeps before it sells the rest. |
-| `MaxPitch` | 0–2147483647 | `MaxResourceOther` | Most pitch this AI keeps before it sells the rest. |
-| `MaxBows` | 0–2147483647 | `MaxEquipment` | Most bows this AI keeps before it sells the rest. |
-| `MaxCrossbows` | 0–2147483647 | `MaxEquipment` | Most crossbows this AI keeps before it sells the rest. |
-| `MaxSpears` | 0–2147483647 | `MaxEquipment` | Most spears this AI keeps before it sells the rest. |
-| `MaxPikes` | 0–2147483647 | `MaxEquipment` | Most pikes this AI keeps before it sells the rest. |
-| `MaxMaces` | 0–2147483647 | `MaxEquipment` | Most maces this AI keeps before it sells the rest. |
-| `MaxSwords` | 0–2147483647 | `MaxEquipment` | Most swords this AI keeps before it sells the rest. |
-| `MaxLeatherArmor` | 0–2147483647 | `MaxEquipment` | Most leather armour this AI keeps before it sells the rest. |
-| `MaxMetalArmor` | 0–2147483647 | `MaxEquipment` | Most metal armour this AI keeps before it sells the rest. |
+| `AICTactics_MaxHops` | 0–2147483647 | `MaxResourceOther` | Most hops this AI keeps before it sells the rest. |
+| `AICTactics_MaxIron` | 0–2147483647 | `MaxResourceOther` | Most iron this AI keeps before it sells the rest. |
+| `AICTactics_MaxPitch` | 0–2147483647 | `MaxResourceOther` | Most pitch this AI keeps before it sells the rest. |
+| `AICTactics_MaxBows` | 0–2147483647 | `MaxEquipment` | Most bows this AI keeps before it sells the rest. |
+| `AICTactics_MaxCrossbows` | 0–2147483647 | `MaxEquipment` | Most crossbows this AI keeps before it sells the rest. |
+| `AICTactics_MaxSpears` | 0–2147483647 | `MaxEquipment` | Most spears this AI keeps before it sells the rest. |
+| `AICTactics_MaxPikes` | 0–2147483647 | `MaxEquipment` | Most pikes this AI keeps before it sells the rest. |
+| `AICTactics_MaxMaces` | 0–2147483647 | `MaxEquipment` | Most maces this AI keeps before it sells the rest. |
+| `AICTactics_MaxSwords` | 0–2147483647 | `MaxEquipment` | Most swords this AI keeps before it sells the rest. |
+| `AICTactics_MaxLeatherArmor` | 0–2147483647 | `MaxEquipment` | Most leather armour this AI keeps before it sells the rest. |
+| `AICTactics_MaxMetalArmor` | 0–2147483647 | `MaxEquipment` | Most metal armour this AI keeps before it sells the rest. |
 
 An absent field keeps the native AIC field for that good, so an AI without these fields sells as in the game. Flour always uses `MaxResourceOther`. Values are validated when the AIC is loaded; an invalid value rejects the whole update.
 
@@ -27,9 +27,9 @@ With ally goods on, an ally gives this AI no more of a good than it can store be
 An AI that sells bows above 40 and armour above 10:
 
 ```json
-"MaxBows": 40,
-"MaxLeatherArmor": 10,
-"MaxMetalArmor": 10
+"AICTactics_MaxBows": 40,
+"AICTactics_MaxLeatherArmor": 10,
+"AICTactics_MaxMetalArmor": 10
 ```
 
 ## Saves, replays and multiplayer

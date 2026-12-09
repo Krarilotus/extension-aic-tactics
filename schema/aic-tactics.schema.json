@@ -473,47 +473,47 @@
       "maximum": 120,
       "description": "Months after a relief before this AI helps unasked again; with WaveReady, none after its own attack. Absent uses the module setting (default 3)."
     },
-    "MaxHops": {
+    "AICTactics_MaxHops": {
       "$ref": "#/$defs/storageMaximum",
       "description": "Most hops this AI keeps before it sells the rest, in place of MaxResourceOther; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxResourceOther."
     },
-    "MaxIron": {
+    "AICTactics_MaxIron": {
       "$ref": "#/$defs/storageMaximum",
       "description": "Most iron this AI keeps before it sells the rest, in place of MaxResourceOther; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxResourceOther."
     },
-    "MaxPitch": {
+    "AICTactics_MaxPitch": {
       "$ref": "#/$defs/storageMaximum",
       "description": "Most pitch this AI keeps before it sells the rest, in place of MaxResourceOther; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxResourceOther."
     },
-    "MaxBows": {
+    "AICTactics_MaxBows": {
       "$ref": "#/$defs/storageMaximum",
       "description": "Most bows this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
     },
-    "MaxCrossbows": {
+    "AICTactics_MaxCrossbows": {
       "$ref": "#/$defs/storageMaximum",
       "description": "Most crossbows this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
     },
-    "MaxSpears": {
+    "AICTactics_MaxSpears": {
       "$ref": "#/$defs/storageMaximum",
       "description": "Most spears this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
     },
-    "MaxPikes": {
+    "AICTactics_MaxPikes": {
       "$ref": "#/$defs/storageMaximum",
       "description": "Most pikes this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
     },
-    "MaxMaces": {
+    "AICTactics_MaxMaces": {
       "$ref": "#/$defs/storageMaximum",
       "description": "Most maces this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
     },
-    "MaxSwords": {
+    "AICTactics_MaxSwords": {
       "$ref": "#/$defs/storageMaximum",
       "description": "Most swords this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
     },
-    "MaxLeatherArmor": {
+    "AICTactics_MaxLeatherArmor": {
       "$ref": "#/$defs/storageMaximum",
       "description": "Most leather armour this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
     },
-    "MaxMetalArmor": {
+    "AICTactics_MaxMetalArmor": {
       "$ref": "#/$defs/storageMaximum",
       "description": "Most metal armour this AI keeps before it sells the rest, in place of MaxEquipment; MaxResourceVariance and the game's other selling rules still apply. Absent uses MaxEquipment."
     }
