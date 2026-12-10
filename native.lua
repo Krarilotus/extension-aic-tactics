@@ -470,8 +470,8 @@ coordinated:
     -- bindings the game's own patrol order stays.
     if mode ~= 0 and not native.enableOptional('PatrolRoutes', true) then mode = 0 end
     if not native.enableOptional('SiegeScreen', screen == 1) then screen = 0 end
-    -- Extra siege-defence groups are handed back from the per-AI attack update.
-    if not native.enableOptional('Combat', screenExtra > 0) then screenExtra = 0 end
+    -- The tent guard and extra siege-defence groups run in the per-AI attack update.
+    if not native.enableOptional('Combat', screen == 1) then screenExtra = 0 end
     core.writeInteger(native.patrolModeFallback, mode)
     core.writeInteger(native.patrolExtraGroupsFallback, extra)
     core.writeInteger(native.patrolMinSizeFallback, minimum)
@@ -916,6 +916,42 @@ handled:
     core.writeCode(game.approachFillCall, {core.callTo(hook)})
     defenceHook = hook
   end
+  -- sellExcessGoods takes an AI's own storage maximum of a good, where its AIC
+  -- sets one, in place of the AIC field the game picked for that good.
+  local storageHook
+  function native.preflightStorageMaxima()
+    local site = game.storageLimitPick
+    if storageHook then
+      assert(core.readByte(site) == 0xE9 and site + 5 + core.readInteger(site + 1) == storageHook,
+        'AIC Tactics: the native storage maximums were replaced; restart with compatible modules')
+    else
+      require('native-context').verify(site, 'storage maximum pick', '03 C6 83 7C 24 1C 00')
+    end
+  end
+  function native.activateStorageMaxima()
+    if storageHook then return end
+    native.preflightStorageMaxima()
+    -- The row of AI type - 1 (25 words), the word of the resource type in ecx:
+    -- 0 keeps the AIC field in eax, else the maximum + 1.
+    local hook = core.allocateAssembly([[
+      push edx
+      mov edx, dword [edi + character]
+      imul edx, edx, 25
+      add edx, ecx
+      mov edx, dword [edx*4 + maxima - 100]
+      sub edx, 1
+      jb keep
+      mov eax, edx
+    keep:
+      pop edx
+      add eax, esi
+      cmp dword [esp + 0x1C], 0
+      jmp resume
+    ]], {character = game.players + 0x2300, maxima = native.storageMaxima,
+      resume = game.storageLimitPick + 7})
+    core.writeCode(game.storageLimitPick, {core.jmpTo(hook), 0x90, 0x90})
+    storageHook = hook
+  end
   function native.configureDistances(fords, defences)
     assert(type(fords) == 'boolean' and type(defences) == 'boolean',
       'AIC Tactics: crossFords and defenceDistances must be boolean')
@@ -924,6 +960,11 @@ handled:
       native.enableOptional('DefenceDistances', defences) and 1 or 0)
   end
   function native.configureTowerCrew(fallback)
+    local riders = modules['improved-siegeengines']
+    if fallback and not (riders and type(riders.registerTowerCrewPolicy) == 'function') then
+      log(WARNING, 'AIC Tactics: siege tower crews need Improved Siegeengines with tower passengers.')
+      fallback = false
+    end
     towerFallback = fallback
     native.enableOptional('TowerCrew', fallback)
   end
@@ -1012,6 +1053,7 @@ handled:
   optional('TowerCrew', 'siege tower crews', {'Grace', table.unpack(siege)})
   optional('CrossFords', 'ford crossings', {'Layout', 'DistanceFill'})
   optional('DefenceDistances', 'manned defence distances', plus(combat, 'Siege', 'Walls', 'DistanceFill'))
+  optional('StorageMaxima', 'storage maximums', {'Layout', 'Storage'})
   -- Activates a module switch and returns whether the feature is on.
   function native.enableOptional(key, wanted)
     if wanted then native['activate' .. key]() end

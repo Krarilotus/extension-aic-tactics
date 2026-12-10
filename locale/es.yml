@@ -8,13 +8,13 @@ lordHuntRetarget_descr: Traslada el asedio al castillo de un aliado si el señor
 lordHuntShare: "Proporción de caza del señor"
 lordHuntShare_descr: "Porcentaje de las tropas que pueden alcanzar a un señor humano fuera de su torreón que van a por él. 0 desactiva la caza."
 attackWave: "Edificios en el asalto a las murallas"
-attackWave_descr: "De cada 6 + N objetivos del asalto a las murallas, 4 son murallas, 2 torres o casas de guardia y N edificios. Tras una brecha, todos los grupos de ataque salvo la reserva van a por el señor."
+attackWave_descr: "De cada 6 + N objetivos del asalto a las murallas, 4 son murallas, 2 torres o casas de guardia y N edificios. N decide la proporción de edificios: 0 = 0 %, 1 = 14 %, 2 = 25 %, 3 = 33 %, 6 = 50 %, 10 = 63 %, 18 = 75 %, 24 = 80 %. Tras una brecha, todos los grupos de ataque salvo la reserva van a por el señor."
 siegeScreen: Escolta de defensa del asedio
-siegeScreen_descr: "Reparte la defensa del asedio entre las máquinas mientras trabajan: cuerpo a cuerpo delante y tiradores al lado."
+siegeScreen_descr: "Reparte la defensa del asedio entre tiendas y máquinas de asedio: cuerpo a cuerpo delante y tiradores al lado."
 siegeScreen_engineApproach: Por delante de las máquinas
 siegeScreen_native: Comportamiento del juego
-siegeTowerCrew: Dotación de torre de asedio
-siegeTowerCrew_descr: Embarca la defensa del asedio en torres rumbo a la muralla. Requiere torres escalables en Improved Siegeengines.
+siegeTowerCrew: La defensa del asedio sube a las torres
+siegeTowerCrew_descr: Las torres de asedio de la IA que van a la muralla embarcan su defensa del asedio. Requiere pasajeros en torres en Improved Siegeengines.
 allyRelief: "Socorro de tropas aliadas"
 allyRelief_descr: "Los aliados de la IA envían tropas de ataque inactivas a aliados de la IA amenazados y por petición humana."
 allyGoods: "Bienes y oro para aliados"

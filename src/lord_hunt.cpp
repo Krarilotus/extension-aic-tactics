@@ -1258,7 +1258,9 @@ int __fastcall attackWaveSearch(void* troops, void*, int unit)
         search = step < CycleTowerStep ? 0 : step < CycleBuildingStep ? 1 : 2;
         step = step + 1 < length ? step + 1 : 0;
     }
-    return reinterpret_cast<Search>(attackWaveSearches[search])(troops, unit);
+    // A unit whose tower or building search finds nothing takes the native wall search.
+    const int found = reinterpret_cast<Search>(attackWaveSearches[search])(troops, unit);
+    return found || !search ? found : reinterpret_cast<Search>(attackWaveSearches[0])(troops, unit);
 }
 
 int __cdecl lordHuntBreachOpen(int player)

@@ -29,8 +29,24 @@ const int FirstTowerType = 74;
 const int LastTowerType = 78;
 // A standing lookout, turret or tower of `player` on the tile.
 bool towerOf(int tile, int player);
+// The player's standing siege tents of its current attack wave, in building
+// order, and with `kinds` each one's entry in the assault batch's engine table.
+int siegeTents(int player, int* tents, int* kinds, int capacity);
 // The tile's path area (0 = not walkable), as the native path queries read it.
 int area(int tile);
+// A live gatehouse, gate or tower; troops stand up on it.
+bool elevatingBuilding(int building);
+// A wall, gatehouse, gate or tower tile of the player.
+bool defenceTile(int tile, int player);
+// A ranged troop standing up on a defence tile and its native combat value.
+struct DefenceTroop { int tile; int x; int y; int power; };
+// The native combat value of each ranged troop type; 0 for the others.
+void rangedTroopValues(int values[80]);
+// One pass over the units: the target's live ranged troops standing up on its
+// walls, gatehouses and towers (at most `capacity`), and the ranged power of
+// the player's troops with roles 10 to 20 in `attack`. Returns the troop count.
+int defenceTroops(int player, int target, const int values[80], DefenceTroop* troops, int capacity,
+    __int64& attack);
 
 // Detached attack groups: troops an AI duty moves out of the native role
 // slots into a tribe of their own (a lord hunt, a split assault, an extra

@@ -604,29 +604,17 @@ void __fastcall buildLargerSiegeForce(void* aic, void*, int player)
 void crewSiegeTents(int player)
 {
     if (!siegePlacementPolicyEnabled(player) || !nativeBindings.tribeInstruction
-        || !nativeBindings.siegeTentCrews || !nativeBindings.buildings) return;
+        || !nativeBindings.siegeTentCrews) return;
     const unsigned int owner = nativeBindings.players + player * 0x39F4;
     const int phase = *reinterpret_cast<const int*>(owner + 0x2BA4);
     if (phase < 3 || phase > 5) return;
     const int wave = *reinterpret_cast<const int*>(owner + 0x3924);
-    // Tent building types in the order of the batch's engine table: catapult,
-    // trebuchet, siege tower, ram, shield, fire ballista.
-    const int tentTypes[6] = {80, 81, 83, 82, 84, 54};
     const int* crews = reinterpret_cast<const int*>(nativeBindings.siegeTentCrews);
-    int tents[16], needs[16], count = 0;
-    for (int building = 1; building < static_cast<int>(nativeBindings.buildingCapacity) && count < 16; ++building) {
-        const unsigned int record = buildingAddress(building);
-        if (*reinterpret_cast<const short*>(record + 0xD0) != 2
-            || *reinterpret_cast<const short*>(record + 0xD6) != player
-            || *reinterpret_cast<const int*>(record + 0x2AC) != wave) continue;
-        const int type = *reinterpret_cast<const short*>(record + 0xD2);
-        for (int kind = 0; kind < 6; ++kind)
-            if (tentTypes[kind] == type) {
-                tents[count] = building;
-                needs[count++] = crews[kind] - *reinterpret_cast<const short*>(record + 0x19A);
-            }
-    }
+    int tents[16], kinds[16], needs[16];
+    const int count = siegeTents(player, tents, kinds, 16);
     if (!count) return;
+    for (int index = 0; index < count; ++index)
+        needs[index] = crews[kinds[index]] - *reinterpret_cast<const short*>(buildingAddress(tents[index]) + 0x19A);
     int untribed[64], spare = 0;
     for (int unit = 1; unit < static_cast<int>(nativeBindings.unitCapacity); ++unit) {
         if (*reinterpret_cast<const short*>(unitAddress(unit) + 0x96) != player) continue;

@@ -77,11 +77,84 @@ bool towerOf(int tile, int player)
         && type >= FirstTowerType && type <= LastTowerType;
 }
 
+int siegeTents(int player, int* tents, int* kinds, int capacity)
+{
+    if (!nativeBindings.buildings) return 0;
+    const int wave = at<int>(nativeBindings.players + player * 0x39F4 + 0x3924);
+    // Tent building types in the order of the batch's engine table: catapult,
+    // trebuchet, siege tower, ram, shield, fire ballista.
+    const int tentTypes[6] = {80, 81, 83, 82, 84, 54};
+    int count = 0;
+    for (int building = 1; building < static_cast<int>(nativeBindings.buildingCapacity) && count < capacity;
+            ++building) {
+        const unsigned int record = buildingAddress(building);
+        if (at<short>(record + BuildingLife) != 2
+            || at<short>(record + BuildingOwner) != player
+            || at<int>(record + 0x2AC) != wave) continue;
+        const int type = at<short>(record + BuildingType);
+        for (int kind = 0; kind < 6; ++kind)
+            if (tentTypes[kind] == type) {
+                if (kinds) kinds[count] = kind;
+                tents[count++] = building;
+            }
+    }
+    return count;
+}
+
 int area(int tile)
 {
     // A detachment restored from a save can ask while the feature that resolves the map is off.
     return nativeBindings.areaMap && tile > 0 && tile < TileCapacity
         ? at<unsigned short>(nativeBindings.areaMap + tile * 2) : 0;
+}
+
+bool elevatingBuilding(int building)
+{
+    if (building <= 0 || building >= 2000 || at<short>(buildingAddress(building) + BuildingLife) != 2) return false;
+    const int type = at<short>(buildingAddress(building) + BuildingType);
+    return (type >= 45 && type <= 48) || type == 60 || type == 61 || (type >= 74 && type <= 78);
+}
+
+bool defenceTile(int tile, int player)
+{
+    if (wallOf(tile, player, false)) return true;
+    const int building = tileBuilding(tile);
+    return elevatingBuilding(building) && at<short>(buildingAddress(building) + BuildingOwner) == player;
+}
+
+void rangedTroopValues(int values[80])
+{
+    typedef int (__thiscall *CombatValue)(void*, int);
+    for (int type = 0; type < 80; ++type)
+        values[type] = rangedTroop(type) ? reinterpret_cast<CombatValue>(nativeBindings.combatValue)(
+            reinterpret_cast<void*>(nativeBindings.troopValues), type) : 0;
+}
+
+int defenceTroops(int player, int target, const int values[80], DefenceTroop* troops, int capacity,
+    __int64& attack)
+{
+    int count = 0;
+    for (int unit = 1; unit < static_cast<int>(nativeBindings.unitCapacity); ++unit) {
+        const unsigned int address = unitAddress(unit);
+        if (at<short>(address + 0x8C) != 2 || at<short>(address + 0x2A0) != 0
+            || at<int>(address + 0x3C8) <= 0) continue;
+        const int type = at<short>(address + 0x8E);
+        if (type < 0 || type >= 80 || values[type] <= 0) continue;
+        const int owner = at<short>(address + 0x96);
+        if (owner == player) {
+            const int role = at<short>(address + 0x42A);
+            if (role >= 10 && role <= 20) attack += values[type];
+        } else if (owner == target && at<short>(address + 0xBC) > 0 && count < capacity) {
+            const int x = at<short>(address + 0xC4), y = at<short>(address + 0xC6);
+            const int tile = tileIndex(x, y);
+            if (!tile || !defenceTile(tile, target)) continue;
+            troops[count].tile = tile;
+            troops[count].x = x;
+            troops[count].y = y;
+            troops[count++].power = values[type];
+        }
+    }
+    return count;
 }
 
 int openDetachedGroup(int player, int duty)

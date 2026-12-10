@@ -5,6 +5,8 @@ local M = {}
 local huntArrays = {'lordHuntRetarget', 'lordHuntSiege', 'lordHuntShare', 'lordHuntSplit', 'lordHuntBreachBuildings'}
 -- Per-AI ally settings: one word per setting and character (src/allies.cpp allySettings).
 local allyWords = #require('config.allies').settings
+-- Per-AI storage maximums: one word per resource type and character.
+local storageWords = require('config.economy').words
 
 function M.new(native)
   local multiplayerLocked=false
@@ -18,6 +20,18 @@ function M.new(native)
   local function writeRecord(ai, words)
     local address = native.configuration + ai * native.configurationSize
     for index = 1, #words do core.writeInteger(address + (index - 1) * 4, words[index]) end
+  end
+  local function readStorage(ai)
+    local result = {}
+    for word = 1, storageWords do
+      result[word] = core.readInteger(native.storageMaxima + (ai * storageWords + word - 1) * 4)
+    end
+    return result
+  end
+  local function writeStorage(ai, row)
+    for word = 1, storageWords do
+      core.writeInteger(native.storageMaxima + (ai * storageWords + word - 1) * 4, row[word])
+    end
   end
   local function admission()
     assert(not multiplayerLocked and core.readInteger(native.configurationLocked) == 0,
@@ -41,6 +55,9 @@ function M.new(native)
     for ai = 1, 16 do
       for word = 0, allyWords - 1 do
         if core.readInteger(native.allySettings + (ai * allyWords + word) * 4) ~= 0 then return true end
+      end
+      for word = 0, storageWords - 1 do
+        if core.readInteger(native.storageMaxima + (ai * storageWords + word) * 4) ~= 0 then return true end
       end
       if core.readInteger(native.siegePaymentPolicy + ai * 4) ~= 0 then return true end
       if core.readInteger(native.siegeHarassPolicy + ai * 4) ~= 0
@@ -85,7 +102,8 @@ function M.new(native)
     end
     local previousHunt = {}
     for index, name in ipairs(huntArrays) do previousHunt[index] = core.readInteger(native[name] + ai * 4) end
-    local attacks, hunt, allies = envelope.attacks, envelope.lordHunt, envelope.allies
+    local previousStorage = readStorage(ai)
+    local attacks, hunt, allies, storage = envelope.attacks, envelope.lordHunt, envelope.allies, envelope.economy
     -- attacks: the values of patrolArrays (crossFords 8, defenceDistances 9),
     -- the tower crew, then the building parts.
     local fords, defences, crew, parts = 8, 9, #patrolArrays + 1, #patrolArrays + 2
@@ -97,8 +115,14 @@ function M.new(native)
     for word = 1, allyWords do
       if allies[word] ~= 0 or previousAllies[word] ~= 0 then alliesChange = true end
     end
+    local storageSet, storageChange = false, false
+    for word = 1, storageWords do
+      if storage[word] ~= 0 then storageSet = true end
+      if storage[word] ~= 0 or previousStorage[word] ~= 0 then storageChange = true end
+    end
     local changesPolicy = (attacks[crew] or 0) ~= 0 or previous[88] ~= 0
-      or attacks[parts] ~= 0 or previousParts ~= 0 or changesHunt or alliesChange or compiled.mode ~= 0 or previous[1] ~= 0
+      or attacks[parts] ~= 0 or previousParts ~= 0 or changesHunt or alliesChange or storageChange
+      or compiled.mode ~= 0 or previous[1] ~= 0
       or targeting.policy ~= 0 or targeting.commitment ~= 0 or targeting.activation ~= 0
       or previous[73] ~= 0 or previous[74] ~= 0 or previous[75] ~= 0
       or envelope.preparation ~= 0 or previous[80] ~= 0
@@ -125,8 +149,8 @@ function M.new(native)
     local needsCombat = targeting.policy ~= 0 or targeting.commitment ~= 0 or targeting.activation ~= 0
       or envelope.preparation ~= 0 or envelope.raids[1] ~= 0
       or envelope.siege[3] == 1
-      -- Extra siege-defence groups are handed back from the per-AI attack update.
-      or attacks[7] > 1
+      -- The tent guard and extra siege-defence groups run in the per-AI attack update.
+      or attacks[5] == 2 or attacks[7] > 1
     if compiled.mode == 1 then
       for _, row in ipairs(compiled.conditions) do
         if row.requiredFacts % 2 == 1 or row.forbiddenFacts % 2 == 1 then needsCombat = true end
@@ -158,6 +182,7 @@ function M.new(native)
     if attacks[fords] == 2 then native.preflightCrossFords() end
     if attacks[defences] == 2 then native.preflightDefenceDistances() end
     if attacks[parts] ~= 0 then native.preflightAttackWave() end
+    if storageSet then native.preflightStorageMaxima() end
     -- Per-AI values of a feature that is off are stored as unset.
     local off = native.unavailableFeatures
     if off.Recruitment then compiled.mode = 0 end
@@ -187,6 +212,9 @@ function M.new(native)
     if off.AllyGoods then allies[2] = 0 end
     if off.AllyGates then allies[8] = 0 end
     if off.AllyReliefKeep then allies[9] = 0 end
+    if off.StorageMaxima then
+      for word = 1, storageWords do storage[word] = 0 end
+    end
     local words = {compiled.mode, #compiled.conditions}
     for index = 1, 8 do
       local row = compiled.conditions[index]
@@ -239,6 +267,7 @@ function M.new(native)
       if attacks[fords] == 2 then native.activateCrossFords() end
       if attacks[defences] == 2 then native.activateDefenceDistances() end
       if attacks[parts] ~= 0 then native.activateAttackWave() end
+      if storageSet then native.activateStorageMaxima() end
       writeRecord(ai, words)
       core.writeInteger(native.siegePaymentPolicy + ai * 4, envelope.siege[2])
       core.writeInteger(native.siegeHarassPolicy + ai * 4, envelope.siege[3])
@@ -250,6 +279,7 @@ function M.new(native)
       for word = 1, allyWords do
         core.writeInteger(native.allySettings + (ai * allyWords + word - 1) * 4, allies[word])
       end
+      writeStorage(ai, storage)
     end,
       rollback = function()
         writeRecord(ai, previous)
@@ -265,6 +295,7 @@ function M.new(native)
         for word = 1, allyWords do
           core.writeInteger(native.allySettings + (ai * allyWords + word - 1) * 4, previousAllies[word])
         end
+        writeStorage(ai, previousStorage)
       end}
   end}
 end

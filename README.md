@@ -24,13 +24,16 @@ AI authors add the tactic fields to a personality's AIC. These guides explain th
 - [Engineer counting](docs/configuration-engineers.md)
 - [Lord hunt](docs/configuration-lord-hunt.md)
 - [Ally help](docs/configuration-allies.md)
+- [Storage maximums](docs/configuration-economy.md)
 - [JSON schema](schema/aic-tactics.schema.json) for editors and validation
 
 ## Vanilla and Recommended
 
 Two plugins in this repository form the AIC Tactics family in the launcher:
 `aic-tactics-recommended` (offered first) switches on safe siege placement, real siege
-engine costs, raid retargeting, ford crossing and defence distances.
+engine costs, raid retargeting, ford crossing, defence distances, patrol routes, the siege
+defence escort, siege defence troops on siege towers, coordinated siege harassment,
+following a hiding human lord and ally troop relief.
 `aic-tactics-vanilla` keeps every tactic at the game's behaviour.
 
 ## Requirements

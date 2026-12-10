@@ -1,4 +1,5 @@
 #include "aic_tactics/patrols.hpp"
+#include "aic_tactics/combat.hpp"
 #include "aic_tactics/diagnostics.hpp"
 #include "aic_tactics/patrol_geometry.hpp"
 #include "aic_tactics/runtime.hpp"
@@ -56,6 +57,7 @@ typedef void (__thiscall *PlayerAction)(void*, int);
 typedef void (__thiscall *TribeAction)(void*, int);
 typedef void (__thiscall *TribeReturn)(void*, int, int);
 typedef int (__thiscall *TribeQuery)(void*, int, int);
+typedef int (__thiscall *TribeTest)(void*, int);
 typedef int (__thiscall *TribeMove)(void*, int, int, int, int, int, int);
 
 // `field`: the defence field is built for this update.
@@ -181,6 +183,12 @@ struct DefenceField {
 };
 DefenceField defenceField;
 int fieldQueue[TileCapacity];
+// With defenceDistances, counted with the field: the target's ranged troops
+// standing up on its defences and the native combat value of each ranged type.
+const int StopDefenders = 2048;
+DefenceTroop stopDefenders[StopDefenders];
+int stopDefenderCount;
+int stopValues[80];
 
 // The field's seeds into fieldQueue (as y * 400 + x): every defence tile of
 // the target, else every castle area tile (the distance layer's value 1).
@@ -252,11 +260,11 @@ void buildDefenceField(int target, TilePoint keep, unsigned int layer, int bound
 
 // The first playable tile with a path area outward along a ring direction, past
 // the field's start, whose walking distance from the target's defences lies
-// within the ring.
-bool ringPoint(TilePoint keep, int direction, int radius, TilePoint& out)
+// within the ring. `step` is its step from the keep.
+bool ringPoint(TilePoint keep, int direction, int radius, TilePoint& out, int& step)
 {
     const DefenceField& field = defenceField;
-    for (int step = field.start[direction] + 1;; ++step) {
+    for (step = field.start[direction] + 1;; ++step) {
         const TilePoint point = patrolRingStep(keep, direction, step);
         if (!onMap(point)) return false;
         const int tile = stationTile(point);
@@ -266,6 +274,60 @@ bool ringPoint(TilePoint keep, int direction, int radius, TilePoint& out)
             return true;
         }
     }
+}
+
+// Stop ranks, best first; NoStop: the direction has no ring point.
+enum StopRank { NoStop = 0, BeatableStop = 1, ClearStop = 2, DangerousStop = 3 };
+
+// The stop on a ring direction for a group of ranged power `power`. Without
+// `danger` the ring point, ranked BeatableStop. With it, the defenders in
+// reach of a tile are the counted troops within the ring's outer distance
+// (radius + PatrolRingSlack): troops on defences count four times, so the
+// group beats them when its power exceeds four times theirs. The stop is the
+// first tile from the ring point outward, up to that distance further, whose
+// defenders in reach the group beats (BeatableStop) or that no defender
+// reaches (ClearStop); else the ring point (DangerousStop).
+int ringStop(TilePoint keep, int direction, int radius, bool danger, __int64 power, TilePoint& out)
+{
+    int step;
+    if (!ringPoint(keep, direction, radius, out, step)) return NoStop;
+    if (!danger) return BeatableStop;
+    const int reach = radius + PatrolRingSlack;
+    for (int further = 0; further <= reach; ++further) {
+        const TilePoint point = patrolRingStep(keep, direction, step + further);
+        if (!onMap(point)) break;
+        const int tile = stationTile(point);
+        if (!tile || !area(tile)) continue;
+        __int64 defenders = 0;
+        for (int index = 0; index < stopDefenderCount && (!defenders || power > 4 * defenders); ++index) {
+            TilePoint troop;
+            troop.x = stopDefenders[index].x;
+            troop.y = stopDefenders[index].y;
+            if (patrolDistance(point, troop) <= reach) defenders += stopDefenders[index].power;
+        }
+        if (!defenders || power > 4 * defenders) {
+            out = point;
+            return defenders ? BeatableStop : ClearStop;
+        }
+    }
+    return DangerousStop;
+}
+
+// The native combat value of the group's living ranged members.
+__int64 groupPower(int player, int tribe)
+{
+    __int64 power = 0;
+    const int words = static_cast<int>(nativeBindings.tribeMemberWords);
+    for (int word = 0; word < words; ++word) {
+        const unsigned int bits = at<unsigned short>(tribeAddress(tribe) + 0x60 + word * 2);
+        for (int bit = 0; bit < 16; ++bit) {
+            const int unit = word * 16 + bit;
+            if (!(bits & (1U << bit)) || !liveMember(player, unit, tribe)) continue;
+            const int type = at<short>(unitAddress(unit) + 0x8E);
+            if (type >= 0 && type < 80) power += stopValues[type];
+        }
+    }
+    return power;
 }
 
 int routeDirection(int kind, int front, int point)
@@ -297,7 +359,11 @@ void nearestRoutePoint(int kind, int front, TilePoint keep, TilePoint leader, Pa
 // SpreadRoute the ring direction the group is sent to (spreadPoints). A Spread
 // route keeps that direction as its point and is ordered again only when it
 // changes; at its station the group stays. Its station is the first ring point
-// from that direction on that no other group's station (`taken`) holds.
+// from that direction on that no other group's station (`taken`) holds. A
+// group whose station another group holds moves on as on arrival. With
+// `danger` (defenceDistances) every station is the group's ringStop, and
+// Routes tries the BeatableStop directions first, then ClearStop, then
+// DangerousStop, each in route order.
 void routeGroup(void* aic, int player, int ai, int kind, int round, const Group& group, unsigned int taken,
     Budget& budget)
 {
@@ -354,6 +420,8 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         point.x = route.x;
         point.y = route.y;
         const int distance = patrolDistance(group.leader, point);
+        const int ordered = patrolRingDirection(route.x - keep.x, route.y - keep.y);
+        const bool shared = ordered >= 0 && (taken & (1U << ordered));
         const int closest = at<short>(unitAddress(at<short>(tribeAddress(group.tribe) + 0x5A)) + UnitClosestEnemy);
         // A detour round terrain may lead away from the point: any step counts.
         if (group.leader.x != route.leaderX || group.leader.y != route.leaderY || closest <= FightRange)
@@ -361,7 +429,7 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         route.leaderX = group.leader.x;
         route.leaderY = group.leader.y;
         if (kind == SpreadRoute) {
-            if (round == route.point) {
+            if (round == route.point && !shared) {
                 if (distance <= PatrolArrived) {
                     route.stalls = 0;
                     route.tick = now;
@@ -382,9 +450,9 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
             route.point = round;
             route.x = route.y = 0;
         } else {
-            if (distance > PatrolArrived && now - route.tick <= PatrolStepTicks) return;
+            if (distance > PatrolArrived && !shared && now - route.tick <= PatrolStepTicks) return;
             held = route;
-            if (distance <= PatrolArrived) route.stalls = 0;
+            if (distance <= PatrolArrived || shared) route.stalls = 0;
             else if (++route.stalls >= 2) {
                 route.tick = now;
                 nativeDestination(group.tribe);
@@ -400,41 +468,63 @@ void routeGroup(void* aic, int player, int ai, int kind, int round, const Group&
         return;
     }
     const int radius = setting(patrolRadius, ai, patrolRadiusFallback);
-    if (!budget.field) buildDefenceField(target, keep, layer, radius + PatrolRingSlack);
+    const bool danger = setting(defenceDistances, ai, defenceDistancesFallback) != 0;
+    if (!budget.field) {
+        buildDefenceField(target, keep, layer, radius + PatrolRingSlack);
+        stopDefenderCount = 0;
+        if (danger) {
+            __int64 attack = 0;
+            rangedTroopValues(stopValues);
+            stopDefenderCount = defenceTroops(player, target, stopValues, stopDefenders, StopDefenders, attack);
+        }
+    }
     budget.field = true;
-    int point = route.point, step = route.step, tried = 0;
+    const __int64 power = danger ? groupPower(player, group.tribe) : 0;
+    const int ranks = danger && kind != SpreadRoute ? DangerousStop : BeatableStop;
+    int tried = 0;
+    // Each direction's stop, weighed at most once per order; -1 not yet.
+    int stops[PatrolRingDirections];
+    TilePoint stations[PatrolRingDirections];
+    for (int direction = 0; direction < PatrolRingDirections; ++direction) stops[direction] = -1;
     // Directions without a ring point (terrain) or held by another group are
     // passed over, up to one full ring. Each direction is tried once; the point
     // just left is not tried again.
     visited |= taken;
-    for (int walked = 0; walked < PatrolRingDirections && tried < 2; ++walked) {
-        TilePoint station;
-        const int direction = routeDirection(kind, front, point);
-        const bool fresh = !(visited & (1U << direction));
-        visited |= 1U << direction;
-        if (fresh && ringPoint(keep, direction, radius, station)) {
-            ++tried;
-            const Attempt attempt = tryStation(aic, group.tribe, station, budget);
-            if (attempt == OutOfBudget) {
-                route = held;
-                return;
-            }
-            if (attempt == Ordered) {
-                if (kind != SpreadRoute) route.point = point;
-                route.step = step;
-                route.x = station.x;
-                route.y = station.y;
-                route.leaderX = group.leader.x;
-                route.leaderY = group.leader.y;
-                route.tick = now;
-                if (group.route >= FirstDetachedRoute) {
-                    detachedGroups[player][group.route - FirstDetachedRoute].x = station.x;
-                    detachedGroups[player][group.route - FirstDetachedRoute].y = station.y;
+    for (int rank = BeatableStop; rank <= ranks && tried < 2; ++rank) {
+        int point = route.point, step = route.step;
+        unsigned int seen = visited;
+        for (int walked = 0; walked < PatrolRingDirections && tried < 2; ++walked) {
+            const int direction = routeDirection(kind, front, point);
+            const bool fresh = !(seen & (1U << direction));
+            seen |= 1U << direction;
+            if (fresh && stops[direction] < 0)
+                stops[direction] = ringStop(keep, direction, radius, danger, power, stations[direction]);
+            const int stop = fresh ? stops[direction] : NoStop;
+            if (stop != NoStop && (ranks == BeatableStop || stop == rank)) {
+                const TilePoint station = stations[direction];
+                ++tried;
+                const Attempt attempt = tryStation(aic, group.tribe, station, budget);
+                if (attempt == OutOfBudget) {
+                    route = held;
+                    return;
                 }
-                return;
+                if (attempt == Ordered) {
+                    if (kind != SpreadRoute) route.point = point;
+                    route.step = step;
+                    route.x = station.x;
+                    route.y = station.y;
+                    route.leaderX = group.leader.x;
+                    route.leaderY = group.leader.y;
+                    route.tick = now;
+                    if (group.route >= FirstDetachedRoute) {
+                        detachedGroups[player][group.route - FirstDetachedRoute].x = station.x;
+                        detachedGroups[player][group.route - FirstDetachedRoute].y = station.y;
+                    }
+                    return;
+                }
             }
+            nextRoutePoint(kind, point, step);
         }
-        nextRoutePoint(kind, point, step);
     }
     route.stalls = 2;
     route.tick = now;
@@ -480,8 +570,8 @@ void spreadPoints(int player, const Group* groups, int first, int count, int* di
         for (int index = first; index < count; ++index) directions[index] = patrolRingWrap(directions[index] + 1);
 }
 
-// The ring directions of the stations the other Spread groups hold on the
-// current target.
+// The ring directions of the stations the other groups hold on the current
+// target.
 unsigned int takenStations(int player, const Group* groups, int first, int count, int self)
 {
     TilePoint keep;
@@ -500,16 +590,16 @@ unsigned int takenStations(int player, const Group* groups, int first, int count
 
 // Routes: group g = index + 1 (native slot 15 is index 0) takes route
 // index % 3 in round index / 3. Spread: the group is sent to its direction
-// from spreadPoints.
+// from spreadPoints. In both no two groups hold one station.
 void orderGroup(void* aic, int player, int ai, int mode, const Group* groups, int first, int index, int count,
     int direction, Budget& budget)
 {
     const Group& group = groups[index];
     // The native dispatcher sets this stance on its patrol tribe before ordering it.
     at<short>(tribeAddress(group.tribe) + nativeBindings.tribeStance) = 1;
-    if (mode == RoutePatrols) routeGroup(aic, player, ai, index % 3, index / 3, group, 0, budget);
-    else routeGroup(aic, player, ai, SpreadRoute, direction, group,
-        takenStations(player, groups, first, count, index), budget);
+    const unsigned int taken = takenStations(player, groups, first, count, index);
+    if (mode == RoutePatrols) routeGroup(aic, player, ai, index % 3, index / 3, group, taken, budget);
+    else routeGroup(aic, player, ai, SpreadRoute, direction, group, taken, budget);
 }
 
 const char* dutyName(int duty) { return duty == SiegeDefenceDuty ? "siege defence" : "patrol"; }
@@ -642,18 +732,26 @@ bool siegeDefenceRecord(int player, int index)
         && !detachedGroups[player][index].returning;
 }
 
-// One siege-defence group's station at `engine`: in front of it toward the
+// A siege-defence group's stations at `engine`: in front of it toward the
 // target keep for a melee leader, then, with `atEngine`, the engine itself.
-// Returns true when ordered.
-bool stationSiegeDefence(void* tribes, int player, int ai, int tribe, TilePoint engine, bool atEngine)
+// Returns their count.
+int siegeDefenceStations(int player, int ai, int tribe, TilePoint engine, bool atEngine, TilePoint candidates[2])
 {
-    TilePoint candidates[2], keep, station;
+    TilePoint keep, station;
     int count = 0;
     const int type = at<short>(unitAddress(at<short>(tribeAddress(tribe) + 0x5A)) + 0x8E);
     if (!rangedTroop(type) && keepPosition(at<int>(playerAddress(player) + 0x2BD8), keep)
         && siegeScreenStation(engine, keep, setting(siegeScreenForward, ai, siegeScreenForwardFallback), station))
         candidates[count++] = station;
     if (atEngine) candidates[count++] = engine;
+    return count;
+}
+
+// One siege-defence group's station at `engine`. Returns true when ordered.
+bool stationSiegeDefence(void* tribes, int player, int ai, int tribe, TilePoint engine, bool atEngine)
+{
+    TilePoint candidates[2];
+    const int count = siegeDefenceStations(player, ai, tribe, engine, atEngine, candidates);
     Budget budget = {2, 2, 0};
     for (int candidate = 0; candidate < count; ++candidate)
         if (tryStation(tribes, tribe, candidates[candidate], budget) == Ordered) return true;
@@ -703,6 +801,49 @@ void moveDetachedSiegeDefence(void* tribes, int player, int ai, int tribe, int g
             group.x = engine.x;
             group.y = engine.y;
         }
+    }
+}
+
+// The native rally walks the groups round the team's built catapults,
+// trebuchets and fire ballistas only. While its list is empty, the current
+// wave's siege tents get the groups instead, spread evenly in the rally's
+// order: a group whose members all stand at their point, not fighting and
+// not yet at its tent goes to that tent's entrance.
+void guardSiegeTents(int player, int ai)
+{
+    if (!nativeBindings.tribeArrived) return;
+    for (int slot = FirstSiegeDefenceSlot; slot <= SecondSiegeDefenceSlot; ++slot) {
+        const int tribe = slotTribe(player, slot);
+        if (tribe && at<short>(tribeAddress(tribe) + nativeBindings.tribeRallyCount) > 0) return;
+    }
+    void* const tribes = reinterpret_cast<void*>(nativeBindings.tribes);
+    const TribeTest arrived = reinterpret_cast<TribeTest>(nativeBindings.tribeArrived);
+    const int groups = siegeDefenceGroups(player);
+    int tents[16], count = -1, order = 0;
+    for (int entry = 0; entry < 2 + DetachedGroupsPerPlayer; ++entry) {
+        const int record = entry - 2;
+        if (record >= 0 && !siegeDefenceRecord(player, record)) continue;
+        const int place = order++;
+        const int tribe = record < 0 ? slotTribe(player, FirstSiegeDefenceSlot + entry)
+            : detachedGroups[player][record].tribe;
+        TilePoint leader;
+        if (!tribe || !leaderPosition(player, tribe, leader)
+            || at<short>(unitAddress(at<short>(tribeAddress(tribe) + 0x5A)) + UnitClosestEnemy) <= FightRange
+            || !arrived(tribes, tribe)) continue;
+        if (count < 0) count = siegeTents(player, tents, 0, 16);
+        if (!count) return;
+        const unsigned int tent = buildingAddress(tents[place * count / groups]);
+        TilePoint entrance, stations[2];
+        entrance.x = at<short>(tent + 0xFE);
+        entrance.y = at<short>(tent + 0x100);
+        const int choices = siegeDefenceStations(player, ai, tribe, entrance, true, stations);
+        bool there = false;
+        for (int choice = 0; choice < choices; ++choice)
+            if (patrolDistance(leader, stations[choice]) <= PatrolArrived) there = true;
+        if (there) continue;
+        // The native rally sets this stance on the slot tribes it orders.
+        at<short>(tribeAddress(tribe) + nativeBindings.tribeStance) = 2;
+        stationSiegeDefence(tribes, player, ai, tribe, entrance, true);
     }
 }
 } // namespace
@@ -781,21 +922,21 @@ void __cdecl organizeSiegeDefence(void* aic, int player)
     if (player < 1 || player > 8) return;
     const int ai = character(player);
     const int state = at<int>(playerAddress(player) + 0x2BA4);
-    const int extra = state >= 3 && state <= 4 && ai >= 1 && ai <= 16
-        && setting(siegeScreen, ai, siegeScreenFallback) == 1
-        ? setting(siegeScreenExtraGroups, ai, siegeScreenExtraGroupsFallback) : 0;
+    const bool screen = state >= 3 && state <= 4 && ai >= 1 && ai <= 16
+        && setting(siegeScreen, ai, siegeScreenFallback) == 1;
+    const int extra = screen ? setting(siegeScreenExtraGroups, ai, siegeScreenExtraGroupsFallback) : 0;
+    if (screen) configurationLocked = 1;
     if (extra > 0) {
-        configurationLocked = 1;
         Budget budget = {0, 0, PatrolMoveBudget};
         organizeDetachedGroups(aic, player, ai, SiegeDefenceDuty, FirstSiegeDefenceSlot, SiegeDefenceRole,
             extra, budget);
-        return;
+    } else if (recordsExist(player, SiegeDefenceDuty)) {
+        // The whole group at once, so the wall assault orders every member.
+        for (int index = 0; index < DetachedGroupsPerPlayer; ++index)
+            if (detachedGroups[player][index].duty == SiegeDefenceDuty)
+                handBack(aic, player, index, static_cast<int>(nativeBindings.unitCapacity));
     }
-    if (!recordsExist(player, SiegeDefenceDuty)) return;
-    // The whole group at once, so the wall assault orders every member.
-    for (int index = 0; index < DetachedGroupsPerPlayer; ++index)
-        if (detachedGroups[player][index].duty == SiegeDefenceDuty)
-            handBack(aic, player, index, static_cast<int>(nativeBindings.unitCapacity));
+    if (screen) guardSiegeTents(player, ai);
 }
 
 int __fastcall screenSiegeDefenceMove(void* tribes, void*, int tribe, int x, int y, int rally, int store, int speed)

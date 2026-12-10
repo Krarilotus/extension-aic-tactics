@@ -12,7 +12,7 @@ The policy sees the wall order from either the native order path or Improved
 Siegeengines' `sendToWall`; moving towers have wall targeting `0x17` and order
 state `0x65`. For characters with crew assignment enabled, it reserves seats of
 siege-wave towers and, every 32 ticks, boards the troops of the AI's siege-defence
-groups (slots 190-191) round-robin across the wall-bound towers. A false return keeps the proximity boarder. Registration
+groups (slots 190-191) round-robin across the wall-bound towers. A false return keeps the proximity boarder, also for an AI without siege-defence groups. Registration
 supports either module enable order.
 
 OpenSHC's `Tribe.hpp` identifies the wave field and `Unit.hpp` the unit-to-tribe
@@ -22,4 +22,6 @@ and wave with the AI's current attack wave, and each rider's tribe and UID with
 the siege-defence slots, as the native dispatcher does. The per-AI value is stored in the
 existing configuration record's last word and takes part in the existing save
 and multiplayer identity; an absent value uses the module setting
-`siegeTowerCrew` (default off). The callback adds no game patch site.
+`siegeTowerCrew` (default off; the launcher's "Siege defence troops board siege
+towers"). Without Improved Siegeengines the setting stays off with a warning.
+The callback adds no game patch site.

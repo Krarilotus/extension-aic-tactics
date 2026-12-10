@@ -31,6 +31,8 @@ local rallySignature = '83 EC 0C 8B 44 24 10 69 C0 F4 39 00 00 83 B8 ? ? ? ? 00 
   '69 C0 90 04 00 00 66 83 FA 01 7F 25 0F BF 88 ? ? ? ? 0F BF 90 ? ? ? ? 55 53 51 52 B9 ? ? ? ? E8 ? ? ? ? '..
   '83 3D ? ? ? ? 05 EB 08 66 83 B8 ? ? ? ? 60 7E 13 6A 00 6A 00 6A 00 55 53 57 B9 ? ? ? ? E8 ? ? ? ?'
 local rallyMove = 0x127
+-- The rally's test whether every member of the tribe stands at its point.
+local rallyArrived = 0x73
 -- The native callers pass the player and the AI state object.
 local callerPrefix = {0x56, 0x8B, 0xCB}
 local scanLength = 0xA00
@@ -125,7 +127,8 @@ function M.resolve(game)
     troopValueState = troopValueState, playableTiles = playable, attackPatrolCalls = calls,
     distanceLayers = layers, distanceLayerIndex = layerIndex,
     tribeRallyPoints = rallyPoints - game.tribes, tribeRallyCount = rallyCount - game.tribes,
-    siegeDefenceRallyMove = rally + rallyMove}
+    siegeDefenceRallyMove = rally + rallyMove,
+    tribeArrived = context.call(rally + rallyArrived, 'siege defence arrival test')}
 end
 
 -- `expected` is the current target of the native callers: the game's

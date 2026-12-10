@@ -1,3 +1,17 @@
+# 1.0.2
+
+- The launcher page says what AIC Tactics adds and how to use it, in every launcher language: the tactics by area, the Recommended and Vanilla presets, the launcher options and the per-AI fields.
+- Storage maximums: an AI's AIC can set its own maximum of hops, iron and pitch (`AICTactics_MaxHops`, `AICTactics_MaxIron`, `AICTactics_MaxPitch`, else `MaxResourceOther`) and of each weapon and armour (`AICTactics_MaxBows`, `AICTactics_MaxCrossbows`, `AICTactics_MaxSpears`, `AICTactics_MaxPikes`, `AICTactics_MaxMaces`, `AICTactics_MaxSwords`, `AICTactics_MaxLeatherArmor`, `AICTactics_MaxMetalArmor`, else `MaxEquipment`). The AI sells above it; ally goods respect it.
+
+# 1.0.1
+
+- Attack patrols in `Routes`: two groups no longer ride to the same point. A group whose point another group holds moves on to its next one, as in `Spread`.
+- Siege defence escort (`EngineApproach`): while the siege tents build the engines, the siege-defence groups guard the tents, melee in front of them and ranged at their entrances. The game's own walk only covers built catapults, trebuchets and fire ballistas and leaves the groups at the rally until then.
+- Siege tower crew: the launcher names the switch "Siege defence troops board siege towers". An AI without siege-defence groups keeps Improved Siegeengines' own boarding, and without Improved Siegeengines the switch stays off with a warning instead of an error.
+- AIC Tactics Recommended also switches on patrol routes, the siege defence escort, siege defence troops on siege towers, coordinated siege harassment, following a hiding human lord and ally troop relief.
+- Attack patrols with `AICTactics_DefenceDistances`, in `Spread` and `Routes`: each stop weighs the target's ranged troops on walls, gatehouses and towers within `PatrolRadius` + 6 tiles, counted four times. A stop moves outward along its direction until the group outmatches the defenders in reach or none reaches it. In `Routes` a group first visits the stops facing defenders it outmatches, then the stops no defender reaches, then the rest, each in its route order.
+- Building share in the wall assault (`attackWave`): a unit whose tower, gatehouse or building search finds no target attacks a wall instead of standing idle until the next siege round.
+
 # 0.0.36
 
 - Lord hunt with `lordHuntBreachBuildings`: after a breach, a ram or siege tower whose target falls takes the next one, as in the game. The building troops' list refresh no longer empties the engines' target lists.
