@@ -434,7 +434,7 @@ def test_split_route_and_screen_fields_store_inherit_or_explicit_values():
       prepare(8,{AICTactics_SiegeScreenExtraGroups=2}).commit()
       assert(memory[native.siegeScreenExtraGroups+32]==3)
       for _,spec in ipairs({{AICTactics_PatrolExtraGroups=7},{AICTactics_PatrolExtraGroups=-1},
-          {AICTactics_PatrolMinSize=0},{AICTactics_PatrolMinSize=51},{AICTactics_PatrolRadius=3},
+          {AICTactics_PatrolMinSize=0},{AICTactics_PatrolMinSize=2147483647},{AICTactics_PatrolRadius=3},
           {AICTactics_PatrolRadius=101},{AICTactics_SiegeScreenForward=11},{AICTactics_SiegeScreen='Engines'},
           {AICTactics_PatrolRadius='12'},{AICTactics_PatrolMode='Clockwise'},
           {AICTactics_SiegeScreenExtraGroups=7}}) do

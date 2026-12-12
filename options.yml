@@ -195,7 +195,7 @@ options:
     type: integer
     value: 4
     min: 1
-    max: 50
+    max: 2147483646
 - hidden: true
   name: patrolRadius
   url: aic-tactics.patrolRadius

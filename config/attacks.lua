@@ -19,7 +19,7 @@ local screens = {Native = 0, EngineApproach = 1}
 -- Field, module setting, lowest, highest, default.
 local numbers = {
   {'AICTactics_PatrolExtraGroups', 'patrolExtraGroups', 0, 6, 0},
-  {'AICTactics_PatrolMinSize', 'patrolMinSize', 1, 50, 4},
+  {'AICTactics_PatrolMinSize', 'patrolMinSize', 1, 2147483646, 4},
   {'AICTactics_PatrolRadius', 'patrolRadius', 4, 100, 12},
   {'AICTactics_SiegeScreenForward', 'siegeScreenForward', 0, 10, 4},
   {'AICTactics_SiegeScreenExtraGroups', 'siegeScreenExtraGroups', 0, 6, 0},

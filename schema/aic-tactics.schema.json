@@ -327,7 +327,7 @@
     "AICTactics_PatrolMinSize": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 50,
+      "maximum": 2147483646,
       "description": "Smallest patrol group a split may leave. Absent uses the module setting (default 4)."
     },
     "AICTactics_PatrolRadius": {

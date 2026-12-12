@@ -8,7 +8,7 @@ The native game recruits up to two attack patrol groups (`AttUnitPatrolGroupsCou
 | --- | --- | --- | --- | --- |
 | `AICTactics_PatrolMode` | `patrolMode` | `Vanilla`, `Spread`, `Routes` | `Vanilla` | How the patrol groups move during assaults (attack states 3–5). See [Patrol modes](#patrol-modes). `Vanilla` keeps the game's single-group order; the patrol fields below then have no effect. |
 | `AICTactics_PatrolExtraGroups` | `patrolExtraGroups` | 0–6 | 0 | Extra groups split off the native patrol groups while the army attacks, in `Spread` and `Routes`. No troops are added. 0 keeps the AI's own groups. |
-| `AICTactics_PatrolMinSize` | `patrolMinSize` | 1–50 units | 4 | A patrol or the siege defence is only split as far as every group keeps this many units. |
+| `AICTactics_PatrolMinSize` | `patrolMinSize` | 1 or more units | 4 | A patrol or the siege defence is only split as far as every group keeps this many units. |
 | `AICTactics_PatrolRadius` | `patrolRadius` | 4–100 tiles | 12 | Walking distance of the ring that `Spread` and `Routes` follow from the target castle's walls, towers and gatehouses (from its castle area when it has none). |
 | `AICTactics_SiegeScreen` | `siegeScreen` | `EngineApproach`, `Native` | `Native` | `EngineApproach` stations the siege-defence groups at the siege tents while they build, then in front of the engines while they work. `Native` keeps the game's rally. |
 | `AICTactics_SiegeScreenForward` | `siegeScreenForward` | 0–10 tiles | 4 | How far in front of the engines, toward the target castle, melee siege-defence groups stand. Ranged groups stay at the engines. |
