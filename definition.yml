@@ -1,6 +1,6 @@
 name: aic-tactics
 display-name: AIC Tactics
-version: 1.0.2
+version: 1.0.3
 author: Krarilotus, Monsterfish
 type: module
 game: [SHC==1.41, SHCE==1.41]
